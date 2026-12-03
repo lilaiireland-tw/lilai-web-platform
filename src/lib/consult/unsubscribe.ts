@@ -4,7 +4,7 @@ import { readUnsubscribeToken } from "./unsubscribe-token";
 
 function page(message: string, token?: string, status = 200) {
   return new Response(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Email 行銷退訂</title><main><h1>Email 行銷退訂</h1><p>${message}</p>${token ? `<form method="post" action="${CONSULT_UNSUBSCRIBE_PATH}"><input type="hidden" name="token" value="${token}"><button type="submit" name="confirm" value="unsubscribe">確認取消 Email 行銷訂閱</button></form>` : ""}<p>退訂不影響必要評估報告與你自行提出的服務需求。主動聯繫授權可另外向團隊撤回。</p><a href="/consult">返回免費出發評估</a></main></html>`, {
-    status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+    status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "strict-origin",
       "X-Robots-Tag": "noindex, nofollow", "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" },
   });

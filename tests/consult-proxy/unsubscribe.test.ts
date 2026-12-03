@@ -63,9 +63,10 @@ test("GET/scanner only displays confirmation with no upstream calls or PII; inva
   const html = await response.text();
   assert.match(html, /method="post"/);
   for (const privateValue of [id, payload.email, secret, key, config.endpoint]) assert.equal(html.includes(privateValue), false);
-  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(response.headers.get("referrer-policy"), "strict-origin");
   assert.match(response.headers.get("content-security-policy")!, /default-src 'none'/);
   assert.equal((await unsubscribe(post(token, "", "https://other.test"), config, upstream)).status, 403);
+  assert.equal((await unsubscribe(post(token, "", "null"), config, upstream)).status, 403);
   assert.equal((await unsubscribe(post(token, "&purpose=contact"), config, upstream)).status, 400);
   assert.equal((await unsubscribe(post("forged"), config, upstream)).status, 400);
   assert.equal((await unsubscribe(post(token, "&x=" + "x".repeat(600)), config, upstream)).status, 413);
@@ -139,7 +140,7 @@ test("anonymous refill never clears normalized-email historical suppression; exp
   assert.equal(h.ctx.assessmentConsent(data, "contact"), true);
 });
 
-test("controlled verified re-subscription appends evidence, preserves withdrawal, and later unsubscribe suppresses all rows again", () => {
+test("disabled re-subscription and historical grants preserve withdrawal; old links append idempotent suppression", () => {
   const h = harness(); submit(h);
   h.ctx.withdrawAssessmentConsent(id, "marketing");
   // Deterministic older withdrawal; no sleeping and no formal resource access.
@@ -148,12 +149,14 @@ test("controlled verified re-subscription appends evidence, preserves withdrawal
   const next = submit(h, { submissionId: randomUUID() });
   assert.equal(h.ctx.assessmentConsent(next, "marketing"), false);
   assert.throws(() => h.ctx.recordVerifiedMarketingResubscription(next.submissionId, "", "operator"));
-  h.ctx.recordVerifiedMarketingResubscription(next.submissionId, "private-request-001", "alex-test");
-  assert.equal(h.ctx.assessmentConsent(next, "marketing"), true);
+  assert.throws(() => h.ctx.recordVerifiedMarketingResubscription(next.submissionId, "private-request-001", "alex-test"), /disabled/);
+  // Model an already appended grant from the earlier candidate; it must not override suppression.
+  h.ctx.assessmentAppendMarketingEvent({ Email: payload.email, submissionId: next.submissionId }, "grant", "private-request-001", "alex-test");
+  assert.equal(h.ctx.assessmentConsent(next, "marketing"), false);
   assert.deepEqual(h.sheets.get("填表資料")!.rows[2], original);
   assert.equal(h.sheets.get("行銷授權紀錄")!.rows.length, 2);
   assert.throws(() => h.ctx.recordVerifiedMarketingResubscription(next.submissionId, "private-request-001", "alex-test"));
-  h.ctx.withdrawAssessmentConsent(id, "marketing"); // Old Email link still works after verified resubscription.
+  h.ctx.withdrawAssessmentConsent(id, "marketing"); // Old Email link still works after a historical grant.
   assert.equal(h.ctx.assessmentConsent(next, "marketing"), false);
   assert.equal(cell(h, id, "marketingUnsubscribedAt"), "2025-01-01T00:00:00.000Z");
   const events = h.sheets.get("行銷授權紀錄")!;
@@ -168,9 +171,12 @@ test("no public grant action; failed/damaged evidence or untrusted original cann
   assert.throws(() => h.ctx.recordVerifiedMarketingResubscription(id, "private-request-002", "alex-test"));
   assert.throws(() => h.post({ type: "resubscribe", submissionId: id, _serverCredential: secret }), /Invalid type/);
   const data = submit(h, { submissionId: randomUUID(), email: "new@example.test" });
-  h.ctx.recordVerifiedMarketingResubscription(data.submissionId, "private-request-003", "alex-test");
+  assert.throws(() => h.ctx.recordVerifiedMarketingResubscription(data.submissionId, "private-request-003", "alex-test"), /disabled/);
+  h.ctx.assessmentAppendMarketingEvent({ Email: "new@example.test", submissionId: data.submissionId }, "grant", "private-request-003", "alex-test");
   h.sheets.get("行銷授權紀錄")!.rows[0][0] = "damaged";
   assert.equal(h.ctx.assessmentConsent(data, "marketing"), false);
+  h.sheets.get("行銷授權紀錄")!.rows.length = 1;
+  assert.equal(h.ctx.assessmentConsent(data, "marketing"), false, "damaged header-only ledger also fails closed");
   const failed = harness(); submit(failed);
   failed.ctx.withdrawAssessmentConsent(id, "marketing");
   cell(failed, id, "marketingUnsubscribedAt", "2025-01-01T00:00:00.000Z");
@@ -189,25 +195,78 @@ test("only exact unsubscribe ownership changes; adjacent APIs and WordPress/Sign
 
 test("operator link tool exports only email/link, refuses questionnaire dumps, duplicates and overwrite; never sends", async () => {
   const dir = mkdtempSync(join(tmpdir(), "consent63-")), input = join(dir, "input.json"), output = join(dir, "output.csv");
-  const run = () => spawnSync(process.execPath, ["--import", "tsx", "scripts/create-unsubscribe-links.ts", input, output], { encoding: "utf8", env: { ...process.env, CONSULT_UNSUBSCRIBE_SECRET: key } });
+  const run = (...target: string[]) => spawnSync(process.execPath, ["--import", "tsx", "scripts/create-unsubscribe-links.ts", input, output, ...target], { encoding: "utf8", env: { ...process.env, CONSULT_UNSUBSCRIBE_SECRET: key } });
   try {
     writeFileSync(input, JSON.stringify([{ email: payload.email, submissionId: id }]));
-    assert.equal(run().status, 0);
+    assert.equal(run("staging").status, 0);
     const csv = readFileSync(output, "utf8");
     assert.match(csv, /^email,unsubscribeUrl\n/);
+    assert.ok(csv.includes("https://lilai-web-platform-staging.lilaiireland.workers.dev/api/consult/unsubscribe?token="));
+    assert.equal(csv.includes("https://lilaiireland.com"), false);
     assert.equal(csv.includes(id), false); assert.equal(csv.includes(key), false);
     const match = csv.match(/token=([A-Za-z0-9_-]+)/)!;
     assert.equal(await readUnsubscribeToken(match[1], key), id);
-    assert.notEqual(run().status, 0);
+    assert.notEqual(run("staging").status, 0);
     assert.equal(readFileSync(output, "utf8"), csv);
+    rmSync(output);
+    for (const target of [[], ["https://evil.test"], ["https://lilaiireland.com@evil.test"], ["staging", "extra"]]) {
+      assert.notEqual(run(...target).status, 0);
+      assert.equal(existsSync(output), false);
+    }
+    assert.equal(run("production").status, 0);
+    assert.ok(readFileSync(output, "utf8").includes("https://lilaiireland.com/api/consult/unsubscribe?token="));
     rmSync(output);
     for (const rows of [[{ email: payload.email, submissionId: id, name: "unnecessary" }], [{ email: "=bad@example.test", submissionId: id }], [{ email: payload.email, submissionId: id }, { email: payload.email, submissionId: id }]]) {
       writeFileSync(input, JSON.stringify(rows));
-      assert.notEqual(run().status, 0);
+      assert.notEqual(run("staging").status, 0);
       assert.equal(existsSync(output), false);
     }
   } finally {
     assert.ok(dir.startsWith(join(tmpdir(), "consent63-")));
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("late grant before/after old-link withdrawal cannot restore consent, even with a pre-existing withdrawal row", () => {
+  for (const grantFirst of [true, false]) {
+    const h = harness(); submit(h);
+    h.ctx.withdrawAssessmentConsent(id, "marketing");
+    const first = cell(h, id, "marketingUnsubscribedAt");
+    const next = submit(h, { submissionId: randomUUID() });
+    const grant = () => h.ctx.assessmentAppendMarketingEvent({ Email: payload.email, submissionId: next.submissionId }, "grant", "in-flight-evidence", "test-operator");
+    if (grantFirst) grant();
+    h.ctx.withdrawAssessmentConsent(id, "marketing");
+    if (!grantFirst) grant();
+    assert.equal(h.ctx.assessmentConsent(next, "marketing"), false);
+    assert.equal(h.ctx.exportAssessmentMarketingList().length, 0);
+    h.ctx.withdrawAssessmentConsent(id, "marketing");
+    const count = h.sheets.get("行銷授權紀錄")!.rows.length;
+    h.ctx.withdrawAssessmentConsent(id, "marketing");
+    assert.equal(h.sheets.get("行銷授權紀錄")!.rows.length, count);
+    assert.equal(cell(h, id, "marketingUnsubscribedAt"), first);
+    assert.throws(() => h.ctx.recordVerifiedMarketingResubscription(next.submissionId, "new-evidence", "test-operator"), /disabled/);
+  }
+});
+
+test("ledger append/read failure persists row suppression before throwing; damaged history never grants", () => {
+  for (const damaged of [false, true]) {
+    const h = harness(), data = submit(h);
+    h.ctx.assessmentAppendMarketingEvent({ Email: payload.email, submissionId: id }, "grant", "old-evidence", "test-operator");
+    const ledger = h.sheets.get("行銷授權紀錄")!;
+    if (damaged) ledger.rows[0][0] = "damaged";
+    else ledger.failAppend = true;
+    assert.throws(() => h.ctx.withdrawAssessmentConsent(id, "marketing"));
+    const first = cell(h, id, "marketingUnsubscribedAt");
+    assert.ok(first);
+    assert.equal(cell(h, id, "marketingConsentState"), "withdrawn");
+    assert.equal(h.ctx.assessmentConsent(data, "marketing"), false);
+    assert.throws(() => h.ctx.withdrawAssessmentConsent(id, "marketing"));
+    assert.equal(cell(h, id, "marketingUnsubscribedAt"), first);
+    // Even after repair and a late grant, persisted row suppression must still win.
+    ledger.rows[0][0] = "email"; ledger.failAppend = false;
+    const next = submit(h, { submissionId: randomUUID() });
+    h.ctx.assessmentAppendMarketingEvent({ Email: payload.email, submissionId: next.submissionId }, "grant", "late-evidence", "test-operator");
+    assert.equal(h.ctx.assessmentConsent(next, "marketing"), false);
+    assert.equal(h.ctx.exportAssessmentMarketingList().length, 0);
   }
 });

@@ -122,15 +122,15 @@ function withdrawAssessmentConsent(submissionId, purpose) {
   const state = purpose === 'contact' ? 'contactConsentState' : 'marketingConsentState';
   const timestamp = purpose === 'contact' ? 'contactWithdrawnAt' : 'marketingUnsubscribedAt';
   if (![state,timestamp].every(key => record.headers.includes(key))) throw new Error('Missing consent schema');
-  // Append a fresh suppression only after a verified re-subscription; preserve the first withdrawal below.
+  // Persist suppression before any fallible ledger read/write, including repeat old-link withdrawals.
+  record.sheet.getRange(record.row, record.headers.indexOf(state) + 1).setValue('withdrawn');
+  if (!record.values[timestamp]) record.sheet.getRange(record.row, record.headers.indexOf(timestamp) + 1).setValue(new Date().toISOString());
   if (purpose === 'marketing') {
     const events = assessmentMarketingEvents();
     const email = String(record.values.Email || '').trim().toLowerCase();
     const latest = events.filter(event => event.email === email).pop();
     if (latest && latest.action === 'grant') assessmentAppendMarketingEvent(record.values, 'withdraw', '', '');
   }
-  record.sheet.getRange(record.row, record.headers.indexOf(state) + 1).setValue('withdrawn');
-  if (!record.values[timestamp]) record.sheet.getRange(record.row, record.headers.indexOf(timestamp) + 1).setValue(new Date().toISOString());
 }
 
 function assessmentConsentTime(value) {
@@ -141,7 +141,7 @@ function assessmentConsentTime(value) {
 // Restricted, append-only operator evidence. No public or doPost grant action.
 function assessmentMarketingEvents() {
   const sheet = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName('行銷授權紀錄');
-  if (!sheet || sheet.getLastRow() < 2) return [];
+  if (!sheet) return [];
   const rows = sheet.getDataRange().getValues();
   const header = rows.shift();
   if (JSON.stringify(header) !== JSON.stringify(['email','submissionId','action','recordedAt','evidenceRef','operator'])) throw new Error('Invalid marketing ledger');
@@ -181,33 +181,13 @@ function assessmentMarketingConsent(data) {
     (item.values.marketingUnsubscribedAt || item.values.marketingConsentState === 'withdrawn'));
   const latest = assessmentMarketingEvents().filter(event => event.email === email).pop();
   if (latest && latest.action === 'withdraw') return false;
-  if (!withdrawn.length && !latest) return true;
-  return !!latest && latest.action === 'grant' && latest.submissionId === data.submissionId &&
-    withdrawn.every(item => assessmentConsentTime(item.values.marketingUnsubscribedAt) &&
-      Date.parse(item.values.marketingUnsubscribedAt) < Date.parse(latest.recordedAt));
+  // Historical suppression wins even over a late/in-flight grant from the earlier helper.
+  return !withdrawn.length;
 }
 
-// Operator must first verify an inbound reply from this mailbox with fresh explicit consent (see #63 SOP).
+// Disabled until grant/withdraw ordering can be guaranteed without changing the existing core Lock.
 function recordVerifiedMarketingResubscription(submissionId, evidenceRef, operator) {
-  if (![evidenceRef,operator].every(value => typeof value === 'string' && /^[A-Za-z0-9_-]{3,100}$/.test(value))) throw new Error('Missing controlled evidence reference');
-  const matches = assessmentRecords().filter(item => item.values.submissionId === submissionId);
-  if (matches.length !== 1) throw new Error('Unknown submission');
-  const record = matches[0].values;
-  // Validate the new evidence without bypassing the normal gate or editing old rows.
-  if (record.marketingConsent !== true || record.marketingConsentState !== 'granted' || record.marketingUnsubscribedAt ||
-      record.contractVersion !== 'free-assessment.v1' || record.consentSource !== 'free_assessment' ||
-      record.privacyNoticeVersion !== 'agreement-reference.v1' || record.consentTextVersion !== 'free-assessment-consent.v1' ||
-      !assessmentConsentTime(record.consentTimestamp) || record.consentTimestamp !== record.receivedAt ||
-      PropertiesService.getScriptProperties().getProperty('CONSULT_APPROVED_POLICY_VERSION') !== 'agreement-reference.v1') throw new Error('Invalid new consent');
-  const events = assessmentMarketingEvents(); // Fail closed on damaged history before appending.
-  const email = String(record.Email || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || events.some(event => event.evidenceRef === evidenceRef)) throw new Error('Invalid or reused evidence');
-  const withdrawals = assessmentRecords().filter(item => String(item.values.Email || '').trim().toLowerCase() === email &&
-    (item.values.marketingUnsubscribedAt || item.values.marketingConsentState === 'withdrawn'));
-  if (withdrawals.some(item => !assessmentConsentTime(item.values.marketingUnsubscribedAt) ||
-      Date.parse(item.values.marketingUnsubscribedAt) >= Date.parse(record.receivedAt)) ||
-      events.some(event => event.email === email && event.action === 'withdraw' && Date.parse(event.recordedAt) >= Date.parse(record.receivedAt))) throw new Error('New consent must follow withdrawal');
-  assessmentAppendMarketingEvent(record,'grant',evidenceRef,operator);
+  throw new Error('Marketing resubscription disabled; retain suppression');
 }
 
 // Return only the minimum fields; re-read the gate for every candidate at export time.
