@@ -1,5 +1,9 @@
 # Issue #67：Staging 真實整合驗收與隔離操作手冊
 
+> **2026-12-04 最新驗收與順序（優先於下文歷史方案）**：Alex 已確認新版 GAS 的單筆真實環境 Full Test 通過人工驗收：Google Sheets Schema、歷史資料、Queue、PDF、Email 及雙授權皆否的限制。這是 GAS 單筆驗收，**不是網站 → Proxy → 真實 GAS 整合 PASS**。目前不部署新版 GAS 或網站，不重跑已通過真實測試，不建立隔離 Google 資源。完整本地盤點、候選封存、剩餘功能與最終整合矩陣見 [前端最終盤點與本地驗收](free-assessment-67-local-acceptance.md)。
+
+> 本文件下文 Phase A/B/C、隔離資源建立、placeholder staging candidate、未執行 Google 測試及「等待 Phase C 才開 PR」均為 **2026-12-03 歷史紀錄**，不再是當前工作前提。沿用的需求矩陣與風險仍保留，但狀態以最新驗收文件為準。後續先完成 #67 本地盤點，再分票完成 #68、#69 開發，最後由 Alex 統一安排部署與尚缺的真實整合驗收；本票不提前實作 #68/#69。
+
 ## 1. 範圍、基準與狀態
 
 2026-12-03 Phase A 本地準備。**未部署、未執行 Google 測試、未驗收正式環境。**
