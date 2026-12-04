@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createConsultAnalytics } from "@/lib/analytics/consult";
 import { CONSENT_CHANGE_EVENT } from "@/lib/analytics/consent";
+import { getAttributionTracker, type AttributionSnapshot } from "@/lib/analytics/attribution";
 import {
   assessmentResourceCopy,
   classifyLead,
@@ -143,6 +144,7 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const conversionGuard = useRef<GoogleAdsConversionGuard>({ sent: false });
   const submissionId = useRef<string | null>(null);
+  const attribution = useRef<AttributionSnapshot | null>(null);
   const submissionGate = useRef<ConsultationSubmissionGate>({ inFlight: false, completed: false });
   const formRef = useRef<HTMLElement>(null);
   const analytics = useRef<ReturnType<typeof createConsultAnalytics> | null>(null);
@@ -265,6 +267,7 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
     if (previousAttempt.current && previousAttempt.current.fingerprint !== fingerprint) {
       if (!window.confirm("你已修改填答。先前提交是否接收仍未確認；繼續會以新的提交編號送出，可能產生另一筆評估。確定要送出修改後的內容嗎？")) return;
       submissionId.current = null;
+      attribution.current = null;
       previousAttempt.current = null;
     }
     submissionId.current ??= crypto.randomUUID();
@@ -302,6 +305,8 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
         },
         request: () => {
           setSubmitError("");
+          // shortcut: snapshot only; #79 must enable new payload fields after proxy/GAS compatibility.
+          attribution.current = getAttributionTracker().snapshot(attribution.current);
           previousAttempt.current ??= { fingerprint, payload };
           return requestConsultation(previousAttempt.current.payload);
         },

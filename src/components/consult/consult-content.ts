@@ -1,4 +1,5 @@
 import { assessmentResourceCopy } from "@/lib/consult/assessment";
+import { DCARD_EXPOSURE_CODES, DCARD_EXPOSURE_OPTIONS } from "@/lib/discovery";
 
 export const heroImages = [
   { src: "https://lilaiireland.com/wp-content/uploads/2026/07/lilai-consultation-hero-1-1.jpg", alt: "哩來愛爾蘭 — Podcast 錄製現場" },
@@ -15,7 +16,7 @@ export const benefits = [
 
 export const options = {
   discoveryChannels: ["instagram", "threads", "google_website", "dcard", "facebook", "accupass", "referral", "youtube", "other", "unknown"],
-  dcardExposure: ["yes", "maybe_dcard", "maybe_other", "no_recall"],
+  dcardExposure: DCARD_EXPOSURE_CODES,
   location: ["台灣", "愛爾蘭", "其他歐洲國家", "其他地區"],
   awareness: ["剛開始了解，還在查資料", "已經看過一些愛爾蘭語校或 25+8 資訊", "正在比較愛爾蘭和其他國家", "已經蠻確定想去愛爾蘭，但還沒決定方案", "已經準備報名，只是在找可信任的代辦或顧問"],
   timeline: ["3 個月內", "3–6 個月內", "6–12 個月內", "一年以上", "還不確定"],
@@ -36,10 +37,7 @@ export const optionLabels: Partial<Record<keyof typeof options, Record<string, s
     dcard: "Dcard（心得分享／文章推薦）", facebook: "Facebook（社團／貼文）", accupass: "Accupass",
     referral: "朋友、學長姐或熟人推薦", youtube: "YouTube", other: "其他", unknown: "不確定／沒有印象",
   },
-  dcardExposure: {
-    yes: "有，我曾經看過", maybe_dcard: "不太確定，但有印象在 Dcard 看過相關分享",
-    maybe_other: "不太確定，有印象看過相關分享，但不是在 Dcard", no_recall: "沒有／沒有印象",
-  },
+  dcardExposure: DCARD_EXPOSURE_OPTIONS,
   englishGoal: { "最主要目的": "這趟旅程最主要的目的", "重要但非唯一": "重要，但不是唯一原因", "非首要目標": "不是我的首要目標，我有其他優先考量" },
   cityPreference: { "都柏林為主，願意考慮其他城市": "都柏林為主，但願意考慮其他城市", "傾向非都柏林城市": "傾向非都柏林城市（高威、科克等）", "沒有特別偏好": "沒有特別偏好，哪裡適合就去哪裡" },
   budget: { "還不確定": "還不確定，需要更多資訊" },
