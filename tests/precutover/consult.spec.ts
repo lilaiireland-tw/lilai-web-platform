@@ -360,7 +360,7 @@ for (const [stageIndex, stage] of resultStages.entries()) {
   }
 }
 
-for (const width of [375, 1440]) {
+for (const width of [375, 768, 1024, 1440]) {
   for (const [contactConsent, marketingConsent] of [[false, false], [true, false], [false, true], [true, true]]) {
     test(`${width}px optional answers empty, contact=${contactConsent}, marketing=${marketingConsent}`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
