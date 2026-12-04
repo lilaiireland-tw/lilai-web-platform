@@ -8,7 +8,7 @@
 - **NOT RUN**：網站 → Proxy → 真實 GAS endpoint 完整整合。當前不部署新版 GAS 或網站，不建立隔離 Google 資源、不執行真實寫入、不寄信。單筆 GAS PASS 與本地 PASS 均不能取代此項。
 - 最新遠端 develop：`dc2e43a620a235e70c5cd6386cfb5e2f565dcc1c`。沿用既有 `feature/free-assessment-67-integration`，起始 HEAD `1a1308bd2917dd935020efc84c96e3c7d37b41dc`（其上只有 #67 文件準備）。
 - 已重讀 #61–#69 本文及留言、PR #72–#76 本文及 review comments；五 PR 均已合併 develop，review comments 均空。
-- 需求來源：[共同契約](free-assessment-61-contract.md)、[Issue #61](https://github.com/lilaiireland-tw/lilai-web-platform/issues/61)、#62–#69 與最新核准補充決策。repository 未找到另一份獨立原始需求書；若有外部原稿仍須補做逐條比對，不宣稱核對未提供的文件。
+- 需求來源：[共同契約](free-assessment-61-contract.md)、[Issue #61](https://github.com/lilaiireland-tw/lilai-web-platform/issues/61)、#62–#69 與最新核准補充決策。Alex 已於 2026-12-04 確認沒有另一份獨立原始需求書；以上即為本次需求核對基準，不再列缺少原稿的限制或 blocker。
 
 ## 完整 GAS 候選封存
 
@@ -84,7 +84,6 @@ WebKit 成功頁返回連結未在預設 Tab 或 Alt+Tab 取得焦點；沒有�
 
 | 類別 | 剩餘事項 | 責任／處置 |
 | --- | --- | --- |
-| 獨立原始需求書 | 未取得另一份外部原稿，不能證明其與 #61／最新票完全相同 | Alex 若有原稿補路徑／連結；目前依已核准票及契約 |
 | 政策與版本 | 2026-12-03 V2.0 快照：12 個月仍有最後互動起算語意、缺明確單 PDF 持鏈分享／轉傳風險、未明列 Slides／Calendar、未核准生效日及 `agreement-reference.v1` 對照 | Alex 核對當前 WP 及必要補充、保留新舊 revision／快照／核准者；未新讀取就不宣稱已修。細節見舊整合手冊第 6 節；不由本票改 WP |
 | 重新訂閱 | helper 一律拒絕，匿名重填不恢復歷史退訂；尚無可信且防競態恢復流程 | 保持 suppression；列已知限制，若確定需恢復另票設計，不在 #67 修改 GAS 核心 |
 | 行銷 sender／外部 suppression | 單檔及 repo 未識別 EDM sender／CRM 同步；每封行銷信退訂連結、發送前最新 gate／外部名單不能以 CSV 證明 | Alex 盤點渠道及操作者；沒有 sender 就不建平台、不寄行銷；one-click 若渠道要求在採用前核對 |
