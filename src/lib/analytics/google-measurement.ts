@@ -99,7 +99,8 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
       const incoming = new URL(window.location.href).searchParams;
       const fields = purpose === "analytics" ? UTM_FIELDS : AD_URL_FIELDS;
       const values = fields.map(field => incoming.getAll(field).length === 1 ? attributionTag(incoming.get(field), purpose === "advertising") : null);
-      const key = JSON.stringify([context, values, purpose === "advertising" && preferences.personalization]);
+      const purposeContext = purpose === "analytics" ? context : { ...context, page_referrer: "" };
+      const key = JSON.stringify([purposeContext, values, purpose === "advertising" && preferences.personalization]);
       if (runtimes.get(purpose)?.key === key) continue;
       remove(purpose);
       const frame = document.createElement("iframe");
@@ -115,12 +116,12 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
         : "https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com/pagead/ https://www.google.com/ccm/";
       const consent = toGoogleConsent({ analytics: purpose === "analytics", advertising: purpose === "advertising",
         personalization: purpose === "advertising" && preferences.personalization });
-      const location = new URL(context.page_location);
+      const location = new URL(purposeContext.page_location);
       if (purpose === "advertising") for (const field of AD_URL_FIELDS) {
         const click = incoming.getAll(field).length === 1 ? attributionTag(incoming.get(field), true) : null;
         if (click) location.searchParams.set(field, click);
       }
-      const measurementContext = { ...context, page_location: location.href };
+      const measurementContext = { ...purposeContext, page_location: location.href };
       const campaign = purpose === "analytics" ? Object.fromEntries(UTM_FIELDS.flatMap(field => {
         const value = incoming.getAll(field).length === 1 ? attributionTag(incoming.get(field)) : null;
         return value ? [[field === "utm_campaign" ? "campaign_name" : field.replace("utm_", "campaign_"), value]] : [];
@@ -164,7 +165,7 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
     const runtime = runtimes.get(purpose);
     const expected = purpose === "analytics" ? GA4_MEASUREMENT_ID : ADS_TAG_ID + "/";
     if (!runtime || !(purpose === "analytics" ? parameters.send_to === expected : String(parameters.send_to).startsWith(expected))) return false;
-    const command = ["event", event, { ...parameters, ...googlePageContext(window.location.href, document.referrer) }];
+    const command = ["event", event, { ...parameters, ...googlePageContext(window.location.href, purpose === "analytics" ? document.referrer : "") }];
     if (runtime.ready) (runtime.frame.contentWindow as Window)?.gtag?.(...command);
     else runtime.queue.push(command);
     return true;

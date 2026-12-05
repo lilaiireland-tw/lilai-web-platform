@@ -1,5 +1,8 @@
 # #79／PR85：V2.1、180 天與三種歸因交接
 
+> Current private GAS handoff for #67: ackups/issue80-gas/GAS.issue80.latest-candidate.gs.txt (SHA-256 05778b018ded1dbb0f5fb3c4802c33fb0d20e62d18303f6ecc66608248e13be, 197223 bytes). This supersedes the #79 candidate; the original and helper-only diff remain in the same ignored directory. Private complete-GAS regression: 39/39 passed; Proxy/Sheet Unicode UTM and Signup D1 local persistence passed. No deployment or Google backend change.
+
+
 本輪以 PR85 `00e0ece842aea7d112579d81349e84e9862e9e63` 及其完整私人 GAS 為基準，在原 PR85 更新，不另開 PR、不合併。#61／#78／#79／#80／#68／#69／#84／#67 的 2026-12-05 最新定案優先；本文件取代上一輪「單快照／政策待定」交接。
 
 已核准且確定的設定：Cookie v2／180 天（15552000 秒）、每筆 browser touch／180 天（15552000000 ms）、每筆原始 Click ID／90 天；First Touch、Last Tagged Touch、Touchpoint History 同時保存。free-assessment.v1 wire 不變，privacyNoticeVersion=`agreement-reference.v2.1`，consentTextVersion=`free-assessment-consent.v2`。未成交相關資料首次相關收件起 12 曆月、不滑動延長；#69 負責可操作的人工保存／權利 SOP，不在本票自動清除正式資料。
@@ -82,13 +85,13 @@ $env:GAS_ORIGINAL_PATH=(Resolve-Path backups/issue62-gas/GAS.original.gs.txt).Pa
 $env:GAS_BEFORE_PATH=(Resolve-Path backups/issue62-gas/GAS.before-round3.gs.txt).Path
 $env:GAS_ACCEPTED_PATH=(Resolve-Path backups/issue67-gas/GAS.issue67.accepted-candidate.gs.txt).Path
 $env:GAS_PR85_PATH=(Resolve-Path backups/issue79-round2/GAS.PR85.original.gs.txt).Path
-$env:GAS_MODIFIED_PATH=(Resolve-Path backups/issue79-round2/GAS.issue79.multitouch-candidate.gs.txt).Path
+$env:GAS_MODIFIED_PATH=(Resolve-Path backups/issue80-gas/GAS.issue80.latest-candidate.gs.txt).Path
 node --import tsx --test tests/consult-proxy/*.test.ts tests/consult-proxy/*.test.mjs tests/attribution/*.test.ts
 $env:NEXT_PUBLIC_ATTRIBUTION_RELEASE='agreement-reference.v2.1'
 npx tsx scripts/build-attribution-entry.ts
 ```
 
-最後一行只本地產生 `.next/attribution-entry/` 的同一 JS／CSS／manifest，不上傳。enabled bundle：JS 199117 bytes／SHA `df01eb1b50ed3fecd4ba6024232d5d11b88193ee783918f18c1721d81655b2e1`；CSS 4235 bytes／SHA `5e9c19d3f29af7d20226bda2e06a45e0595153fbeb76e916a3dc955e8adf6008`。#80 改 tag 後必須重建最終 bundle/hash，不把本候選當正式安裝證據。安裝步驟見 [WP／Signup 交接](attribution-78-entry-integration.md)。
+最後一行只本地產生 `.next/attribution-entry/` 的同一 JS／CSS／manifest，不上傳。enabled bundle：JS 203499 bytes／SHA `add01916ccf79fc580bd158f4371e8f8beb039499516cb2b3acc1691532615cc`；CSS 4235 bytes／SHA `5e9c19d3f29af7d20226bda2e06a45e0595153fbeb76e916a3dc955e8adf6008`。#80 改 tag 後必須重建最終 bundle/hash，不把本候選當正式安裝證據。安裝步驟見 [WP／Signup 交接](attribution-78-entry-integration.md)。
 
 ## Arsha 查詢／匯出及 #68 契約
 

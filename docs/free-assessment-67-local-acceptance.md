@@ -1,5 +1,8 @@
 # #67 前端最終盤點與本地驗收
 
+> Current private GAS handoff for #67: ackups/issue80-gas/GAS.issue80.latest-candidate.gs.txt (SHA-256 05778b018ded1dbb0f5fb3c4802c33fb0d20e62d18303f6ecc66608248e13be, 197223 bytes). This supersedes the #79 candidate; the original and helper-only diff remain in the same ignored directory. Private complete-GAS regression: 39/39 passed; Proxy/Sheet Unicode UTM and Signup D1 local persistence passed. No deployment or Google backend change.
+
+
 更新：原驗收紀錄為2026-12-04；2026-12-05 來源問卷及接入需求以 [#78 最新交接](attribution-78.md) 為準。以下既有測試數字保留為歷史證據，不代表本輪重跑或正式接入。
 
 ## 驗收邊界及基準

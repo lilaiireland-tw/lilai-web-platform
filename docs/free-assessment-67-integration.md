@@ -1,5 +1,8 @@
 # Issue #67：Staging 真實整合驗收與隔離操作手冊
 
+> Current private GAS handoff for #67: ackups/issue80-gas/GAS.issue80.latest-candidate.gs.txt (SHA-256 05778b018ded1dbb0f5fb3c4802c33fb0d20e62d18303f6ecc66608248e13be, 197223 bytes). This supersedes the #79 candidate; the original and helper-only diff remain in the same ignored directory. Private complete-GAS regression: 39/39 passed; Proxy/Sheet Unicode UTM and Signup D1 local persistence passed. No deployment or Google backend change.
+
+
 **2026-12-05 #78 補充（優先於下文舊來源題規格）**：來源調查改單一12碼多選，取消獨立 Dcard 題；新 v1 dcardExposure:null、歷史四碼保留。本輪依最新授權同步評估Proxy／GAS12碼來源相容；Signup D1與Attribution保存仍交#79。新私人候選／hash見 [GAS交付](attribution-78-gas.md)，#79須承接此候選，不能退回PR77。中間版不發布。#67 正式驗收須新增 [WP／獨立 Signup 實際安裝與跨頁清單](attribution-78-entry-integration.md)，含版本／hash、首次 UTM WP landing→兩表單及兩 intent、HTTPS 同 host cookie、v1 不授權新增用途、拒絕／撤回／到期／重授權。mock 不代表正式安裝成功。政策 V2.1／v2 及期限未核准前保持追蹤停用。
 
 

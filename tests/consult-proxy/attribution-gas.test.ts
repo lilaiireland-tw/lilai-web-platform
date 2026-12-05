@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { harness, payload, secret, id, pdf } from "./gas-harness";
 import { proxyConsultation } from "../../src/lib/consult/proxy";
-import { sanitizeAttribution } from "../../src/lib/analytics/attribution-schema";
+import { APPROVED_ATTRIBUTION_POLICY, sanitizeAttribution } from "../../src/lib/analytics/attribution-schema";
 import { createAttributionTracker } from "../../src/lib/analytics/attribution";
 
 const input = { utmSource: "google", utmMedium: "cpc", utmCampaign: "25plus8", utmContent: "ad", utmTerm: "ireland",
@@ -51,6 +51,31 @@ test("proxy discards forged tracking claims without the release marker, while le
   const data = h.ctx.assessmentInput({ ...payload, ...input, attributionStatus: "captured" });
   assert.equal(data.utmSource, null, "helper alone cannot certify tracking");
   assert.throws(() => h.post({ ...payload, ...input, _attributionVerified: true }));
+});
+
+test("Proxy and complete GAS Sheet preserve Unicode, spaces and ordinary UTM", async () => {
+  const store = new Map<string,string>();
+  const tracker = createAttributionTracker({ storage: { getItem:key=>store.get(key)??null,setItem:(key,value)=>{store.set(key,value);},removeItem:key=>{store.delete(key);} },
+    now:()=>Date.now()-1000,consent:()=>({version:"v2",analytics:true,advertising:true}) }, {consentVersion:"v2",retentionMs:180*86400000,enabled:true});
+  tracker.capture(new URL("https://lilaiireland.com/ireland-25-plus-8?utm_source=google&utm_medium=cpc&utm_campaign=%E4%B8%AD%E6%96%87%20Sale&utm_content=Winter%20Offer"));
+  const tracking = { attributionHistory: tracker.snapshot().history };
+  const h = harness(); let forwarded: Record<string,unknown> = {};
+  const request = new Request("https://lilaiireland.com/api/consult/submissions", { method: "POST",
+    headers: { Origin:"https://lilaiireland.com", "Content-Type":"application/json", "X-Consult-Request":"1", Cookie:"lilai_consent_v1=v2.111" },
+    body: JSON.stringify({ ...payload, ...tracking }) });
+  const enabled = APPROVED_ATTRIBUTION_POLICY.enabled;
+  APPROVED_ATTRIBUTION_POLICY.enabled = true;
+  let response: Response;
+  try { response = await proxyConsultation(request, false, "https://script.google.com/macros/s/LOCAL_ONLY/exec",
+    async (_url, init) => { forwarded = JSON.parse(String(init?.body)); return Response.json(h.post(forwarded)); }, secret); }
+  finally { APPROVED_ATTRIBUTION_POLICY.enabled = enabled; }
+  assert.equal(response.status, 200);
+  const sheet = [...h.sheets.values()].find(sheet=>sheet.rows[0]?.includes("submissionId"))!;
+  const row = Object.fromEntries(sheet.rows[0].map((key,index)=>[key,sheet.rows[2][index]]));
+  for (const [field,value] of Object.entries({utmSource:"google",utmMedium:"cpc",utmCampaign:"中文 Sale",utmContent:"Winter Offer"})) {
+    assert.equal(forwarded[field],value); assert.equal(row[field],value);
+  }
+  assert.equal(JSON.parse(row.attributionHistory).touches[0].utm_campaign,"中文 Sale");
 });
 
 test("full GAS preserves multichannel history and new/old consent evidence for all opt-ins; no raw IDs reach Email/PDF", () => {

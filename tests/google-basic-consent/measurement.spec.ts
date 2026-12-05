@@ -110,6 +110,14 @@ test("natural search keeps only safe referrer origin",async({page})=>{
   expect(requests.some(r=>r.url.includes("google-analytics.com/g/collect") && new URL(r.url).searchParams.get("dr")==="https://www.google.com")).toBe(true);
   expect(JSON.stringify(requests)).not.toMatch(/q=private|private%40example.test/);
 });
+test("ads-only does not receive analytics referrer",async({page})=>{
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Requires original Google JS fixtures");
+  const requests=await install(page,"v2.010","/2026/12/public-article/",true,true);
+  await page.waitForTimeout(1200);
+  const recorded=await commands(page);
+  expect(recorded.filter(c=>c[0]==="set" || c[0]==="config").every(c=>JSON.stringify(c).includes('"page_referrer":""'))).toBe(true);
+  expect(JSON.stringify(requests)).not.toMatch(/page_referrer|dr=https%3A%2F%2Fwww\.google\.com|q=private/);
+});
 test("official JS keeps campaign, GA client/session and Ads click across public pages to consult",async({page})=>{
   test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Requires original Google JS fixtures");
   const requests=await install(page,"v2.110","/ireland-25-plus-8?utm_source=google&utm_medium=cpc&utm_campaign=25plus8&gclid=synthetic&fbclid=ignored&token=secret",true);
