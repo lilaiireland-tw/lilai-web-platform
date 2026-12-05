@@ -78,7 +78,7 @@ Dcard 多選名單：`WHERE EXISTS (SELECT 1 FROM json_each(applications.discove
 
 ## #84 migration／回復交接
 
-SQL：`migrations/signup/0003_add_submission_attribution.sql`（672 bytes；UTF-8／LF SHA-256 `6f878ae69e7109e3e51aa3e0d9906badb1ea1b4e68b043eb0418bad753694c09`）。只對現有 applications 新增 6 個 nullable 欄：discovery_channels_json、discovery_other、gbraid、wbraid、source_captured_at、attribution_status。JSON Array／狀態有 CHECK；沒有 UPDATE、DROP、改名、歷史資料推填或新增 DB。
+SQL：`migrations/signup/0003_add_submission_attribution.sql`（Git UTF-8／LF 665 bytes；SHA-256 `843b16f5e5cfd0052ee54f034122ef2ca04748e5c4b25825abd60323e2148bea`；與 production lib.mjs 的 CRLF→LF 正規化一致）。只對現有 applications 新增 6 個 nullable 欄：discovery_channels_json、discovery_other、gbraid、wbraid、source_captured_at、attribution_status。JSON Array／狀態有 CHECK；沒有 UPDATE、DROP、改名、歷史資料推填或新增 DB。
 
 相容矩陣（僅本地 Miniflare／D1／stub 證據）：
 
