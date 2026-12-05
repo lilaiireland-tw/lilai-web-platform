@@ -1,19 +1,14 @@
 import { createRoot } from "react-dom/client";
 import { CookieConsent } from "../components/analytics/CookieConsent";
 import { startAttributionCapture } from "../lib/analytics/attribution";
-import { CONSENT_CHANGE_EVENT, readConsentCookie, REJECTED_PREFERENCES, toGoogleConsent } from "../lib/analytics/consent";
+import { APPROVED_ATTRIBUTION_POLICY } from "../lib/analytics/attribution-schema";
 import "../styles/tokens.css";
 
-// Manual WordPress / independent Signup entry. Does not install any Google tag.
+// One owner for consent and purpose-gated Google runtimes on the same host.
 if (!document.getElementById("lilai-shared-consent")) {
   const container = document.createElement("div");
   container.id = "lilai-shared-consent";
   document.body.append(container);
-  createRoot(container).render(<CookieConsent productionDeployment={false} />);
+  createRoot(container).render(<CookieConsent productionDeployment={!!APPROVED_ATTRIBUTION_POLICY.enabled} />);
   startAttributionCapture();
-  const syncGoogle = () => {
-    window.gtag?.("consent", "update", toGoogleConsent(readConsentCookie(document.cookie) ?? REJECTED_PREFERENCES));
-  };
-  syncGoogle();
-  window.addEventListener(CONSENT_CHANGE_EVENT, syncGoogle);
 }

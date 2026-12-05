@@ -8,22 +8,23 @@
 npm ci
 # 僅產生最終啟用候選，不表示已取得正式發布證據或部署授權。
 $env:NEXT_PUBLIC_ATTRIBUTION_RELEASE='agreement-reference.v2.1'
+$env:NEXT_PUBLIC_GA4_MEASUREMENT_ID='G-06M3GS0WS0'
 npx tsx scripts/build-attribution-entry.ts
 Get-FileHash .next/attribution-entry/attribution-entry.js -Algorithm SHA256
 Get-FileHash .next/attribution-entry/attribution-entry.css -Algorithm SHA256
 ```
 
-輸出在 ignored `.next/attribution-entry/`，含 manifest。缺少／錯誤 marker 的產物不擷取來源，不需上線後改 source。既有 esbuild（tsx 依賴）直接 bundle 同一 attribution.ts、consent.ts、CookieConsent.tsx 和 React；CSS 使用同一 module 與 canonical tokens。不新增套件、不手抄算法。#80 完成後重建最終產物及 hash，WP／Signup／Next 不得混用不同契約。
+輸出在 ignored `.next/attribution-entry/`，含 JS／CSS／`google-measurement.html` 及 manifest。缺少／錯誤 marker 的產物不擷取來源，不需上線後改 source。既有 esbuild（tsx 依賴）直接 bundle 同一 attribution.ts、consent.ts、CookieConsent.tsx 和 React；CSS 使用同一 module 與 canonical tokens。不新增套件、不手抄算法。#80 完成後重建最終產物及 hash，WP／Signup／Next 不得混用不同契約。
 
 ## WordPress（#67 核准後，由 Alex 操作）
 
 1. 備份現有 snippet／主題、列出 CMP、GTM／Google tags、YouTube 等第三方及載入順序。在既有受控環境驗證，不另建 Worker。
 2. 透過既有 WordPress 靜態資產機制放入最終 JS／CSS，記錄真實 URL、commit／hash／時間。此 repo 不猜正式資產 URL、不加 route。
-3. 由 #80 確認 **Google Basic Consent Mode**：default denied 在所有 Google tag 前；未授權不得載入相應 tag／送量測請求；撤回停止相應量測。不能只加 default denied 就宣稱 Basic 已完成。本票未更改 Google tag／事件；不得把既有直接載入 tag 的 snippet 當作新規格。
+3. #80 的 **Google Basic Consent Mode** 候選由共用 entry 管理：default denied 在所有 Google tag 前；未授權不得載入相應 tag／送量測請求；撤回停止相應量測。不得保留獨立的 Google／GTM sender。詳見 [Basic Mode runbook](google-basic-consent-80.md)。同時把生成的 `google-measurement.html` 透過現有靜態資產機制提供於同源 `/assets/google-measurement.html`，其內容須與 manifest hash 相符，不得 redirect 到 CMS HTML／登入頁。Next 已包含同一 public 檔；WP 的實際 routing owner／CSP／資產發布由 #67 核對，#80 不修改 routing。缺檔／錯版時 fail closed，不得另加無條件 tag 補救。
 4. head 使用核准 CSS 的 stylesheet，body 結束前以 type=module 載入核准 JS，一次即可。若已有 CMP，協調單一偏好 UI／版本／cookie writer，避免雙 banner；舊 CMP 同意不可翻成新用途同意。
 5. 確認 CSP／快取沿用既有保護，清除舊資產快取、只載一份程式。頂層 landing、文章、分類及其他 WP 到達頁均須涵蓋。HTTPS／host 與表單一致；不同 origin 的 localStorage 不互通。
 
-entry 掛載 #lilai-shared-consent 與同一 CookieConsent 並呼叫 startAttributionCapture()，已有容器不重複安裝。純安裝不遷移 v1 或產生 v2 同意；常駐設定按鈕可再次管理。需要其他設定入口時呼叫 `window.dispatchEvent(new Event('lilai:consent-open'))`，不另寫 cookie。Google tag/config 的最終唯一 owner 與阻擋行為由 #80 核對。
+entry 掛載 #lilai-shared-consent 與同一 CookieConsent 並呼叫 startAttributionCapture()，已有容器不重複安裝。純安裝不遷移 v1 或產生 v2 同意；常駐設定按鈕可再次管理。需要其他設定入口時呼叫 `window.dispatchEvent(new Event('lilai:consent-open'))`，不另寫 cookie。Google tag/config 由 #80 同一 owner 管理：相應 v2 授權後才載入；不得保留獨立 Google／GTM sender。
 
 ## 最終 Signup 與舊 build 的界線
 

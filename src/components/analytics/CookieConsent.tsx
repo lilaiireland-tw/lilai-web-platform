@@ -11,7 +11,7 @@ import {
   saveConsentCookie,
   type ConsentPreferences,
 } from "@/lib/analytics/consent";
-import { updateGoogleAdsConsent } from "@/lib/analytics/google-ads";
+import { startGoogleMeasurement } from "@/lib/analytics/google-measurement";
 import styles from "./cookie-consent.module.css";
 
 export function CookieConsent({ productionDeployment }: { productionDeployment: boolean }) {
@@ -21,6 +21,7 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
   const [preferences, setPreferences] = useState<ConsentPreferences>({ ...REJECTED_PREFERENCES });
 
   useEffect(() => {
+    const stopGoogle = startGoogleMeasurement(productionDeployment);
     const saved = readCurrentConsentCookie(document.cookie);
     if (saved) {
       setPreferences(saved);
@@ -30,8 +31,8 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
     setReady(true);
     const reopen = () => { setOpen(true); setCustomize(true); };
     window.addEventListener(CONSENT_OPEN_EVENT, reopen);
-    return () => window.removeEventListener(CONSENT_OPEN_EVENT, reopen);
-  }, []);
+    return () => { window.removeEventListener(CONSENT_OPEN_EVENT, reopen); stopGoogle(); };
+  }, [productionDeployment]);
 
   function save(preferencesToSave: ConsentPreferences) {
     const normalized: ConsentPreferences = {
@@ -39,7 +40,6 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
       personalization: preferencesToSave.advertising && preferencesToSave.personalization,
     };
     saveConsentCookie(document, normalized);
-    updateGoogleAdsConsent(normalized, { productionDeployment });
     window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
     setPreferences(normalized);
     setCustomize(false);

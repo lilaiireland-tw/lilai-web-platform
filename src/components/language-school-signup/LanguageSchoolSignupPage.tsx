@@ -34,7 +34,7 @@ import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "
 import { RevealController } from "./reveal-controller";
 import { TurnstileWidget } from "./turnstile-widget";
 import { submitDirectApplication } from "@/lib/language-school-signup/api";
-import { trackEvent, trackGoogleAdsConversion } from "@/lib/language-school-signup/analytics";
+import { trackEvent, trackGoogleAdsConversion, trackSignupSuccess } from "@/lib/language-school-signup/analytics";
 import { courseOptions, testimonials } from "@/lib/language-school-signup/data";
 import { BRAND_LINKS } from "@/lib/language-school-signup/brand-links";
 import { ACCOMMODATION_TERMS, CONSULTATION_TERMS, DIRECT_APPLICATION_TERMS, LEEVIN_TERMS, formatTwd } from "@/lib/language-school-signup/commercial-terms";
@@ -394,6 +394,7 @@ export function MultiStepApplicationForm() {
   useEffect(() => {
     if (!submitted || !successfulConversion) return;
     trackGoogleAdsConversion(successfulConversion.serviceType, successfulConversion.applicationId);
+    trackSignupSuccess(successfulConversion.serviceType, successfulConversion.applicationId);
   }, [submitted, successfulConversion]);
   useEffect(() => {
     if (isConsultation || !form.preferredSchool || getSchoolOptionsForCity(form.preferredCity).includes(form.preferredSchool)) return;
@@ -447,7 +448,7 @@ export function MultiStepApplicationForm() {
       attribution.current = getAttributionTracker().snapshot(attribution.current);
       previousAttempt.current ??= { fingerprint, id: crypto.randomUUID(), payload: answers };
       const payload = { ...previousAttempt.current.payload, ...legacySignupAttribution(attribution.current) };
-      const result = await submitDirectApplication(payload, turnstileToken, previousAttempt.current.id); trackEvent(isConsultation ? "consultation_request_submit" : "direct_application_submit", { isicOfferIncluded, requiresConsultationReview: readiness.requiresConsultationReview }); setSuccessfulConversion({ serviceType: payload.serviceType, applicationId: result.submissionId }); setSubmitted(true); }
+      const result = await submitDirectApplication(payload, turnstileToken, previousAttempt.current.id); setSuccessfulConversion({ serviceType: payload.serviceType, applicationId: result.submissionId }); setSubmitted(true); }
     catch (error) { setErrors((current) => ({ ...current, submit: error instanceof Error ? error.message : "報名資料送出失敗，請稍後再試。" })); setTurnstileResetKey((current) => current + 1); }
     finally { submissionInFlightRef.current = false; setSubmitting(false); }
   };

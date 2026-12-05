@@ -11,7 +11,7 @@ const test = base.extend<{ gas: string[]; ack: { value: unknown; status: number 
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.hostname === "lilaiireland.com" &&
-          (url.pathname === "/consult" || url.pathname === "/consult/" || url.pathname.startsWith("/_next/"))) {
+          (url.pathname === "/consult" || url.pathname === "/consult/" || url.pathname === "/assets/google-measurement.html" || url.pathname.startsWith("/_next/"))) {
         const response = await route.fetch({ url: `http://127.0.0.1:3101${url.pathname}${url.search}`, maxRedirects: 0 });
         await route.fulfill({ response });
       } else if (url.hostname === "lilaiireland.com" && url.pathname.startsWith("/api/consult/")) {
@@ -26,12 +26,12 @@ const test = base.extend<{ gas: string[]; ack: { value: unknown; status: number 
 });
 
 async function commands(page: Page) {
-  return page.evaluate(() => (window.dataLayer ?? []).map(command => Array.from(command as IArguments))) as Promise<[string, string, Record<string, unknown>][]>;
+  return page.evaluate(() => [...(window.dataLayer ?? []), ...Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe[data-google-purpose]')).flatMap(frame => (frame.contentWindow as Window)?.dataLayer ?? [])].map(command => Array.from(command as IArguments))) as Promise<[string, string, Record<string, unknown>][]>;
 }
 async function events(page: Page) {
   return (await commands(page)).filter(command => command[0] === "event" && command[1].startsWith("consult_"));
 }
-async function consent(page: Page, value = "v1.100") {
+async function consent(page: Page, value = "v2.100") {
   await page.context().addCookies([{ name: "lilai_consent_v1", value, domain: "lilaiireland.com", path: "/", secure: true }]);
 }
 async function choose(page: Page, field: string) {
@@ -55,7 +55,7 @@ test("UTM landing: step 2 view without completion, no replay on back, consented 
   await consent(page);
   await page.goto(landing);
   await expect.poll(async () => (await events(page)).length).toBe(1);
-  expect((await events(page))[0].slice(1)).toEqual(["consult_step_view", { send_to: destination, form_id: "consult-assessment", step_number: 1 }]);
+  expect((await events(page))[0].slice(1)).toEqual(["consult_step_view", { send_to: destination, form_id: "consult-assessment", step_number: 1, page_location: "https://lilaiireland.com/consult", page_referrer: "", page_title: "/consult" }]);
   await page.locator("#name").focus();
   await page.locator("#name").fill("   ");
   expect((await events(page)).filter(e => e[1] === "consult_form_start")).toHaveLength(0);
@@ -71,12 +71,12 @@ test("UTM landing: step 2 view without completion, no replay on back, consented 
   expect(gas).toHaveLength(0);
   const calls = await commands(page);
   expect(calls.filter(c => c[0] === "js")).toHaveLength(1);
-  expect(calls.filter(c => c[0] === "config").map(c => c[1])).toEqual(["AW-17610996814"]);
-  expect(calls.filter(c => ["page_view", "session_start", "form_start"].includes(c[1]))).toHaveLength(0);
+  expect(calls.filter(c => c[0] === "config").map(c => c[1])).toEqual(["G-06M3GS0WS0"]);
+  expect(calls.filter(c => c[1] === "page_view")).toHaveLength(1);
 });
 
 test("full funnel preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK", async ({ page, gas, ack }) => {
-  await consent(page);
+  await consent(page, "v2.110");
   await page.goto(landing);
   await expect.poll(async () => (await events(page)).length).toBe(1);
   await page.getByRole("button", { name: /繼續/ }).click();
@@ -121,11 +121,13 @@ test("full funnel preserves GA4 destination, private values, UTM and exactly one
   expect(recorded.filter(e => e[1] === "consult_validation_error").map(e => e[2].step_number)).toEqual([1]);
   for (const [, , params] of recorded) {
     expect(params.send_to).toBe(destination);
-    expect(Object.keys(params).every(key => ["send_to", "form_id", "step_number"].includes(key))).toBe(true);
+    expect(Object.keys(params).every(key => ["send_to", "form_id", "step_number", "submission_id", "page_location", "page_referrer", "page_title"].includes(key))).toBe(true);
   }
   expect(JSON.stringify(recorded)).not.toMatch(/Synthetic|synthetic@|private_ig|private_line|Private free text|Private discovery|contactConsent|marketingConsent|submissionId|utm_/);
   const conversions = (await commands(page)).filter(c => c[1] === "conversion");
-  expect(conversions).toEqual([["event", "conversion", { send_to: "AW-17610996814/Ynp6CPHkhe4cEM74yc1B" }]]);
+  expect(conversions).toHaveLength(1);
+  expect(conversions[0][2]).toMatchObject({ send_to: "AW-17610996814/Ynp6CPHkhe4cEM74yc1B", transaction_id: JSON.parse(gas[0]).submissionId });
+  expect((recorded.find(c=>c[1]==="consult_submit_success")![2]).submission_id).toBe(JSON.parse(gas[0]).submissionId);
   expect(page.url()).toBe(landing);
 });
 
@@ -144,7 +146,7 @@ test("no pre-consent collection; granting analytics records current view; withdr
   await consent(page, "v1.011");
   const before = await events(page);
   await page.getByRole("button", { name: /繼續/ }).click();
-  expect(await events(page)).toEqual(before);
+  expect(await events(page)).toEqual([]);
   expect(gas).toHaveLength(0);
 });
 
@@ -159,18 +161,12 @@ test("actual Next Route Handlers fail closed without server endpoint and reject 
   }
 });
 
-test("head restores v1/v2 for existing Google purposes without migrating consent or enabling attribution", async ({ page, gas }) => {
+test("head remains denied; only explicit current v2 starts its purpose", async ({ page, gas }) => {
   for (const value of ["v1.100", "v2.100", "v3.111"]) {
-    await consent(page, value);
-    await page.goto(landing);
-    const calls = await commands(page);
-    const consentCalls = calls.filter(command => command[0] === "consent");
-    expect(consentCalls[0][1]).toBe("default");
-    expect(consentCalls[0][2]).toMatchObject({ analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
-    if (value.startsWith("v3")) expect(consentCalls).toHaveLength(1);
-    else expect(consentCalls[1]).toEqual(["consent", "update", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" }]);
-    expect(await page.evaluate(() => document.cookie)).toContain(`lilai_consent_v1=${value}`);
-    expect(await page.evaluate(() => localStorage.getItem("lilai_attribution_v1"))).toBeNull();
+    await consent(page,value);await page.goto(landing);
+    await expect.poll(async()=> (await commands(page)).filter(c=>c[0]==="config").length).toBe(value==="v2.100"?1:0);
+    expect(await page.evaluate(()=>document.cookie)).toContain('lilai_consent_v1='+value);
+    if(value!=="v2.100") expect(await events(page)).toEqual([]);
     expect(gas).toHaveLength(0);
   }
 });
