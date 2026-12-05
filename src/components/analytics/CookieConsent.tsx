@@ -5,7 +5,7 @@ import {
   ACCEPTED_PREFERENCES,
   CONSENT_CHANGE_EVENT,
   CONSENT_OPEN_EVENT,
-  ACTIVE_CONSENT_VERSION,
+  ATTRIBUTION_NOTICE,
   REJECTED_PREFERENCES,
   readCurrentConsentCookie,
   saveConsentCookie,
@@ -59,17 +59,17 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
           拒絕或撤回不影響報名、諮詢及完整免費評估報告，也不影響你的獨立 Email 行銷選擇。
           詳情請參閱 <a href="/agreement/" target="_blank" rel="noopener noreferrer">隱私權政策</a>。
         </p>
-        {ACTIVE_CONSENT_VERSION === "v1" && <p className={styles.note}>新增的逐筆來源歸因用途尚未啟用；政策、保存期限及新版同意核准後，會另行取得相關授權。既有同意不會自動延伸。</p>}
+        <p className={styles.note}>{ATTRIBUTION_NOTICE}舊版同意不會自動延伸為新版用途授權。</p>
         {customize && (
           <fieldset className={styles.preferences}>
             <legend>選擇允許的用途</legend>
             <label>
               <input type="checkbox" checked={preferences.analytics} onChange={event => setPreferences(current => ({ ...current, analytics: event.target.checked }))} />
-              <span>網站分析：了解瀏覽與使用情形。新版用途核准並經你同意後，可將網站來源、成功提交與內部服務紀錄關聯，衡量招生成效。</span>
+              <span>網站分析：經你同意後，保存 UTM、入口安全路徑與接觸歷史，可將來源、成功提交與內部服務紀錄關聯，衡量招生成效。</span>
             </label>
             <label>
               <input type="checkbox" checked={preferences.advertising} onChange={event => setPreferences(current => ({ ...current, advertising: event.target.checked, personalization: event.target.checked ? current.personalization : false }))} />
-              <span>廣告量測：衡量廣告成效。新版用途核准並經你同意後，可使用 Click ID（gclid、gbraid、wbraid）及轉換識別碼關聯來源與成功提交。</span>
+              <span>廣告量測：經你同意後，使用 Click ID（gclid、gbraid、wbraid，最長 90 天）、非原始廣告訊號摘要及轉換識別碼，關聯來源與成功提交。</span>
             </label>
             <label>
               <input type="checkbox" checked={preferences.personalization} disabled={!preferences.advertising} onChange={event => setPreferences(current => ({ ...current, personalization: event.target.checked }))} />

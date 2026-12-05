@@ -1,3 +1,4 @@
+import { sanitizeAttribution } from "../../src/lib/analytics/attribution-schema";
 import { DISCOVERY_CODES } from "../../src/lib/discovery";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -32,7 +33,7 @@ test("existing ACK; four opt-ins preserve the complete payload, false and unansw
     const response = await proxyConsultation(request(body), false, endpoint, async (url, init) => {
       assert.equal(String(url), endpoint);
       assert.equal(init?.redirect, "manual");
-      assert.deepEqual(JSON.parse(String(init?.body)), {...body, _serverCredential:process.env.CONSULT_GAS_CREDENTIAL});
+      assert.deepEqual(JSON.parse(String(init?.body)), {...body, ...sanitizeAttribution({}, ""), formType: "free_assessment", _serverCredential:process.env.CONSULT_GAS_CREDENTIAL});
       assert.deepEqual(init?.headers, { "Content-Type": "text/plain;charset=utf-8" });
       return Response.json(ack);
     });
@@ -46,7 +47,7 @@ test("survey accepts all 12 codes and retains historical exposure compatibility"
   for (const dcardExposure of [null, "yes", "maybe_dcard", "maybe_other", "no_recall"]) {
     const body = { ...payload, discoveryChannels: ["instagram", "dcard", "google_ads"], dcardExposure };
     const response = await proxyConsultation(request(body), false, endpoint, async (_url, init) => {
-      assert.deepEqual(JSON.parse(String(init?.body)), { ...body, _serverCredential: process.env.CONSULT_GAS_CREDENTIAL });
+      assert.deepEqual(JSON.parse(String(init?.body)), { ...body, ...sanitizeAttribution({}, ""), formType: "free_assessment", _serverCredential: process.env.CONSULT_GAS_CREDENTIAL });
       return Response.json(ack);
     });
     assert.equal(response.status, 200);

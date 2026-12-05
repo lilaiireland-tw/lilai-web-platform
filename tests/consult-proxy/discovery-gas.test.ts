@@ -9,16 +9,20 @@ import { proxyConsultation } from "../../src/lib/consult/proxy";
 
 assert.ok(process.env.GAS_ACCEPTED_PATH, "Set GAS_ACCEPTED_PATH to the private PR77 accepted baseline");
 const baseline = readFileSync(process.env.GAS_ACCEPTED_PATH, "utf8");
-const channelProperty = /"discoveryChannels"\s*:\s*\[[^\]]*\]/g;
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 
-test("full private GAS changes only discovery allowlist; every function, Google ID and business core is byte-identical", () => {
-  assert.equal(createHash("sha256").update(readFileSync(process.env.GAS_ACCEPTED_PATH!)).digest("hex"), "6ada3fa0f67df9435ed590c6f3998a716d6b39d9e82c5d754e196c08ceb19117");
-  assert.equal([...baseline.matchAll(channelProperty)].length, 1);
-  assert.equal([...source.matchAll(channelProperty)].length, 1);
-  assert.equal(source.replace(channelProperty, '"discoveryChannels":[]'), baseline.replace(channelProperty, '"discoveryChannels":[]'));
+test("complete private candidate preserves PR85 core outside reviewed helper, Sheet JSON append and E2E policy check", () => {
+  assert.ok(process.env.GAS_PR85_PATH);
+  const previous = readFileSync(process.env.GAS_PR85_PATH!, "utf8").replace(/\r\n/g, "\n");
+  assert.equal(createHash("sha256").update(readFileSync(process.env.GAS_PR85_PATH!)).digest("hex"), "4d8bc054b2ef21070f588e4912d4bd31e6859deeebed5f1e9ee287cae2e57d14");
+  const marker = "// Non-secret support functions";
+  const prefix = previous.slice(0, previous.indexOf(marker))
+    .replace("      contactWithdrawnAt:'', marketingUnsubscribedAt:''", "      attributionHistory:data.attributionHistory ? JSON.stringify(data.attributionHistory) : '',\n      contactWithdrawnAt:'', marketingUnsubscribedAt:''")
+    .replace("record.privacyNoticeVersion === 'agreement-reference.v1' && record.consentTextVersion === 'free-assessment-consent.v1'", "assessmentPolicyContract(record)")
+    .replace("privacyNoticeVersion: 'agreement-reference.v1', consentTextVersion: 'free-assessment-consent.v1'", "privacyNoticeVersion: 'agreement-reference.v2.1', consentTextVersion: 'free-assessment-consent.v2'");
+  const shared = readFileSync("scripts/gas/attribution-history.js", "utf8").replace(/\r\n/g, "\n");
   const helper = readFileSync("scripts/gas/assessment-compat.js", "utf8").replace(/\r\n/g, "\n");
-  assert.ok(source.replace(/\r\n/g, "\n").includes(helper), "exact public helper including assessmentInput is embedded unchanged");
+  assert.ok(source.replace(/\r\n/g, "\n") === prefix + shared + helper, "only the reviewed exact append/helper diff is permitted; private source is never printed");
   const h = harness();
   assert.deepEqual(plain(vm.runInContext("ASSESSMENT_OPTIONS.discoveryChannels", h.ctx)), DISCOVERY_CODES);
   assert.deepEqual(plain(vm.runInContext("ASSESSMENT_OPTIONS.dcardExposure", h.ctx)), [...DCARD_EXPOSURE_CODES]);
@@ -84,9 +88,10 @@ test("legacy payload/exposure and historical cells/header order survive; survey 
     return h;
   };
   const before = seed(baseline), after = seed(source);
-  before.post({ ...payload, _serverCredential: secret });
+  before.props.CONSULT_APPROVED_POLICY_VERSION = "agreement-reference.v1";
+  before.post({ ...payload, privacyNoticeVersion: "agreement-reference.v1", consentTextVersion: "free-assessment-consent.v1", _serverCredential: secret });
   after.post({ ...payload, discoveryChannels: ["instagram", "dcard", "google_ads"], _serverCredential: secret });
-  assert.deepEqual(after.sheets.get("填表資料")!.rows[0], before.sheets.get("填表資料")!.rows[0]);
+  assert.deepEqual(after.sheets.get("填表資料")!.rows[0].filter(key => before.sheets.get("填表資料")!.rows[0].includes(key)), before.sheets.get("填表資料")!.rows[0]);
   assert.deepEqual(after.sheets.get("填表資料")!.rows[1], ["KEEP", "maybe_dcard", "legacy@example.test", "legacy-record"]);
   assert.deepEqual(after.sheets.get("報告佇列")!.rows[0], before.sheets.get("報告佇列")!.rows[0]);
   const h = harness();

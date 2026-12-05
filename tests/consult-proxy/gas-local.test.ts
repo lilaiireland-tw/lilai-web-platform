@@ -31,7 +31,7 @@ function harness() {
   const source = readFileSync(modifiedPath!, "utf8");
   let records: Record<string, unknown>[] = [];
   const calls = {mail:[] as Record<string, any>[], calendar:0, trigger:0, append:[] as unknown[][]};
-  const properties: Record<string, string> = {CONSULT_GAS_CREDENTIAL:secret, CONSULT_APPROVED_POLICY_VERSION:"agreement-reference.v1"};
+  const properties: Record<string, string> = {CONSULT_GAS_CREDENTIAL:secret, CONSULT_APPROVED_POLICY_VERSION:"agreement-reference.v2.1"};
   const lock = {waitLock(){}, tryLock(){return true;}, releaseLock(){}};
   let headers: string[] = [];
   const range = {setValues(values: string[][]){headers.push(...values[0]); return this;}, setFontWeight(){return this;}};

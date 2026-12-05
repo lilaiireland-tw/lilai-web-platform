@@ -14,7 +14,7 @@ function fixture(first = false) {
     ...(!first ? [{ name: "PLATFORM", type: "service", service: baseline.platform }] : []),
   ];
   return { routes: structuredClone(baseline.routes), domains: [], database: { uuid: baseline.database_id, name: baseline.database_name },
-    migrations: structuredClone(baseline.migrations), migrationHashes: migrationHashes(),
+    migrations: structuredClone(baseline.migrations), migrationHashes: structuredClone(baseline.migration_hashes),
     workers: Object.fromEntries([baseline.platform, baseline.backend, baseline.router].map(name => [name, {
       exposure: structuredClone(baseline.exposure[name]), crons: name === baseline.backend ? ["*/10 * * * *"] : [],
       bindings: name === baseline.backend ? bindings : name === baseline.platform ? [{ name: "ASSETS", type: "assets" }] : [{ name: "PLATFORM", type: "service", service: baseline.platform }],
@@ -41,7 +41,12 @@ test("production drift fails closed; cutover and integrated states are distinct"
 });
 test("applied migrations cannot be edited; split deployments stop releases", () => {
   assertConfigs();
-  assertMigrations(baseline.migrations, migrationHashes());
+  assertMigrations(baseline.migrations, baseline.migration_hashes);
+  const hashes = migrationHashes();
+  for (const [name, hash] of Object.entries(baseline.migration_hashes)) assert.equal(hashes[name], hash);
+  assert.deepEqual(Object.keys(hashes), [...Object.keys(baseline.migration_hashes), "0003_add_submission_attribution.sql", "0004_add_attribution_history.sql"]);
+  // #84 must approve the exact new history; #79 deliberately cannot pass the release gate.
+  assert.throws(() => assertMigrations(baseline.migrations, hashes), /release cannot apply schema changes/);
   assert.throws(() => assertMigrations(baseline.migrations, {}));
   assert.equal(activeVersion({ deployments: [{ versions: [{ version_id: "v1", percentage: 100 }] }] }), "v1");
   assert.throws(() => activeVersion({ deployments: [{ versions: [{ percentage: 50 }, { percentage: 50 }] }] }));

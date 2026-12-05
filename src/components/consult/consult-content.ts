@@ -1,3 +1,4 @@
+import { ATTRIBUTION_NOTICE } from "@/lib/analytics/consent";
 import { assessmentResourceCopy } from "@/lib/consult/assessment";
 import { DISCOVERY_CODES, DISCOVERY_OPTIONS } from "@/lib/discovery";
 
@@ -40,15 +41,15 @@ export const optionLabels: Partial<Record<keyof typeof options, Record<string, s
 // shortcut: UI reference keys only; verify the public policy revision and backend registry before release.
 export const assessmentFormContract = {
   contractVersion: "free-assessment.v1",
-  privacyNoticeVersion: "agreement-reference.v1",
-  consentTextVersion: "free-assessment-consent.v1",
+  privacyNoticeVersion: "agreement-reference.v2.1",
+  consentTextVersion: "free-assessment-consent.v2",
   consentSource: "free_assessment",
 } as const;
 
 export const privacyNotice = {
   url: "https://lilaiireland.com/agreement/",
-  short: "哩來愛爾蘭將使用你提供的資料進行本次免費評估、寄送報告、必要服務回覆及客戶紀錄管理。選填品牌來源調查用於了解你認識哩來的管道；網站來源及招生成效分析依適用法規與你的相關授權進行。拒絕非必要追蹤或行銷不影響取得完整報告。",
-  full: "哩來愛爾蘭將使用你提供的聯絡方式、出發計畫與需求等資料，進行本次免費評估、寄送報告、必要服務回覆及客戶紀錄管理。選填品牌來源調查用於了解你認識哩來的管道；我們亦可能依適用法規及你的相關授權，進行網站來源、服務進度及招生成效分析，包括將來源與成功提交及內部服務紀錄關聯。必要服務、個別聯繫、Email 行銷與 Cookie 授權各自獨立；拒絕非必要追蹤或行銷不影響取得完整報告。未經適當告知與確認，我們不會直接以此表單替你向語言學校提出正式申請。詳細資料使用、保存方式及個資權利，請參閱",
+  short: "哩來愛爾蘭將使用你提供的資料進行本次免費評估、寄送報告、必要服務回覆及客戶紀錄管理。選填品牌來源調查用於了解你認識哩來的管道；網站來源及招生成效分析依適用法規與你的相關授權進行。拒絕非必要追蹤或行銷不影響取得完整報告。" + ATTRIBUTION_NOTICE,
+  full: ATTRIBUTION_NOTICE + "哩來愛爾蘭將使用你提供的聯絡方式、出發計畫與需求等資料，進行本次免費評估、寄送報告、必要服務回覆及客戶紀錄管理。選填品牌來源調查用於了解你認識哩來的管道；我們亦可能依適用法規及你的相關授權，進行網站來源、服務進度及招生成效分析，包括將來源與成功提交及內部服務紀錄關聯。必要服務、個別聯繫、Email 行銷與 Cookie 授權各自獨立；拒絕非必要追蹤或行銷不影響取得完整報告。未經適當告知與確認，我們不會直接以此表單替你向語言學校提出正式申請。詳細資料使用、保存方式及個資權利，請參閱",
 };
 
 export const contactPreferences = [

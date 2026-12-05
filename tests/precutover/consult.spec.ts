@@ -6,6 +6,25 @@ import { calcDimensions, classifyLead, classifyStage, getRouteRecommendation } f
 
 test.use({ viewport: { width: 375, height: 812 } });
 
+test("multi-touch assessment submission preserves first/last/history after a direct return", async ({ page }) => {
+  await page.context().addCookies([{name:"lilai_consent_v1",value:"v2.110",url:"http://127.0.0.1:3100"}]);
+  const mock=await interceptGas(page,"success");
+  await page.goto("/ireland-25-plus-8?utm_source=google&gclid=synthetic_first");
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("lilai_attribution_v1")??"null")?.touches?.length)).toBe(1);
+  for (const [index,source] of ["dcard","instagram","line"].entries()) {
+    await page.goto("/?utm_source="+source);
+    await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("lilai_attribution_v1")??"null")?.touches?.length)).toBe(index+2);
+  }
+  await page.goto("/consult"); await waitForConsultHydration(page); await completeFormToStepFive(page);
+  mock.releaseResponse();
+  await page.locator('#form button[type="submit"]').click();
+  await expect.poll(()=>mock.payloads.length).toBe(1);
+  const history=mock.payloads[0].attributionHistory as {touches:Array<{utm_source:string;gclid:string|null}>};
+  expect(history.touches.map(touch=>touch.utm_source)).toEqual(["google","dcard","instagram","line"]);
+  expect(history.touches[0].gclid).toBe("synthetic_first");
+  expect(mock.payloads[0].utmSource).toBe("line"); expect(mock.payloads[0].gclid).toBeNull();
+});
+
 async function choose(page: Page, name: string, index = 0) {
   const input = page.locator(`input[name="${name}"]`).nth(index);
   await input.evaluate((element: HTMLInputElement) => element.click());

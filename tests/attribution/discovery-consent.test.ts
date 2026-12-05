@@ -25,8 +25,8 @@ test("survey remains outside scoring; legacy exposure codes remain compatible", 
 });
 
 test("v2 reader/writer ready; legacy evidence cannot authorize new purposes or migrate on read", () => {
-  assert.equal(ACTIVE_CONSENT_VERSION, "v1", "new purposes remain behind approval gate");
-  const documentRef = { cookie: `lilai_consent_v1=${encodeConsent(ACCEPTED_PREFERENCES)}` };
+  assert.equal(ACTIVE_CONSENT_VERSION, "v2");
+  const documentRef = { cookie: `lilai_consent_v1=${encodeConsent(ACCEPTED_PREFERENCES, "v1")}` };
   const original = documentRef.cookie;
   assert.deepEqual(readConsentCookie(original), ACCEPTED_PREFERENCES);
   assert.equal(readCurrentConsentCookie(original, NEW_CONSENT_VERSION), null);

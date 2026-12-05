@@ -1,4 +1,5 @@
 import { errorResponse } from "../worker/signup/shared/http";
+import { consentCookieHeader } from "../src/lib/analytics/consent";
 
 export const STAGING_PLATFORM = "lilai-web-platform-staging";
 export const STAGING_SIGNUP_BACKEND = "site-creator-vinext-starter-staging";
@@ -58,6 +59,8 @@ export async function prepareStagingSignupRequest(request: Request): Promise<Req
     headers.set("Content-Type", "application/json");
     headers.set("Idempotency-Key", key);
     headers.set("Origin", STAGING_SIGNUP_ORIGIN);
+    const consent = consentCookieHeader(request.headers.get("cookie") ?? "");
+    if (consent) headers.set("Cookie", consent);
     const ip = request.headers.get("CF-Connecting-IP");
     if (ip) headers.set("CF-Connecting-IP", ip);
   }

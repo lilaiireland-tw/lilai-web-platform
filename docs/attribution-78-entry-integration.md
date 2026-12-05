@@ -1,60 +1,42 @@
-# WordPress／獨立 Signup：Alex 手動接入
+# WordPress／Signup：統一發布接入
 
-本候選**未上傳、未部署、未修改正式 WordPress／routing／Worker**。新增逐筆來源功能在原始碼停用；政策、版本、期限及 #79/#80 門檻見 [#78 交接](attribution-78.md)。不能先安裝中間版本就宣稱已可正式追蹤。
+本候選未上傳、未部署、未修改正式 WordPress／routing／Worker。已核准參數固定為 Cookie v2／180 天、browser touch 180 天、raw Click ID 90 天及 First／Last Tagged／History。完整契約、受控啟用 marker、GAS／bundle hash、migration 交接見 [#79](submission-attribution-79.md)。政策選項不再待定；實際公開政策、處理依據、第三方與發布授權證據仍須 #67 留存。
 
 ## 本地產生同一份 JS／CSS
 
 ```powershell
 npm ci
+# 僅產生最終啟用候選，不表示已取得正式發布證據或部署授權。
+$env:NEXT_PUBLIC_ATTRIBUTION_RELEASE='agreement-reference.v2.1'
 npx tsx scripts/build-attribution-entry.ts
 Get-FileHash .next/attribution-entry/attribution-entry.js -Algorithm SHA256
 Get-FileHash .next/attribution-entry/attribution-entry.css -Algorithm SHA256
 ```
 
-輸出在 ignored `.next/attribution-entry/`，無部署動作。使用已安裝 esbuild（tsx 依賴），不新增套件。JS 直接 bundle 此 repo attribution.ts、consent.ts、CookieConsent.tsx 和 React；CSS 使用同一 module 與 canonical tokens。不是複製手寫 tracker。更新須重新 build 並核對 commit／兩個 hash，WP、Signup、Next 不得使用不同契約。
+輸出在 ignored `.next/attribution-entry/`，含 manifest。缺少／錯誤 marker 的產物不擷取來源，不需上線後改 source。既有 esbuild（tsx 依賴）直接 bundle 同一 attribution.ts、consent.ts、CookieConsent.tsx 和 React；CSS 使用同一 module 與 canonical tokens。不新增套件、不手抄算法。#80 完成後重建最終產物及 hash，WP／Signup／Next 不得混用不同契約。
 
-## WordPress（先受控測試，由 Alex 操作）
+## WordPress（#67 核准後，由 Alex 操作）
 
-1. 備份現有 snippet／主題、列出 CMP、GTM／Google tags、YouTube 等第三方及順序；先在可受控驗證的既有環境測試，不另建 Worker。
-2. 核准後透過**既有 WordPress 靜態資產機制**放入兩個產物，記錄實際 URL、commit／hash／時間。此 repo 不猜資產 URL、不加 route。下方 APPROVED_*_ASSET_URL 須換成實際核准 URL。
-3. 頁首在任何 Google tag／GTM 前設定 denied defaults。與 tag owner 合併，只留一個 default／config 管理者，不能在已送事件後才補 default。候選不載入額外 Google tag。
+1. 備份現有 snippet／主題、列出 CMP、GTM／Google tags、YouTube 等第三方及載入順序。在既有受控環境驗證，不另建 Worker。
+2. 透過既有 WordPress 靜態資產機制放入最終 JS／CSS，記錄真實 URL、commit／hash／時間。此 repo 不猜正式資產 URL、不加 route。
+3. 由 #80 確認 **Google Basic Consent Mode**：default denied 在所有 Google tag 前；未授權不得載入相應 tag／送量測請求；撤回停止相應量測。不能只加 default denied 就宣稱 Basic 已完成。本票未更改 Google tag／事件；不得把既有直接載入 tag 的 snippet 當作新規格。
+4. head 使用核准 CSS 的 stylesheet，body 結束前以 type=module 載入核准 JS，一次即可。若已有 CMP，協調單一偏好 UI／版本／cookie writer，避免雙 banner；舊 CMP 同意不可翻成新用途同意。
+5. 確認 CSP／快取沿用既有保護，清除舊資產快取、只載一份程式。頂層 landing、文章、分類及其他 WP 到達頁均須涵蓋。HTTPS／host 與表單一致；不同 origin 的 localStorage 不互通。
 
-```html
-<script>
-window.dataLayer = window.dataLayer || [];
-window.gtag = window.gtag || function(){window.dataLayer.push(arguments);};
-window.gtag('consent', 'default', {
-  analytics_storage: 'denied', ad_storage: 'denied',
-  ad_user_data: 'denied', ad_personalization: 'denied', wait_for_update: 500
-});
-</script>
-<link rel="stylesheet" href="APPROVED_CSS_ASSET_URL">
-```
+entry 掛載 #lilai-shared-consent 與同一 CookieConsent 並呼叫 startAttributionCapture()，已有容器不重複安裝。純安裝不遷移 v1 或產生 v2 同意；常駐設定按鈕可再次管理。需要其他設定入口時呼叫 `window.dispatchEvent(new Event('lilai:consent-open'))`，不另寫 cookie。Google tag/config 的最終唯一 owner 與阻擋行為由 #80 核對。
 
-4. body 結束前載入一次（type=module 不阻塞解析）。若既有 CMP，協調使用同一份偏好 UI／版本，避免雙 banner／競爭寫 cookie；舊 CMP 同意不可自動翻成新增用途同意。
+## 最終 Signup 與舊 build 的界線
 
-```html
-<script type="module" src="APPROVED_JS_ASSET_URL"></script>
-```
+最終依既定整合計畫由本平台 `/language-school-signup/` 使用共用 Root Layout、相同 tracker 與兩 intent 送件接點，不再要求舊獨立 repo 先發中間版本。新 API／原 D1 Backend 一起承接，0003＋0004／runtime marker 按 #84／#67 受控處理；不在本票部署或改正式設定。
 
-程式掛載 #lilai-shared-consent 與同一 CookieConsent，呼叫 startAttributionCapture()；容器已存在則不重複安裝。已有 gtag 時用共用 reader／toGoogleConsent 同步原本用途，不建立新 tag/config。純安裝不遷移 v1 或產生 v2 同意。設定按鈕常駐；政策連結也可呼叫 `window.dispatchEvent(new Event('lilai:consent-open'))` 開啟相同設定。
+前輪核對的獨立 vinext repo `lilaiireland-tw/language-school-signup-page` main `8b47338f89834805d2197f1cf3607c49f10b6c71` 仍是相容測試的來源基準，並非已接入新 tracker。#79 已對它的真實 API／repository／Queue 做本地升級相容驗證，不代表已驗明當前線上版本。#67 必須核對最終 routing owner、實際 JS／CSS 及 Backend 身份；若仍看到舊 vinext 資產，停止發布核對，不能以本平台 mock PASS 代替。
 
-5. CSP／快取按既有環境核對，不降低防護；清除舊資產快取、確認只有一份程式。頂層 landing、文章、分類及其他既有 WP 到達頁都須涵蓋首次帶 UTM。HTTPS／host 必須與表單一致；不同 origin 的 localStorage 不互通。
+## 統一驗收與回復
 
-## 獨立 Signup 既有 build 接點
+- 留存 WP／Signup 安裝版本、hash、script network／console；確認 v1 不取得新增授權、v2 必須明確選擇、不強制／不綁 Email opt-in。
+- 用合成資料觀測 Google→Dcard→Instagram→LINE→無標記回訪，再提交評估／Signup 兩 intent：First／Last／History 及原 UTC 均保留；不同活動各自成筆，scalars 僅投影 Last，重整／返回不重播。
+- 測拒絕、僅分析、僅廣告、兩者同意、撤回、180／90 天到期、blocked storage；清除／撤回不復活舊來源，同 submission 重試只可刪除失效值，不換入後來的新 touch。
+- 核對 Google Basic Mode 與既有 tag 無旁路、手機／桌面／Safari／LINE、focus-visible／鍵盤／overlay／overflow、無 console/hydration errors。成功表單只用已核准的隔離端點與合成資料，不提交正式客戶資料、不發真實轉換。
+- 回復先停用 release marker、回復成對的既有 Worker／GAS／snippet 備份，保留 denied defaults／原安全措施，不恢復未授權追蹤；不改寫 cookie／後端同意證據、不回退 additive schema。DB 回復需另核准並處理備份後新資料。
 
-正式 `/language-school-signup/` 屬另一 repo `lilaiireland-tw/language-school-signup-page` 的 vinext build，不使用此 repo Root Layout。已核對 main `8b47338f89834805d2197f1cf3607c49f10b6c71` 的 app/layout.tsx／package；本輪未在該 repo 開 PR、修改或部署。
-
-由 Alex／該 repo 維護者在**既有 app/layout.tsx** 引入上述相同 JS/CSS（或將相同共用 source 帶入既有 build），不要只抄 tracker 演算法。該 layout 現有 head 直接載 Google tag；須把 denied defaults 排在其前，既有 js/config 與 conversion labels 保留且不重複新增。頁尾使用相同 entry，現有 form／API／Worker／D1 照舊。
-
-尚需 #79 的送件接點：獨立 Signup 不可繼續把當頁 query 無條件放入 payload。該 build 須使用同一 getAttributionTracker().snapshot()／legacySignupAttribution()，並同步新陣列保存及撤回處理；不能將本 repo React 表單 PASS 推論為另一 build 已修改。這是現有入口的人工交接缺口，不能在本 PR 假稱已完成正式接入。
-
-## 核准後驗收與回復
-
-- #67 留存 WP／Signup 安裝版本、hash、script network／console；確認 v1 不取得新增授權、v2 要重新選擇、不強制／不綁 Email opt-in。
-- 首次帶合成 UTM／Click ID 的 WP 文章→站內其他頁→評估／Signup 兩 intent：原 landing／時間保留，新活動整組覆蓋，重整／返回不重播。
-- 拒絕、只分析、只廣告、兩者同意、撤回、到期、blocked storage；撤回清 store／快照、重授權不復活舊來源。Google defaults 在 tag 前，舊 tag 不旁路 Cookie 設定。
-- 手機／桌面／Safari／LINE、focus-visible／鍵盤、overlay／overflow、無 console/hydration errors。成功表單只用已核准隔離資料與端點，**不提交正式客戶資料、不發真實轉換**。
-- 撤下候選時回復已備份 snippet，保留 denied defaults／原安全措施，不自動恢復未授權追蹤；不改寫 cookie／後端同意證據。
-
-本地 mock 已測 WP 首次到達與跨文件，以及真實 bundle 的共用 Cookie UI；它們不能證明正式人工步驟成功。正式安裝及驗收狀態由 Alex 在 #67 更新。
+本地 mock 可驗證跨文件、真實 bundle 的共用 UI 與兩套表單；不能證明以上正式步驟成功。#67 更新實際證據後，再經人工核准統一合併 main 並發布；不自行發布任何中間版本。

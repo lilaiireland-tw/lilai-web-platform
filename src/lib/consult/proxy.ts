@@ -1,3 +1,4 @@
+import { ATTRIBUTION_FIELDS, sanitizeAttribution, fitAttributionPayload } from "../analytics/attribution-schema";
 import { DISCOVERY_CODES, DCARD_EXPOSURE_CODES } from "../discovery";
 import { isSubmissionId, validConsultationAck, validFeedbackAck } from "./ack";
 import { assessmentFormContract, options } from "../../components/consult/consult-content";
@@ -64,13 +65,14 @@ function validatePayload(value: unknown, feedback: boolean): asserts value is Re
         !["很準", "還好", "不太準"].includes(String(data.accuracyAnswer)) ||
         Object.keys(data).some(key => !allowed.includes(key))) throw new ProxyError(400, "invalid_payload");
   } else {
-    const allowed = [...Object.keys(assessmentFormContract), "submissionId", "contactConsent", "marketingConsent",
+    const allowed = ["attributionHistory", ...Object.keys(ATTRIBUTION_FIELDS), ...Object.keys(assessmentFormContract), "submissionId", "contactConsent", "marketingConsent",
       "discoveryChannels", "discoveryOther", "dcardExposure", "name", "nickname", "email", "instagram", "lineId",
       "location", "awareness", "timeline", "plan", "workIntention", "wantWork", "englishGoal", "cityPreference", "budget",
       "goals", "lifeChange", "barriers", "resources", "webinar", "stage", "routeResult", "blockerDiagnosis", "stageName",
       "stageDescription", "nextSteps", "followUp", "leadQuality", "teamEmail", "resourceLink", "discountPrice", "originalPrice", "submittedAt"];
     if (Object.keys(data).some(key => !allowed.includes(key)) ||
-        !Object.entries(assessmentFormContract).every(([key, value]) => data[key] === value) ||
+        !((data.privacyNoticeVersion === "agreement-reference.v1" && data.consentTextVersion === "free-assessment-consent.v1") || (data.privacyNoticeVersion === assessmentFormContract.privacyNoticeVersion && data.consentTextVersion === assessmentFormContract.consentTextVersion)) ||
+        !["contractVersion", "consentSource"].every(key => data[key] === assessmentFormContract[key as "contractVersion" | "consentSource"]) ||
         typeof data.contactConsent !== "boolean" || typeof data.marketingConsent !== "boolean" ||
         !Array.isArray(data.discoveryChannels) || data.discoveryChannels.length > DISCOVERY_CODES.length ||
         data.discoveryChannels.some(value => !DISCOVERY_CODES.includes(value)) ||
@@ -151,6 +153,7 @@ export async function proxyConsultation(request: Request, feedback: boolean, end
         // Recompute these in GAS; browser results remain display-only.
         for (const key of ["teamEmail", "resourceLink", "stage", "routeResult", "blockerDiagnosis", "stageName", "stageDescription",
           "nextSteps", "followUp", "leadQuality", "discountPrice", "originalPrice", "submittedAt"]) delete forwarded[key];
+        if (!feedback) Object.assign(forwarded, sanitizeAttribution(data, request.headers.get("cookie") ?? ""), { formType: "free_assessment" });
         if (feedback) {
           const proof = await feedbackProof(credential, data.submissionId, String(data.jobId));
           const cookie = request.headers.get("cookie")?.split(";").map(value => value.trim()).find(value => value.startsWith(`consult_feedback_${data.submissionId}=`))?.split("=")[1];
@@ -159,7 +162,7 @@ export async function proxyConsultation(request: Request, feedback: boolean, end
         }
         forwarded._serverCredential = credential;
         controller.signal.throwIfAborted();
-        const ack = await consultGasRequest(endpoint, forwarded, controller.signal, upstream);
+        const ack = await consultGasRequest(endpoint, feedback ? forwarded : fitAttributionPayload(forwarded), controller.signal, upstream);
         if (feedback) {
           if (!validFeedbackAck(ack, data.submissionId)) throw new ProxyError(502, "invalid_ack");
           return json({ status: "ok" });
