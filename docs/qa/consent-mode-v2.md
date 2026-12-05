@@ -1,5 +1,8 @@
 # Consent Mode v2 (Next.js portion only)
 
+2026-12-05 #78 update: v1/v2 readers and candidate v2 writer are implemented; active writer remains v1 and attribution policy remains null pending approval. New purposes require a new explicit choice, never migration of legacy consent. Manual WordPress/independent Signup entry now reuses the same source; actual installation is NOT DONE. See [current contract and storage table](../attribution-78.md) and [manual integration](../attribution-78-entry-integration.md). Existing behaviors below describe the original rollout, not proof of site-wide installation.
+
+
 This implementation covers the **Next.js platform pages** at
 `https://lilaiireland.com/`. It does not automatically configure Consent Mode,
 block third-party scripts, or alter cookies on WordPress / the separate

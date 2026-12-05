@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { APPROVED_ATTRIBUTION_POLICY, ATTRIBUTION_STORAGE_KEY, CLICK_FIELDS, UTM_FIELDS, createAttributionTracker, legacySignupAttribution, readAttributionConsent } from "../../src/lib/analytics/attribution";
-import { DCARD_EXPOSURE_CODES } from "../../src/lib/discovery";
+import { DISCOVERY_CODES } from "../../src/lib/discovery";
 
-const policy = { consentVersion: "fixture_v2", retentionMs: 90 * 86400000 };
+const policy = { consentVersion: "v2", retentionMs: 90 * 86400000 };
 const landing = "https://lilaiireland.com/ireland-25-plus-8?utm_source=google&utm_medium=cpc&utm_campaign=25plus8&utm_content=ad_a&utm_term=ireland&gclid=click_a&gbraid=braid_a&wbraid=web_a";
 function fixture() {
   const values = new Map<string, string>();
-  let cookie = "lilai_consent_v1=fixture_v2.110";
+  let cookie = "lilai_consent_v1=v2.110";
   let now = Date.parse("2026-12-04T15:00:00Z");
   const environment = {
     storage: { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } },
@@ -20,14 +20,14 @@ function fixture() {
 test("production is disabled; legacy consent never authorizes the new purpose", () => {
   assert.equal(APPROVED_ATTRIBUTION_POLICY, null);
   const f = fixture();
-  for (const cookie of ["", "v1.111", "fixture_v2.000", "bad"]) {
+  for (const cookie of ["", "v1.111", "v2.000", "bad"]) {
     f.consent(cookie);
     f.tracker.capture(new URL(landing));
     assert.equal(f.tracker.snapshot().data, null);
     assert.equal(f.values.size, 0);
   }
   const disabled = createAttributionTracker(f.environment, null);
-  f.consent("fixture_v2.111");
+  f.consent("v2.111");
   disabled.capture(new URL(landing));
   assert.equal(disabled.snapshot().data, null);
   const legacyPolicy = createAttributionTracker(f.environment, { ...policy, consentVersion: "v1" });
@@ -36,7 +36,7 @@ test("production is disabled; legacy consent never authorizes the new purpose", 
 });
 
 for (const bits of ["000", "100", "010", "110", "111"]) test(`consent matrix ${bits}`, () => {
-  const f = fixture(); f.consent(`fixture_v2.${bits}`);
+  const f = fixture(); f.consent(`v2.${bits}`);
   f.tracker.capture(new URL(landing));
   const data = f.tracker.snapshot().data;
   if (bits === "000") return assert.equal(data, null);
@@ -68,19 +68,19 @@ test("new tagged entrance replaces the whole campaign; missing and invalid field
   for (const key of ["utm_campaign", "utm_medium", "utm_content", "utm_term", "gclid", "gbraid"] as const) assert.equal(next[key], null);
   assert.notEqual(next.source_captured_at, first.data?.source_captured_at);
   assert.deepEqual(f.tracker.snapshot(first).data, first.data, "same attempt keeps its original campaign");
-  f.consent("fixture_v2.010");
+  f.consent("v2.010");
   f.tracker.capture(new URL("https://lilaiireland.com/?utm_source=another_campaign"));
   assert.equal(f.tracker.snapshot().data, null, "denied new campaign cannot reuse an old click ID");
 });
 
 test("withdrawal clears storage and retry snapshots, regrant does not resurrect denied fields", () => {
   const f = fixture(); f.tracker.capture(new URL(landing)); const attempt = f.tracker.snapshot();
-  f.consent("fixture_v2.010");
+  f.consent("v2.010");
   assert.equal(attempt.data?.utm_source, null, "withdrawal immediately erases the pending snapshot");
-  f.consent("fixture_v2.110");
+  f.consent("v2.110");
   const retry = f.tracker.snapshot(attempt);
   assert.equal(retry.data?.utm_source, null); assert.equal(retry.data?.gclid, "click_a");
-  f.consent("fixture_v2.000"); f.consent("fixture_v2.110");
+  f.consent("v2.000"); f.consent("v2.110");
   assert.equal(f.tracker.snapshot(attempt).data, null);
   assert.equal(f.values.size, 0);
   assert.equal(f.tracker.capture(new URL(landing), true), true);
@@ -89,7 +89,7 @@ test("withdrawal clears storage and retry snapshots, regrant does not resurrect 
 
 test("fixed expiry does not slide; analytics and advertising-only snapshots expire", () => {
   for (const bits of ["110", "010"]) {
-    const f = fixture(); f.consent(`fixture_v2.${bits}`); f.tracker.capture(new URL(landing));
+    const f = fixture(); f.consent(`v2.${bits}`); f.tracker.capture(new URL(landing));
     const first = f.tracker.snapshot();
     f.advance(policy.retentionMs - 1); assert.ok(f.tracker.snapshot(first).data);
     f.advance(1); assert.equal(f.tracker.snapshot().data, null);
@@ -102,7 +102,7 @@ test("expired consent cookie clears stored data and retry metadata without resto
   f.consent("");
   assert.equal(f.values.size, 0);
   assert.equal(f.tracker.snapshot(attempt).capturedAt, null);
-  f.consent("fixture_v2.110");
+  f.consent("v2.110");
   assert.equal(f.tracker.snapshot(attempt).data, null);
 });
 
@@ -130,12 +130,12 @@ test("malformed/future/obsolete storage and blocked browser storage fail closed"
 
 test("candidate fixtures keep Dcard independent from real source; legacy payload has only existing keys", () => {
   const f = fixture(); f.tracker.capture(new URL(landing));
-  for (const formType of ["free_assessment", "direct_application", "consultation"]) for (const dcardExposure of [null, ...DCARD_EXPOSURE_CODES]) {
-    const candidate = { submission_id: "synthetic-id", form_type: formType, attribution: f.tracker.snapshot().data, discoverySource: "Dcard", dcardExposure };
-    assert.equal(candidate.attribution?.utm_source, "google"); assert.equal(candidate.dcardExposure, dcardExposure);
+  for (const formType of ["free_assessment", "direct_application", "consultation"]) for (const discoveryChannels of [[], ["instagram", "dcard", "google_ads"], DISCOVERY_CODES]) {
+    const candidate = { submission_id: "synthetic-id", form_type: formType, attribution: f.tracker.snapshot().data, discoveryChannels, discoveryOther: "" };
+    assert.equal(candidate.attribution?.utm_source, "google"); assert.deepEqual(candidate.discoveryChannels, discoveryChannels);
   }
   assert.deepEqual(Object.keys(legacySignupAttribution(f.tracker.snapshot())).sort(), ["utmSource", "utmMedium", "utmCampaign", "utmContent", "utmTerm", "gclid", "landingPageUrl"].sort());
   assert.equal(legacySignupAttribution(f.tracker.snapshot()).landingPageUrl, "https://lilaiireland.com/ireland-25-plus-8");
-  f.consent("fixture_v2.000");
+  f.consent("v2.000");
   assert.ok(Object.values(legacySignupAttribution(f.tracker.snapshot())).every(value => value === ""));
 });

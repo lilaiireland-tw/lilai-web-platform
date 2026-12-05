@@ -1,5 +1,8 @@
 # Issue #67：Staging 真實整合驗收與隔離操作手冊
 
+**2026-12-05 #78 補充（優先於下文舊來源題規格）**：來源調查改單一12碼多選，取消獨立 Dcard 題；新 v1 dcardExposure:null、歷史四碼保留。本輪不改 GAS／D1，#79 接完整保存；中間版不發布。#67 正式驗收須新增 [WP／獨立 Signup 實際安裝與跨頁清單](attribution-78-entry-integration.md)，含版本／hash、首次 UTM WP landing→兩表單及兩 intent、HTTPS 同 host cookie、v1 不授權新增用途、拒絕／撤回／到期／重授權。mock 不代表正式安裝成功。政策 V2.1／v2 及期限未核准前保持追蹤停用。
+
+
 > **2026-12-04 最新驗收與順序（優先於下文歷史方案）**：Alex 已確認新版 GAS 的單筆真實環境 Full Test 通過人工驗收：Google Sheets Schema、歷史資料、Queue、PDF、Email 及雙授權皆否的限制。這是 GAS 單筆驗收，**不是網站 → Proxy → 真實 GAS 整合 PASS**。目前不部署新版 GAS 或網站，不重跑已通過真實測試，不建立隔離 Google 資源。完整本地盤點、候選封存、剩餘功能與最終整合矩陣見 [前端最終盤點與本地驗收](free-assessment-67-local-acceptance.md)。
 
 > 本文件下文 Phase A/B/C、隔離資源建立、placeholder staging candidate、未執行 Google 測試及「等待 Phase C 才開 PR」均為 **2026-12-03 歷史紀錄**，不再是當前工作前提。沿用的需求矩陣與風險仍保留，但狀態以最新驗收文件為準。後續先完成 #67 本地盤點，再分票完成 #68、#69 開發，最後由 Alex 統一安排部署與尚缺的真實整合驗收；本票不提前實作 #68/#69。
@@ -363,11 +366,11 @@ Stage／Lead 以已存在評估選項組成並先本地 classify 驗算 fixture�
 | Test ID | 測試前提／輸入 | 操作步驟 | 預期組與逐欄差異 | 驗收證據 | 狀態 |
 | --- | --- | --- | --- | --- | --- |
 | Q01 | 新資料、核准 policy；watch／Nurture／一般、C=false M=false；lifeChange/webinar/來源皆空 | 五步正常送一次，等待 job 完成 | R；`false,false,[],"",null` 正確保存；無跟進日期／Calendar／greeting；免費完整報告 | 前端／ACK／16 欄／Queue／全頁 PDF／兩種信體／零事件 | NOT RUN |
-| Q02 | explore／Warm／25+8，C=true M=false | 同上；Q1 無 Dcard、Q2=yes | R；來源跨題獨立保存；有效 C 才 25+8 Calendar／alert／18:11 greeting；marketing 排除 | 同 R＋Properties dueAt／trigger owner／實收 greeting | NOT RUN |
-| Q03 | ready／Warm／一般，C=false M=true | Q1=dcard，Q2=no_recall，正常送一次 | R；Dcard 不互推；無 contact 副作用；只有效 Email 進 export | Sheet／report／Calendar 零事件／最小 export | NOT RUN |
+| Q02 | explore／Warm／25+8，C=true M=false | 同上；來源多選 Instagram＋Dcard＋Google 廣告（待 #79 完整保存） | R；自述多選與實際 UTM 分開保存；有效 C 才 25+8 Calendar／alert／18:11 greeting；marketing 排除 | 同 R＋Properties dueAt／trigger owner／實收 greeting | NOT RUN |
+| Q03 | ready／Warm／一般，C=false M=true | discoveryChannels 含 dcard、dcardExposure:null，正常送一次 | R；Dcard 自述依陣列包含值，不代表首次流量；無 contact 副作用；只有效 Email 進 export | Sheet／report／Calendar 零事件／最小 export | NOT RUN |
 | Q04 | action／Hot／25+8，C=true M=true | 正常送一次 | R；Hot 首次下一工作天非任意當日；一般／Hot／25+8 各 path 核對無未授權重複；export 去重 | ACK→job→PDF／mail→event 全鏈＋時間 | NOT RUN |
 | Q05 | 無需提交；name／nickname／email 各留空及錯 Email | 逐項清空、Next／Submit，修正後返回 | V；三者必填，IG/LINE 非必填；不得新 job／信／Calendar | UI 錯誤／network 0／focus | NOT RUN |
-| Q06 | 來源／返回 UI；Q1 Unknown／Other≤200 字，Q2 四值及空 | 切 Unknown 排他、other 顯隱／取消清空；返回前一步再回來；以一筆代表 payload 提交 | R；明確 unknown 與 [] 不同；取消 Other 清空；答案保留；不因 Q1 隱藏 Q2 | 鍵盤／payload／Sheet，搭 Q01–04 不另多送 | NOT RUN |
+| Q06 | 來源／返回 UI；單一多選 Unknown／Other≤200 字、12碼及未答；無 Q2 | 切 Unknown 排他、other 顯隱／取消清空；返回前一步再回來；以一筆代表 payload 提交 | R；明確 unknown 與 [] 不同；取消 Other 清空；答案保留；無獨立曝光題，歷史欄位保留 | 鍵盤／payload／Sheet，搭 Q01–04 不另多送 | NOT RUN |
 | Q07 | 固定相同原評估輸入，改 consent／來源／Other | 本地比對計分，再對 Q01–04 後端重算及報告 | R；來源／授權零計分影響；lifeChange >20 字原加分仍保留，空白不杜撰 | algorithm baseline／ruleVersion／Fit Check／雙航線對照 | NOT RUN |
 | Q08 | policy property 缺值／未核准；兩項 true | 隔離設定確認後送一筆，核對服務與副作用 | R；原 evidence 可 true/granted，但**有效 gate 均 false**；無 contact／export；必要 PDF／服務信正常 | property 缺值證據／gate／Queue／零事件 | NOT RUN |
 | Q09 | legacy payload 缺新欄，受 credential 保護 | 受限隔離操作者經固定測試入口一次送合成 legacy，不放公開 API 不允許的 key | R；新 consent null/unknown，不推定授權；原服務正常 | sanitized payload schema／Sheet／Queue／mail | NOT RUN |

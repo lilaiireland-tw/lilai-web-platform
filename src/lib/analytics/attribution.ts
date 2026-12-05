@@ -1,4 +1,4 @@
-import { CONSENT_COOKIE_NAME } from "./consent";
+import { CONSENT_CHANGE_EVENT, readConsentRecord } from "./consent";
 import { PUBLIC_SITE_URL } from "../deployment";
 
 export const ATTRIBUTION_STORAGE_KEY = "lilai_attribution_v1";
@@ -18,9 +18,8 @@ type Environment = {
 export type AttributionSnapshot = { data: Attribution | null; capturedAt: number | null };
 
 export function readAttributionConsent(cookie: string): Consent {
-  const raw = cookie.split(";").map(part => part.trim()).find(part => part.startsWith(CONSENT_COOKIE_NAME + "="));
-  const match = raw && /^([a-zA-Z0-9_-]+)\.([01])([01])([01])$/.exec(raw.slice(CONSENT_COOKIE_NAME.length + 1));
-  return match ? { version: match[1], analytics: match[2] === "1", advertising: match[3] === "1" } : null;
+  const record = readConsentRecord(cookie);
+  return record ? { version: record.version, ...record.preferences } : null;
 }
 
 function empty(): Attribution {
@@ -144,6 +143,21 @@ export function getAttributionTracker() {
 export function captureAttributionEntry(tracker = getAttributionTracker()) {
   const handled = tracker.capture(new URL(window.location.href), !!window.history.state?.lilaiAttributionHandled);
   if (handled) window.history.replaceState({ ...window.history.state, lilaiAttributionHandled: true }, "");
+}
+
+// Used by Next, WordPress and the independent signup entry; one schema/lifecycle.
+export function startAttributionCapture(tracker = getAttributionTracker()) {
+  const sync = () => captureAttributionEntry(tracker);
+  const storage = () => { tracker.sync(); };
+  sync();
+  window.addEventListener(CONSENT_CHANGE_EVENT, sync);
+  window.addEventListener("storage", storage);
+  window.addEventListener("pageshow", sync);
+  return () => {
+    window.removeEventListener(CONSENT_CHANGE_EVENT, sync);
+    window.removeEventListener("storage", storage);
+    window.removeEventListener("pageshow", sync);
+  };
 }
 
 export function legacySignupAttribution(snapshot: AttributionSnapshot) {

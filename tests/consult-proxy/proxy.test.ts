@@ -41,6 +41,25 @@ test("existing ACK; four opt-ins preserve the complete payload, false and unansw
   }
 });
 
+test("survey compatibility retains historical exposure codes and blocks new GAS codes until #79", async () => {
+  for (const dcardExposure of [null, "yes", "maybe_dcard", "maybe_other", "no_recall"]) {
+    const body = { ...payload, discoveryChannels: ["instagram", "dcard"], dcardExposure };
+    const response = await proxyConsultation(request(body), false, endpoint, async (_url, init) => {
+      assert.deepEqual(JSON.parse(String(init?.body)), { ...body, _serverCredential: process.env.CONSULT_GAS_CREDENTIAL });
+      return Response.json(ack);
+    });
+    assert.equal(response.status, 200);
+  }
+  for (const discoveryChannels of [["google_ads"], ["line_community"], ["dcard", "dcard"], ["unknown", "dcard"], ["invalid"]]) {
+    let forwarded = false;
+    const response = await proxyConsultation(request({ ...payload, discoveryChannels }), false, endpoint, async () => {
+      forwarded = true; return Response.json(ack);
+    });
+    assert.equal(response.status, 400);
+    assert.equal(forwarded, false);
+  }
+});
+
 test("HTTP 200 cannot complete gate for error/HTML/missing or malformed jobId/false/IN_FLIGHT/mismatched ID", async () => {
   for (const value of [{ status: "error" }, "<html>error</html>", { status: "ok", accepted: true },
     { ...ack, jobId: "IN_FLIGHT" }, { ...ack, jobId: " " }, { ...ack, accepted: false },
