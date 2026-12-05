@@ -74,6 +74,16 @@ test("new tagged entrance replaces the whole campaign; missing and invalid field
   assert.equal(f.tracker.snapshot().data?.wbraid, "new_click", "a denied new touch does not destroy earlier lawful history");
 });
 
+test("common campaign text survives while personal values and duplicate fields are ignored", () => {
+  const f = fixture();
+  f.tracker.capture(new URL("https://lilaiireland.com/consult?utm_source=google&utm_campaign=Winter%20Sale%20%E6%84%9B%E7%88%BE%E8%98%AD&email=private%40example.test&utm_term=private%40example.test&utm_medium=cpc&utm_medium=duplicate"));
+  const data = f.tracker.snapshot().data;
+  assert.equal(data?.utm_source, "google");
+  assert.equal(data?.utm_campaign, "Winter Sale 愛爾蘭");
+  assert.equal(data?.utm_term, null);
+  assert.equal(data?.utm_medium, null);
+});
+
 test("withdrawal clears storage and retry snapshots, regrant does not resurrect denied fields", () => {
   const f = fixture(); f.tracker.capture(new URL(landing)); const attempt = f.tracker.snapshot();
   f.consent("v2.010");

@@ -17,10 +17,16 @@ for (const analytics of [false, true]) for (const advertising of [false, true]) 
   browser.document.cookie = "lilai_consent_v1=v1.111";
   assert.equal(sendGoogleEvent("analytics", "test", {}, browser), false);
 }
-for (const path of ["/api/consult/unsubscribe?token=secret", "/consult?email=private%40example.test", "/consult#secret", "/my-account", "/consult?utm_campaign=private%40example.test", "/consult?unknown=secret"]) {
+for (const path of ["/api/consult/unsubscribe?token=secret", "/wp-json/wp/v2/posts", "/my-account", "/students/jane-smith", "/private-token", "/checkout/order", "/consult/%40private.example"]) {
   assert.equal(googlePageContext(`https://lilaiireland.com${path}`), null, path);
+}
+for (const path of ["/consult?email=private%40example.test&utm_source=google", "/consult#secret", "/consult?utm_campaign=private%40example.test", "/consult?unknown=secret", "/2026/12/公開文章/?fbclid=unknown"]) {
+  assert.ok(googlePageContext(`https://lilaiireland.com${path}`), path);
 }
 assert.deepEqual(googlePageContext("https://lilaiireland.com/consult?utm_source=google&gclid=synthetic"), {
   page_location: "https://lilaiireland.com/consult", page_referrer: "", page_title: "/consult",
 });
-console.log("PASS v2 purpose matrix, v1 denied, personalization dependency, sensitive URL blocking and stripped URL context");
+assert.equal(googlePageContext("https://lilaiireland.com/consult?token=secret", "https://www.google.com/search?q=private")?.page_referrer, "https://www.google.com");
+assert.equal(googlePageContext("https://lilaiireland.com/consult", "https://lilaiireland.com/other?token=secret")?.page_referrer, "");
+assert.equal(googlePageContext("https://lilaiireland.com/consult", "https://private.example.com/person")?.page_referrer, "");
+console.log("PASS v2 purpose matrix, public page coverage, sensitive path blocking and stripped URL/referrer context");

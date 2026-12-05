@@ -23,9 +23,9 @@
 
 ## URL 與資料邊界
 
-Google runtime 位於固定 `/assets/google-measurement.html`，不含表單 DOM，loader 與 collection 不送 HTTP Referer。page_referrer 固定空白；page_title 只用已確認公開的 pathname。Google 只在現有 URL inventory／shared navigation／event manifest 中的公開路徑啟動，拒絕帳戶／checkout／API／退訂／feedback／token 等敏感路徑、未知 query、非法活動值及未知 fragment。允許現有表單／FAQ／學校等固定導航 anchor；不改瀏覽器 URL、redirect、canonical 或 SEO。
+Google runtime 位於固定 `/assets/google-measurement.html`，不含表單 DOM，loader 與 collection 不送 HTTP Referer。page_title／page_location 僅用經安全檢查的公開 pathname。正常公開頁面及 WordPress 動態文章／分類可量測，無需逐篇維護白名單；退訂、登入、帳戶、付款、私人、API、feedback、token 路徑及疑似個資 slug 仍排除。未知、重複、畸形或敏感 query／fragment 只忽略該值，不停用公開頁面，也不改瀏覽器 URL、redirect、canonical 或 SEO。分析授權下，外部 HTTPS referrer 僅保留安全 origin；同站及疑似私人網域不作外部 referral，路徑、query、fragment、credential 不傳送。
 
-分析 page_location 只含 origin＋安全 pathname；通過格式驗證的 UTM 五欄映射至 campaign_* settings，Click ID 不進分析 page_location。廣告只有授權後可把當前經驗證的 gclid／gbraid／wbraid 加入該 runtime 的靜態 frame URL／page_location，供原生 conversion linker 使用；不轉送其他 query 或完整原始 URL。自動設定不讀內部完整 history。未列入既有公開清單的 WP 動態文章預設不載 Google，仍保留共用 Cookie UI 與 #79 相應授權的內部來源擷取；#67 若需要新增該頁量測，先核對固定公開 URL 並補既有 inventory，不能把任意個人／token slug 當公開路徑。
+分析 page_location 只含 origin＋安全 pathname；合理長度與內容的 UTM 五欄映射至 campaign_* settings，Click ID 不進分析 page_location。廣告只有授權後可把當前經驗證的 gclid／gbraid／wbraid／gad_source／gad_campaignid 加入該 runtime 的靜態 frame URL／page_location，供原生 conversion linker 使用；不轉送其他 query 或完整原始 URL。重複或無效的來源值只忽略該欄；#79 儲存契約仍僅含原三種 Click ID，不增加 GAS／D1 欄位。自動設定不讀內部完整 history。同源 iframe 與父頁仍可互相存取，故不能把它當成絕對隔離；#67 須核對實際 WP 模板、其他 Google sender、auto events 與網路封包，發現敏感 DOM 外傳時停用該頁量測並修正模板／sender。
 
 任何一般事件不得包含姓名、Email（含自製 hash）、電話、LINE／IG、問卷答案、自由文字、授權值、Job ID、feedback proof、退訂 token、credential、完整 Touchpoint History。Signup 既有呼叫傳入的 UI 文案／答案／destination payload 在量測邊界被丟棄，只保留事件名稱與固定 form_id。假名化提交 ID 仍按個資管理，不設定 User ID，也不建立常態高基數 custom dimension。
 
@@ -37,7 +37,7 @@ Google runtime 位於固定 `/assets/google-measurement.html`，不含表單 DOM
 | direct_application_submit／直接報名 | 後端 ST reference | direct_application:ST-… | AW-17610996814/MeKhCKz2-e0cEM74yc1B |
 | consultation_request_submit／一對一選校諮詢 | 後端 ST reference | consultation:ST-… | AW-17610996814/b4bzCNrO-u0cEM74yc1B |
 
-免費評估六個 funnel events 全保留；step_number 限 1–5。GA4 必須 analytics v2；Ads 必須 advertising v2。有效 ACK 前不成功，2xx 缺 ACK／timeout／validation error 不送成功。評估沿用 mounted guard；Signup 沿用 intent＋reference 的 memory／session guard。重試使用原提交 UUID／Idempotency-Key；不同成功提交用不同 ID。reload 不從結果或 storage 重放成功；同一 Ads transaction ID 只協助**同一 conversion action** 去重，不替代 GAS 持久防重，也不能去重另一個被匯入的 primary action。[Google 交易 ID 說明](https://support.google.com/google-ads/answer/6386790)。
+免費評估六個 funnel events 全保留；step_number 限 1–5。GA4 必須 analytics v2；Ads 必須 advertising v2。有效 ACK 前不成功，Signup 必須 HTTP 成功、`ok === true` 且 ST reference 合法；2xx `ok:false` 即使帶合法 ST、缺 ACK、timeout／validation error 均不送成功。評估沿用 mounted guard；Signup 沿用 intent＋reference 的 memory／session guard。重試使用原提交 UUID／Idempotency-Key；不同成功提交用不同 ID。reload 不從結果或 storage 重放成功；同一 Ads transaction ID 只協助**同一 conversion action** 去重，不替代 GAS 持久防重，也不能去重另一個被匯入的 primary action。[Google 交易 ID 說明](https://support.google.com/google-ads/answer/6386790)。
 
 逐筆對帳：受限 Sheet submissionId／D1 reference_code → 同一 UTC 時窗的 GA4 DebugView／可用事件匯出 submission_id → 受控瀏覽器 collect payload 及 Ads `oid`／transaction_id。Ads 一般報表不提供逐筆 transaction ID，不假稱可以從報表辨識學生；不用 BigQuery、離線上傳、Enhanced Conversions 或新 CRM。LINE click 與收件成功分開。
 
@@ -57,8 +57,8 @@ Google runtime 位於固定 `/assets/google-measurement.html`，不含表單 DOM
 
 `npm.cmd ci`；`npx.cmd tsc --noEmit --incremental false`；`check-consent.ts`；`check-consult-analytics.ts`；`check-consult.ts`；Signup／attribution unit tests；consult-proxy 完整私人 GAS 回歸；shared-layout／design-system；`npm.cmd run build`；`git diff --check`。精確結果記於 Draft PR，沒有執行已知無效的 next lint。
 
-- `playwright.google-basic-consent.config.ts`：隔離目的矩陣、撤回 timer／queue、表單不丟失、敏感 URL、三 label、ID 去重與 reload；所有外部網路攔截。實際 Google tag 模式須設定 `GOOGLE_TAG_FIXTURE_DIR`，否則三項 vendor tests 明確 skip，不可算成已驗證。
-- 唯讀下載官方 `gtag/js?id=G-06M3GS0WS0`、`gtag/js?id=AW-17610996814` 及 `gtag/destination?id=G-06M3GS0WS0&cx=c` 到該暫存資料夾，檔名依序 `ga.js`、`ads.js`、`ga-destination.js`。不修改下載的程式；僅在本機攔截供應 script，**所有 collect／conversion 一律 abort**。本次檢查分析／廣告／兩者與真實 success ID，referrer 空白，拒絕目的無 collection；不是 Google 後台送達證據。
+- `playwright.google-basic-consent.config.ts`：隔離目的矩陣、撤回 timer／queue、表單不丟失、敏感 URL、三 label、ID 去重與 reload；所有外部網路攔截。七項原樣 Google JS 測試須設定 `GOOGLE_TAG_FIXTURE_DIR`，否則明確 skip，不可算成已驗證。
+- 唯讀下載官方 `gtag/js?id=G-06M3GS0WS0`、`gtag/js?id=AW-17610996814` 及 `gtag/destination?id=G-06M3GS0WS0&cx=c` 到該暫存資料夾，檔名依序 `ga.js`、`ads.js`、`ga-destination.js`。不修改下載的程式；僅在本機攔截供應 script，**所有 collect／conversion 一律 abort**。本次檢查分析／廣告／兩者、公開 WP 動態文章、25+8 跨頁、自然搜尋安全 referrer、混合敏感 query、三種 success ID／label、GA4 cid／sid 與 Ads gclaw；不是 Google 後台送達證據。GA4 可批次 POST，事件欄位也須檢查 body。
 - `playwright.consult-analytics.config.ts`：production Next build、實際 React 表單、六事件／Step 2 流失、ACK／timeout／連點／原 ID 重試、兩種 Signup intent、ID／label、v1 不升級與撤回。主機名模擬 production，全部請求導向 loopback／mock，沒有正式提交。
 - `scripts/check-signup.ts`：375／768／1440px、兩 intent、重試、跨頁 First／Last／History、真實本地 Worker／D1。僅本地資料，所有 provider mock。
 
@@ -68,17 +68,17 @@ WP 必須同時安裝新版 JS／CSS／`google-measurement.html`，核對固定 
 
 ## 2026-12-05 本地候選證據
 
-- TypeScript、三個 consent／consult self-check、shared-layout、design-system、production Next build 均 PASS。
+- TypeScript、三個 consent／consult self-check、shared-layout、design-system、production Next build 均 PASS。本地 production marker 僅供隔離瀏覽器回歸，未部署。
 - Signup／attribution unit tests：34／34；完整私人 GAS consult-proxy 回歸：50／50，無 skip。
-- production React browser：7／7（免費評估＋Signup 兩 intent，無正式網路）。Basic／WP bundle／官方 tag browser：20／20，包含三項官方 tag collection 攔截測試，無 skip。
+- production React browser：7／7（免費評估＋Signup 兩 intent，無正式網路）。Basic／WP bundle／原樣 Google JS browser：23／23，包含七項官方 JS／network 攔截測試，無 skip。
 - Signup 真實本地 Worker／D1：375／768／1440px 六筆 applications、18 個既有 jobs，全數 PASS，provider 全為 mock。
-- 官方 tag 的實際 GA4 請求可觀測 `en=consult_submit_success`、`ep.submission_id`、安全 `dl`／空 `dr`，UTM 對應 cs／cm／cn／cc；Ads conversion 可觀測原 label、`oid` 與相應授權的 gclaw。拒絕目的無 collection；撤回前後請求計數不增加。這些請求全部在本地攔截並 abort，未送達 Google。
+- 官方 tag 的實際 GA4 請求可觀測跨頁相同 `cid`／`sid`、25+8 的 cs／cm／cn、三種成功 `ep.submission_id`（批次 POST 時在 body）、安全 `dl`，自然搜尋 `dr` 僅有 origin；Ads conversion 可觀測三個原 label、`oid` 與相應授權的 gclaw。未知／敏感 query 沒阻斷公開頁量測，敏感值未出現在 loader／collection；拒絕目的無 collection，撤回前後請求計數不增加。這些請求全部在本地攔截並 abort，未送達 Google。
 
 共用 entry 最終候選（V2.1 marker＋現有 GA4 ID，本地生成，未上傳）：
 
 | 檔案 | bytes | SHA-256 |
 | --- | --- | --- |
-| attribution-entry.js | 223959 | `d668049a4e10e6403a71bce57ee07bb984101d82fb818b6c6fd822c1d6e2e517` |
+| attribution-entry.js | 203434 | `bbd980720e4f205f2ed0daa4286b18c6d6525564f018092d640dcbdcd886968e` |
 | attribution-entry.css | 4235 | `5e9c19d3f29af7d20226bda2e06a45e0595153fbeb76e916a3dc955e8adf6008` |
 | google-measurement.html | 267 | `7c875a198c8c973007e17d39cb4ee6974f67be16666d0d68f42e0c440c844b1c` |
 

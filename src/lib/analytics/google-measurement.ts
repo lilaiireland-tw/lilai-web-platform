@@ -1,19 +1,34 @@
 import { CONSENT_CHANGE_EVENT, DENIED_CONSENT, readCurrentConsentCookie, toGoogleConsent } from "./consent";
 import { APPROVED_ATTRIBUTION_POLICY } from "./attribution-schema";
-import { attributionLandingPath, attributionTag, CLICK_FIELDS, UTM_FIELDS } from "./attribution-history";
-import { IMPORTANT_URLS, STATIC_SITEMAP_URLS } from "../../data/urlMap";
-import { primaryNavigation, aboutNavigation } from "../../config/navigation";
-import { eventManifest } from "../../content/events/event-manifest";
+import { attributionTag, CLICK_FIELDS, UTM_FIELDS } from "./attribution-history";
 
 export const GA4_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID ?? "";
 export const ADS_TAG_ID = "AW-17610996814";
 export const GOOGLE_CONTEXT_CHANGE_EVENT = "lilai:google-context-change";
 export type GooglePurpose = "analytics" | "advertising";
 export type GoogleParameters = Record<string, string | number | boolean>;
-const publicPaths = new Set([
-  ...IMPORTANT_URLS, ...STATIC_SITEMAP_URLS, ...primaryNavigation.map(link => link.href),
-  ...aboutNavigation.map(link => link.href), "/events", ...eventManifest.map(event => `/events/${event.slug}`),
-].map(path => path.replace(/\/$/, "") || "/"));
+const AD_URL_FIELDS = [...CLICK_FIELDS, "gad_source", "gad_campaignid"] as const;
+
+function safePublicPath(pathname: string): string | null {
+  try {
+    const path = decodeURIComponent(pathname);
+    if (path.length > 300 || !/^\/(?:[\p{L}\p{N}_-]+\/?)*$/u.test(path) ||
+        /(?:^|\/)(?:api|wp-json|wp-admin|wp-login(?:\.php)?|login|logout|sign-?in|sign-?up|register|account|my-account|cart|checkout|pay|payment|billing|order|unsubscribe|feedback|private|member|students|users|profile|password|reset|auth|token)(?:\/|$|-)/i.test(path) ||
+        /@|\b\d{7,}\b|\b[0-9a-f]{24,}\b/i.test(path)) return null;
+    return pathname;
+  } catch { return null; }
+}
+
+function safeReferrer(referrer: string): string {
+  try {
+    const url = new URL(referrer);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === "https:" && !url.username && !url.password && host !== "lilaiireland.com" &&
+      host.length <= 253 && /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(host) &&
+      !/(?:^|\.)(?:localhost|local|internal|private|account|mail|email|login|auth|admin)(?:\.|$)/.test(host)
+      ? url.origin : "";
+  } catch { return ""; }
+}
 
 declare global {
   interface Window {
@@ -22,19 +37,12 @@ declare global {
 }
 
 // Google code can inspect the document beyond the explicit event parameters.
-export function googlePageContext(href: string) {
+export function googlePageContext(href: string, referrer = "") {
   try {
     const url = new URL(href);
-    const path = attributionLandingPath(url.pathname);
-    if (url.origin !== "https://lilaiireland.com" || !path || !publicPaths.has(path.replace(/\/$/, "") || "/") ||
-        !["", "#form", "#direct-application-form", "#site-content", "#faq", "#partner-schools"].includes(url.hash) ||
-        /(?:password|reset|auth|login|account|order|cart|search)/i.test(path)) return null;
-    for (const [key, value] of url.searchParams) {
-      if (key === "intent" && !["direct_application", "consultation"].includes(value)) return null;
-      if (!([...UTM_FIELDS, ...CLICK_FIELDS, "intent"] as readonly string[]).includes(key) ||
-          !attributionTag(value, (CLICK_FIELDS as readonly string[]).includes(key))) return null;
-    }
-    return { page_location: url.origin + path, page_referrer: "", page_title: path };
+    const path = safePublicPath(url.pathname);
+    if (url.origin !== "https://lilaiireland.com" || !path) return null;
+    return { page_location: url.origin + path, page_referrer: safeReferrer(referrer), page_title: path };
   } catch { return null; }
 }
 
@@ -80,7 +88,7 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
   };
   const sync = () => {
     const preferences = readCurrentConsentCookie(document.cookie);
-    const context = googlePageContext(window.location.href);
+    const context = googlePageContext(window.location.href, document.referrer);
     for (const purpose of ["analytics", "advertising"] as const) {
       const id = purpose === "analytics" ? GA4_MEASUREMENT_ID : ADS_TAG_ID;
       if (!preferences?.[purpose] || !context || (purpose === "analytics" && !/^G-[A-Z0-9]+$/.test(id))) {
@@ -89,8 +97,9 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
         continue;
       }
       const incoming = new URL(window.location.href).searchParams;
-      const fields = purpose === "analytics" ? UTM_FIELDS : CLICK_FIELDS;
-      const key = JSON.stringify([context, fields.map(field => incoming.get(field)), purpose === "advertising" && preferences.personalization]);
+      const fields = purpose === "analytics" ? UTM_FIELDS : AD_URL_FIELDS;
+      const values = fields.map(field => incoming.getAll(field).length === 1 ? attributionTag(incoming.get(field), purpose === "advertising") : null);
+      const key = JSON.stringify([context, values, purpose === "advertising" && preferences.personalization]);
       if (runtimes.get(purpose)?.key === key) continue;
       remove(purpose);
       const frame = document.createElement("iframe");
@@ -107,13 +116,13 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
       const consent = toGoogleConsent({ analytics: purpose === "analytics", advertising: purpose === "advertising",
         personalization: purpose === "advertising" && preferences.personalization });
       const location = new URL(context.page_location);
-      if (purpose === "advertising") for (const field of CLICK_FIELDS) {
-        const click = attributionTag(incoming.get(field), true);
+      if (purpose === "advertising") for (const field of AD_URL_FIELDS) {
+        const click = incoming.getAll(field).length === 1 ? attributionTag(incoming.get(field), true) : null;
         if (click) location.searchParams.set(field, click);
       }
       const measurementContext = { ...context, page_location: location.href };
       const campaign = purpose === "analytics" ? Object.fromEntries(UTM_FIELDS.flatMap(field => {
-        const value = attributionTag(incoming.get(field));
+        const value = incoming.getAll(field).length === 1 ? attributionTag(incoming.get(field)) : null;
         return value ? [[field === "utm_campaign" ? "campaign_name" : field.replace("utm_", "campaign_"), value]] : [];
       })) : {};
       const config = { ...measurementContext, send_page_view: false, groups: purpose,
@@ -155,7 +164,7 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
     const runtime = runtimes.get(purpose);
     const expected = purpose === "analytics" ? GA4_MEASUREMENT_ID : ADS_TAG_ID + "/";
     if (!runtime || !(purpose === "analytics" ? parameters.send_to === expected : String(parameters.send_to).startsWith(expected))) return false;
-    const command = ["event", event, { ...parameters, ...googlePageContext(window.location.href) }];
+    const command = ["event", event, { ...parameters, ...googlePageContext(window.location.href, document.referrer) }];
     if (runtime.ready) (runtime.frame.contentWindow as Window)?.gtag?.(...command);
     else runtime.queue.push(command);
     return true;

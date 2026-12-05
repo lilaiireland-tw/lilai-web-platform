@@ -72,10 +72,14 @@ test("frontend retains API contract and validates successful reference codes", a
       assert.equal(input, "/language-school-signup/api/applications");
       assert.match(new Headers(init?.headers).get("Idempotency-Key")!, /^[0-9a-f-]{36}$/);
       assert.deepEqual(JSON.parse(String(init?.body)), { ...form, turnstileToken: "test-token" });
-      return Response.json({ submissionId: "ST-123456" });
+      return Response.json({ ok: true, submissionId: "ST-123456" });
     };
     assert.equal((await submitDirectApplication(form, "test-token")).submissionId, "ST-123456");
-    globalThis.fetch = async () => Response.json({ submissionId: "invalid" });
+    globalThis.fetch = async () => Response.json({ ok: false, submissionId: "ST-123456" });
+    await assert.rejects(submitDirectApplication(form, "test-token"));
+    globalThis.fetch = async () => Response.json({ submissionId: "ST-123456" });
+    await assert.rejects(submitDirectApplication(form, "test-token"));
+    globalThis.fetch = async () => Response.json({ ok: true, submissionId: "invalid" });
     await assert.rejects(submitDirectApplication(form, "test-token"), /申請編號格式不正確/);
     globalThis.fetch = async () => Response.json({ error: { message: "安全驗證失敗" } }, { status: 403 });
     await assert.rejects(submitDirectApplication(form, "test-token"), /安全驗證失敗/);

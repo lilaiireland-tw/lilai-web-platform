@@ -12,7 +12,7 @@ for(const intent of ["direct_application","consultation"] as const) test(`Signup
     if(url.hostname==="lilaiireland.com" && url.pathname==="/language-school-signup/api/turnstile-config") await route.fulfill({json:{siteKey:"fixture-site-key"}});
     else if(url.hostname==="lilaiireland.com" && url.pathname==="/language-school-signup/api/applications") {
       writes.push({body:request.postDataJSON(),key:request.headers()["idempotency-key"]});
-      await route.fulfill({json:valid?{submissionId:"ST-888001"}:{ok:true}});
+      await route.fulfill({json:valid?{ok:true,submissionId:"ST-888001"}:{ok:false,submissionId:"ST-888001"}});
     } else if(url.hostname==="challenges.cloudflare.com") await route.fulfill({contentType:"application/javascript",body:`window.turnstile={render(container,options){window.fixtureCallback=options.callback;setTimeout(()=>options.callback('fixture-token'),0);return 'fixture'},remove(){},reset(){setTimeout(()=>window.fixtureCallback('fixture-token'),0)}};window.dispatchEvent(new Event('load'));`});
     else if(url.hostname==="lilaiireland.com") {
       const response=await route.fetch({url:`http://127.0.0.1:3101${url.pathname}${url.search}`,maxRedirects:0});await route.fulfill({response});

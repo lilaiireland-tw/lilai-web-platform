@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 const origin = "https://lilaiireland.com";
 const id = "11111111-1111-4111-8111-111111111111";
-async function install(page: Page, cookie: string, href = "/consult", real = false) {
+async function install(page: Page, cookie: string, href = "/consult", real = false, referrer = false) {
   const requests: { url: string; body: string; referrer: string }[] = [];
   await page.context().addCookies([{ name: "lilai_consent_v1", value: cookie, url: origin }]);
   await page.route("**/*", async route => {
@@ -18,12 +18,15 @@ async function install(page: Page, cookie: string, href = "/consult", real = fal
       const body = real ? readFileSync(join(process.env.GOOGLE_TAG_FIXTURE_DIR!, url.pathname === "/gtag/destination" ? "ga-destination.js" : url.searchParams.get("id")!.startsWith("G-") ? "ga.js" : "ads.js"), "utf8") : `setInterval(()=>{fetch('https://${url.searchParams.get("id")!.startsWith("G-") ? "www.google-analytics.com/g/collect" : "www.googleadservices.com/pagead/conversion/17610996814/"}?test=timer')},100);
 const push=dataLayer.push.bind(dataLayer);dataLayer.push=function(command){push(command);if(command[0]==='event')fetch('https://${url.searchParams.get("id")!.startsWith("G-") ? "www.google-analytics.com/g/collect" : "www.googleadservices.com/pagead/conversion/17610996814/"}?test='+encodeURIComponent(JSON.stringify(Array.from(command))))};`;
       await route.fulfill({contentType:"application/javascript",body});
+    } else if (url.hostname === "www.google.com" && url.pathname === "/search") {
+      await route.fulfill({ contentType: "text/html", body: `<a href="${origin}${href}">result</a>` });
     } else {
       requests.push({ url:request.url(), body:request.postData() ?? "", referrer:request.headers().referer ?? "" });
       await route.abort(); // Includes ALL measurement; never pollute live Google.
     }
   });
-  await page.goto(origin + href);
+  if (referrer) { await page.goto("https://www.google.com/search?q=private"); await page.getByRole("link",{name:"result"}).click(); }
+  else await page.goto(origin + href);
   return requests;
 }
 async function setConsent(page: Page, value: string) {
@@ -79,13 +82,69 @@ test("success IDs / three labels / per-purpose permission / dedup / reload", asy
   await page.waitForTimeout(200);
   expect((await commands(page)).filter(c=>c[0]==="event" && c[1]!=="page_view")).toHaveLength(0);
 });
-for(const href of ["/api/consult/unsubscribe?token=private", "/consult?email=private%40example.test", "/consult#private", "/consult?unexpected=private", "/students/jane-smith", "/private-token"]) {
+for(const href of ["/api/consult/unsubscribe?token=private", "/students/jane-smith", "/private-token", "/my-account", "/checkout/order"]) {
   test(`sensitive URL blocks Google: ${href}`,async({page})=>{
     const requests=await install(page,"v2.111",href);
     await page.waitForTimeout(150);
     expect(requests).toEqual([]);expect(await page.locator("iframe").count()).toBe(0);
   });
 }
+test("unknown and sensitive query values do not suppress valid public page measurement",async({page})=>{
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Requires original Google JS fixtures");
+  const requests=await install(page,"v2.110","/2026/12/public-article/?utm_source=google&utm_campaign=Winter%20Sale&gclid=synthetic&gad_source=1&gad_campaignid=123456&fbclid=ignored&email=private%40example.test&token=secret#anything",true);
+  await expect(page.locator("iframe")).toHaveCount(2);
+  const ads=page.locator('iframe[data-google-purpose="advertising"]');
+  expect(await ads.getAttribute("src")).toContain("gad_campaignid=123456");
+  await page.waitForTimeout(1500);
+  expect(requests.some(r=>r.url.includes("google-analytics.com/g/collect") && new URL(r.url).searchParams.get("cn")==="Winter Sale")).toBe(true);
+  expect(requests.some(r=>r.url.includes("google.com/ccm/collect") && new URL(r.url).searchParams.get("gclaw")==="synthetic")).toBe(true);
+  expect(JSON.stringify(requests)).not.toMatch(/private%40example|private@example|token=secret|fbclid=ignored/);
+  expect(requests.some(r=>r.url.includes("gtag/js"))).toBe(true);
+});
+test("natural search keeps only safe referrer origin",async({page})=>{
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Requires original Google JS fixtures");
+  const requests=await install(page,"v2.100","/2026/12/public-article/?email=private%40example.test",true,true);
+  await page.waitForTimeout(1200);
+  const recorded=await commands(page);
+  expect(recorded.find(c=>c[0]==="set")?.[1]).toMatchObject({page_referrer:"https://www.google.com"});
+  expect(requests.some(r=>r.url.includes("google-analytics.com/g/collect") && new URL(r.url).searchParams.get("dr")==="https://www.google.com")).toBe(true);
+  expect(JSON.stringify(requests)).not.toMatch(/q=private|private%40example.test/);
+});
+test("official JS keeps campaign, GA client/session and Ads click across public pages to consult",async({page})=>{
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Requires original Google JS fixtures");
+  const requests=await install(page,"v2.110","/ireland-25-plus-8?utm_source=google&utm_medium=cpc&utm_campaign=25plus8&gclid=synthetic&fbclid=ignored&token=secret",true);
+  await page.waitForTimeout(1400);
+  await page.goto(origin+"/2026/12/public-article/?unknown=ignored");await page.waitForTimeout(1000);
+  await page.goto(origin+"/consult?email=private%40example.test");await page.waitForTimeout(1000);
+  await page.evaluate(id=>{const m=(window as any).measurement;m.createConsultAnalytics({productionDeployment:true,measurementId:"G-06M3GS0WS0"})("consult_submit_success",undefined,id);m.trackConsultationConversion({sent:false},{productionDeployment:true},id)},id);
+  await page.waitForTimeout(6000);
+  const ga=requests.filter(r=>r.url.includes("google-analytics.com/g/collect")).map(r=>new URL(r.url).searchParams);
+  expect(new Set(ga.map(hit=>hit.get("cid"))).size).toBe(1);
+  expect(new Set(ga.map(hit=>hit.get("sid"))).size).toBe(1);
+  expect(ga.some(hit=>hit.get("dl")===origin+"/ireland-25-plus-8" && hit.get("cs")==="google" && hit.get("cn")==="25plus8")).toBe(true);
+  expect(requests.some(r=>r.url.includes("google-analytics.com/g/collect") && (r.url+r.body).includes("en=consult_submit_success") && (r.url+r.body).includes("ep.submission_id="+id))).toBe(true);
+  const ads=requests.filter(r=>r.url.includes("/pagead/conversion/")).map(r=>new URL(r.url).searchParams);
+  expect(ads.some(hit=>hit.get("oid")===id && hit.get("gclaw")==="synthetic")).toBe(true);
+  expect(JSON.stringify(requests)).not.toMatch(/token=secret|private%40example|private@example|fbclid=ignored/);
+});
+test("official JS measures WordPress article through Signup with separate intent IDs",async({page})=>{
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Requires original Google JS fixtures");
+  const requests=await install(page,"v2.110","/2026/12/public-article/?utm_source=referral&utm_campaign=article&unexpected=value",true);
+  await page.waitForTimeout(1100);
+  await page.goto(origin+"/language-school-signup/?intent=direct_application&email=private%40example.test");await page.waitForTimeout(1000);
+  await page.evaluate(()=>{const m=(window as any).measurement;m.trackSignupSuccess("direct_application","ST-123456");m.trackGoogleAdsConversion("direct_application","ST-123456");m.trackSignupSuccess("consultation","ST-123457");m.trackGoogleAdsConversion("consultation","ST-123457")});
+  await page.waitForTimeout(6000);
+  const ga=requests.filter(r=>r.url.includes("google-analytics.com/g/collect")).map(r=>new URL(r.url).searchParams);
+  expect(new Set(ga.map(hit=>hit.get("cid"))).size).toBe(1);
+  expect(new Set(ga.map(hit=>hit.get("sid"))).size).toBe(1);
+  expect(ga.some(hit=>hit.get("dl")===origin+"/2026/12/public-article/" && hit.get("cs")==="referral")).toBe(true);
+  expect(requests.some(r=>r.url.includes("google-analytics.com/g/collect") && (r.url+r.body).includes("en=direct_application_submit") && (r.url+r.body).includes("ep.submission_id=ST-123456"))).toBe(true);
+  expect(requests.some(r=>r.url.includes("google-analytics.com/g/collect") && (r.url+r.body).includes("en=consultation_request_submit") && (r.url+r.body).includes("ep.submission_id=ST-123457"))).toBe(true);
+  const ads=requests.filter(r=>r.url.includes("/pagead/conversion/")).map(r=>new URL(r.url).searchParams);
+  expect(ads.some(hit=>hit.get("label")==="MeKhCKz2-e0cEM74yc1B" && hit.get("oid")==="direct_application:ST-123456")).toBe(true);
+  expect(ads.some(hit=>hit.get("label")==="b4bzCNrO-u0cEM74yc1B" && hit.get("oid")==="consultation:ST-123457")).toBe(true);
+  expect(JSON.stringify(requests)).not.toMatch(/private%40example|private@example|unexpected=value/);
+});
 for (const cookie of ["v2.100","v2.010","v2.110"]) {
   test(`actual vendor network (all collection aborted): ${cookie}`,async({page})=>{
     test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Set GOOGLE_TAG_FIXTURE_DIR to read-only downloaded official gtag fixtures");

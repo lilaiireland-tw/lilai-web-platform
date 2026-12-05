@@ -14,7 +14,7 @@ Get-FileHash .next/attribution-entry/attribution-entry.js -Algorithm SHA256
 Get-FileHash .next/attribution-entry/attribution-entry.css -Algorithm SHA256
 ```
 
-輸出在 ignored `.next/attribution-entry/`，含 JS／CSS／`google-measurement.html` 及 manifest。缺少／錯誤 marker 的產物不擷取來源，不需上線後改 source。既有 esbuild（tsx 依賴）直接 bundle 同一 attribution.ts、consent.ts、CookieConsent.tsx 和 React；CSS 使用同一 module 與 canonical tokens。不新增套件、不手抄算法。#80 完成後重建最終產物及 hash，WP／Signup／Next 不得混用不同契約。
+輸出在 ignored `.next/attribution-entry/`，含 JS／CSS／`google-measurement.html` 及 manifest。缺少／錯誤 marker 的產物不擷取來源，不需上線後改 source。既有 esbuild（tsx 依賴）直接 bundle 同一 attribution.ts、consent.ts、CookieConsent.tsx 和 React；CSS 使用同一 module 與 canonical tokens。不新增套件、不手抄算法。#80 最終候選的三個 hash 記於 [Basic Mode runbook](google-basic-consent-80.md)；WP／Signup／Next 不得混用不同契約。
 
 ## WordPress（#67 核准後，由 Alex 操作）
 
