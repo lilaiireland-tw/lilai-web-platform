@@ -25,7 +25,7 @@ gtag('consent', 'default', {
 
   try {
     var value = decodeURIComponent(entry.slice(cookieName.length));
-    var match = /^v1\\.([01])([01])([01])$/.exec(value);
+    var match = /^v(?:1|2)\\.([01])([01])([01])$/.exec(value);
     if (!match) return;
 
     gtag('consent', 'update', {

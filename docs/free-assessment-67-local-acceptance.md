@@ -1,6 +1,6 @@
 # #67 前端最終盤點與本地驗收
 
-更新：2026-12-04。此文件為 #67 最新狀態，優先於舊手冊及 #61–#69 內較早的執行順序。
+更新：原驗收紀錄為2026-12-04；2026-12-05 來源問卷及接入需求以 [#78 最新交接](attribution-78.md) 為準。以下既有測試數字保留為歷史證據，不代表本輪重跑或正式接入。
 
 ## 驗收邊界及基準
 
@@ -9,6 +9,8 @@
 - 最新遠端 develop：`dc2e43a620a235e70c5cd6386cfb5e2f565dcc1c`。沿用既有 `feature/free-assessment-67-integration`，起始 HEAD `1a1308bd2917dd935020efc84c96e3c7d37b41dc`（其上只有 #67 文件準備）。
 - 已重讀 #61–#69 本文及留言、PR #72–#76 本文及 review comments；五 PR 均已合併 develop，review comments 均空。
 - 需求來源：[共同契約](free-assessment-61-contract.md)、[Issue #61](https://github.com/lilaiireland-tw/lilai-web-platform/issues/61)、#62–#69 與最新核准補充決策。Alex 已於 2026-12-04 確認沒有另一份獨立原始需求書；以上即為本次需求核對基準，不再列缺少原稿的限制或 blocker。
+
+**2026-12-05 PR #83 最後修正**：評估來源12碼已同步Proxy與完整私人GAS；新候選及SHA-256見 [本輪GAS交付](attribution-78-gas.md)。下列PR77封存原檔與歷史驗收不變；#79必須承接新候選，勿回退而遺失來源修改。未部署，真實Google整合狀態未變。
 
 ## 完整 GAS 候選封存
 
@@ -62,7 +64,7 @@
 
 所有瀏覽器上游為 mock／loopback，Google service 為 in-memory stub；真實 GAS endpoint 未設定。外部圖片／服務以 fixture 取代，本地視覺不代表真實圖片或政策可達性。受限 logs 在 `backups/issue67-gas/local-final-*.log`；瀏覽器截圖／報告在 ignored `artifacts/`，不公開上傳。
 
-重現 Proxy／退訂基準環境（完整候選僅測試 helper 與此基準不同，不修改原保護斷言）：
+以下僅保留PR77當時的測試環境紀錄；**現行測試須用 [#78新候選與完整重現指令](attribution-78-gas.md#本地完整私人-gas-測試)**（GAS_ACCEPTED_PATH／本輪GAS_MODIFIED_PATH），不要用下列舊路徑執行現行suite：
 
 ```powershell
 $env:GAS_ORIGINAL_PATH=(Resolve-Path backups/issue62-gas/GAS.original.gs.txt).Path
@@ -112,7 +114,7 @@ WebKit 成功頁返回連結未在預設 Tab 或 Alt+Tab 取得焦點；沒有�
 依 Alex 最新指示，#67 分成「本地開發盤點」與「最終真實整合」兩段，取代原票要求 #67 全完才開始 P1 的舊順序。這只是排程，不宣稱 #67 已完成或放寬發布條件。
 
 1. **先完成本次 #67 本地盤點**：固定合併契約、封存候選、補必要前端驗收並 review。#67 仍 open，使用 `Part of #67`。
-2. **獨立 #68 開發 PR**：基於 #62／#63／#65 欄位及有效 gate，先用合成資料設計既有 Sheet 的多選分母、Dcard 四類／未答及交叉表、true／false／unknown／withdrawn Views、操作說明；維持既有 GA4 Funnel 定義。不新增 CRM／Worker／DB、不動 GAS、不擅自寫正式 Sheet。真正改版後完成率等正式資料，不編造比較。
+2. **獨立 #68 開發 PR**：基於 #62／#63／#65 欄位及有效 gate，先用合成資料設計既有 Sheet 的多選分母、單一多選來源／未答及包含 dcard 的自述來源名單（取消獨立四類曝光／雙題交叉分析）、true／false／unknown／withdrawn Views、操作說明；維持既有 GA4 Funnel 定義。不新增 CRM／Worker／DB、不動 GAS、不擅自寫正式 Sheet。真正改版後完成率等正式資料，不編造比較。
 3. **獨立 #69 開發 PR**：完成原票基本人工保存／權利 SOP、責任人、資料位置、dry-run 清單及演練；首填起 12 個曆月、例外／suppression 分開、active Queue row 不搬動、PDF／信件副本限制、舊退訂連結相容。原票明確不寫自動刪除 GAS，故不擴大成進階自動化。#69 不技術依賴 #68 報表，但沿用其欄位／名單定義，建議 #68 後實作；兩者開發都不依賴先部署新版。
 4. **全部開發完成、政策及人工流程就緒後，交 Alex 統一排程部署與 #67 真實整合**：只執行尚缺矩陣；安全切換／回復先可審核，另獲部署及真實寫入測試授權。正式開放前完成缺口、Alex／Arsha 驗收。不新增 staging，不自行啟動 pipeline／merge develop／推 main。
 

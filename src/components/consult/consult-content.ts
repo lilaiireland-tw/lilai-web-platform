@@ -1,4 +1,5 @@
 import { assessmentResourceCopy } from "@/lib/consult/assessment";
+import { DISCOVERY_CODES, DISCOVERY_OPTIONS } from "@/lib/discovery";
 
 export const heroImages = [
   { src: "https://lilaiireland.com/wp-content/uploads/2026/07/lilai-consultation-hero-1-1.jpg", alt: "哩來愛爾蘭 — Podcast 錄製現場" },
@@ -14,8 +15,7 @@ export const benefits = [
 ] as const;
 
 export const options = {
-  discoveryChannels: ["instagram", "threads", "google_website", "dcard", "facebook", "accupass", "referral", "youtube", "other", "unknown"],
-  dcardExposure: ["yes", "maybe_dcard", "maybe_other", "no_recall"],
+  discoveryChannels: DISCOVERY_CODES,
   location: ["台灣", "愛爾蘭", "其他歐洲國家", "其他地區"],
   awareness: ["剛開始了解，還在查資料", "已經看過一些愛爾蘭語校或 25+8 資訊", "正在比較愛爾蘭和其他國家", "已經蠻確定想去愛爾蘭，但還沒決定方案", "已經準備報名，只是在找可信任的代辦或顧問"],
   timeline: ["3 個月內", "3–6 個月內", "6–12 個月內", "一年以上", "還不確定"],
@@ -31,15 +31,7 @@ export const options = {
 } as const;
 
 export const optionLabels: Partial<Record<keyof typeof options, Record<string, string>>> = {
-  discoveryChannels: {
-    instagram: "Instagram（貼文／Reels／限時動態）", threads: "Threads", google_website: "Google 搜尋／哩來官方網站",
-    dcard: "Dcard（心得分享／文章推薦）", facebook: "Facebook（社團／貼文）", accupass: "Accupass",
-    referral: "朋友、學長姐或熟人推薦", youtube: "YouTube", other: "其他", unknown: "不確定／沒有印象",
-  },
-  dcardExposure: {
-    yes: "有，我曾經看過", maybe_dcard: "不太確定，但有印象在 Dcard 看過相關分享",
-    maybe_other: "不太確定，有印象看過相關分享，但不是在 Dcard", no_recall: "沒有／沒有印象",
-  },
+  discoveryChannels: DISCOVERY_OPTIONS,
   englishGoal: { "最主要目的": "這趟旅程最主要的目的", "重要但非唯一": "重要，但不是唯一原因", "非首要目標": "不是我的首要目標，我有其他優先考量" },
   cityPreference: { "都柏林為主，願意考慮其他城市": "都柏林為主，但願意考慮其他城市", "傾向非都柏林城市": "傾向非都柏林城市（高威、科克等）", "沒有特別偏好": "沒有特別偏好，哪裡適合就去哪裡" },
   budget: { "還不確定": "還不確定，需要更多資訊" },
@@ -55,8 +47,8 @@ export const assessmentFormContract = {
 
 export const privacyNotice = {
   url: "https://lilaiireland.com/agreement/",
-  short: "哩來愛爾蘭將使用你提供的資料進行本次免費評估、寄送結果及必要的服務回覆。",
-  full: "哩來愛爾蘭將使用你提供的聯絡方式、出發計畫與需求等資料，進行本次免費評估、寄送結果及必要的服務回覆。未經適當告知與確認，我們不會直接以此表單替你向語言學校提出正式申請。詳細資料使用、保存方式及個資權利，請參閱",
+  short: "哩來愛爾蘭將使用你提供的資料進行本次免費評估、寄送報告、必要服務回覆及客戶紀錄管理。選填品牌來源調查用於了解你認識哩來的管道；網站來源及招生成效分析依適用法規與你的相關授權進行。拒絕非必要追蹤或行銷不影響取得完整報告。",
+  full: "哩來愛爾蘭將使用你提供的聯絡方式、出發計畫與需求等資料，進行本次免費評估、寄送報告、必要服務回覆及客戶紀錄管理。選填品牌來源調查用於了解你認識哩來的管道；我們亦可能依適用法規及你的相關授權，進行網站來源、服務進度及招生成效分析，包括將來源與成功提交及內部服務紀錄關聯。必要服務、個別聯繫、Email 行銷與 Cookie 授權各自獨立；拒絕非必要追蹤或行銷不影響取得完整報告。未經適當告知與確認，我們不會直接以此表單替你向語言學校提出正式申請。詳細資料使用、保存方式及個資權利，請參閱",
 };
 
 export const contactPreferences = [

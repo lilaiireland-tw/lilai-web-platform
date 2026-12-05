@@ -289,17 +289,16 @@ test("feedback waits for valid ACK, preserves original correlation and stays ret
   expect(mock.payloads[1]).not.toHaveProperty("urgentFollowUp");
 });
 
-test("explicit unknown remains distinct from unanswered sources and permits independent Dcard exposure", async ({ page }) => {
+test("explicit unknown remains distinct from unanswered sources; legacy exposure stays null", async ({ page }) => {
   const { payloads, releaseResponse, unexpectedWrites } = await interceptGas(page, "success");
   await page.goto("/consult");
   await waitForConsultHydration(page);
   await completeFormToStepFive(page, false);
   await page.locator('input[name="discoveryChannels"][value="unknown"]').evaluate((input: HTMLInputElement) => input.click());
-  await page.locator('input[name="dcardExposure"][value="yes"]').evaluate((input: HTMLInputElement) => input.click());
   releaseResponse();
   await page.locator('button[type="submit"]').click();
   await expect(page.getByRole("heading", { name: "你的出發評估來了" })).toBeVisible();
-  expect(payloads[0]).toMatchObject({ discoveryChannels: ["unknown"], discoveryOther: "", dcardExposure: "yes", contactConsent: false, marketingConsent: false });
+  expect(payloads[0]).toMatchObject({ discoveryChannels: ["unknown"], discoveryOther: "", dcardExposure: null, contactConsent: false, marketingConsent: false });
   expectNoUnexpectedWrites(unexpectedWrites);
 });
 
@@ -403,8 +402,8 @@ for (const width of [375, 768, 1024, 1440]) {
     await completeFormToStepFive(page);
     const channels = page.locator('input[name="discoveryChannels"]');
     const exposure = page.locator('input[name="dcardExposure"]');
-    expect(await channels.evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value))).toEqual(["instagram", "threads", "google_website", "dcard", "facebook", "accupass", "referral", "youtube", "other", "unknown"]);
-    expect(await exposure.evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value))).toEqual(["yes", "maybe_dcard", "maybe_other", "no_recall"]);
+    expect(await channels.evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value))).toEqual(options.discoveryChannels);
+    await expect(exposure).toHaveCount(0);
     const channel = (value: string) => page.locator(`input[name="discoveryChannels"][value="${value}"]`);
     await channel("other").focus();
     await channel("other").press("Space");
@@ -430,12 +429,10 @@ for (const width of [375, 768, 1024, 1440]) {
     await channel("other").press("Space");
     await expect(page.locator("#discoveryOther")).toHaveValue("");
     await page.locator("#discoveryOther").fill("  Synthetic source  ");
-    for (const value of options.dcardExposure) {
-      const input = page.locator(`input[name="dcardExposure"][value="${value}"]`);
-      await input.focus();
-      await input.press("Space");
-      await expect(input).toBeChecked();
-      await expect(page.locator('input[name="dcardExposure"]:checked')).toHaveCount(1);
+    for (const value of ["dcard", "google_ads", "line_community"]) {
+      await channel(value).focus();
+      await channel(value).press("Space");
+      await expect(channel(value)).toBeChecked();
     }
     await page.locator('input[name="contactConsent"]').focus();
     await page.locator('input[name="contactConsent"]').press("Space");
@@ -445,7 +442,7 @@ for (const width of [375, 768, 1024, 1440]) {
     await expect(channel("instagram")).toBeChecked();
     await expect(channel("other")).toBeChecked();
     await expect(page.locator("#discoveryOther")).toHaveValue("  Synthetic source  ");
-    await expect(exposure.last()).toBeChecked();
+    for (const value of ["dcard", "google_ads", "line_community"]) await expect(channel(value)).toBeChecked();
     await expect(page.locator('input[name="webinar"]').first()).toBeChecked();
     await expect(page.getByRole("link", { name: /個人資料蒐集告知聲明/ })).toHaveAttribute("href", "https://lilaiireland.com/agreement/");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -453,9 +450,9 @@ for (const width of [375, 768, 1024, 1440]) {
     releaseResponse();
     await page.locator('button[type="submit"]').click();
     await expect(page.getByRole("heading", { name: "你的出發評估來了" })).toBeVisible();
-    expect(payloads[0]).toMatchObject({ discoveryChannels: ["instagram", "other"], discoveryOther: "Synthetic source", dcardExposure: "no_recall", contactConsent: true, marketingConsent: false });
+    expect(payloads[0]).toMatchObject({ discoveryChannels: ["instagram", "google_ads", "dcard", "line_community", "other"], discoveryOther: "Synthetic source", dcardExposure: null, contactConsent: true, marketingConsent: false });
     const { discoveryChannels, discoveryOther, dcardExposure, contactConsent, marketingConsent, ...assessment } = payloads[0];
-    const changedPreferences: Record<string, unknown> = { ...assessment, discoveryChannels: ["unknown"], discoveryOther: "", dcardExposure: "yes", contactConsent: false, marketingConsent: true };
+    const changedPreferences: Record<string, unknown> = { ...assessment, discoveryChannels: ["unknown"], discoveryOther: "", dcardExposure: null, contactConsent: false, marketingConsent: true };
     for (const score of [calcDimensions, classifyLead, classifyStage, getRouteRecommendation]) {
       expect(score(payloads[0])).toEqual(score(assessment));
       expect(score(changedPreferences)).toEqual(score(assessment));

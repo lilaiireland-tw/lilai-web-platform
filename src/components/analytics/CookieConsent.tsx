@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import {
   ACCEPTED_PREFERENCES,
   CONSENT_CHANGE_EVENT,
+  CONSENT_OPEN_EVENT,
+  ACTIVE_CONSENT_VERSION,
   REJECTED_PREFERENCES,
-  readConsentCookie,
+  readCurrentConsentCookie,
   saveConsentCookie,
   type ConsentPreferences,
 } from "@/lib/analytics/consent";
@@ -19,13 +21,16 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
   const [preferences, setPreferences] = useState<ConsentPreferences>({ ...REJECTED_PREFERENCES });
 
   useEffect(() => {
-    const saved = readConsentCookie(document.cookie);
+    const saved = readCurrentConsentCookie(document.cookie);
     if (saved) {
       setPreferences(saved);
     } else {
       setOpen(true);
     }
     setReady(true);
+    const reopen = () => { setOpen(true); setCustomize(true); };
+    window.addEventListener(CONSENT_OPEN_EVENT, reopen);
+    return () => window.removeEventListener(CONSENT_OPEN_EVENT, reopen);
   }, []);
 
   function save(preferencesToSave: ConsentPreferences) {
@@ -41,7 +46,8 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
     setOpen(false);
   }
 
-  if (!ready || !open) return null;
+  if (!ready) return null;
+  if (!open) return <div className={styles.positioner}><button type="button" className={styles.reopen} onClick={() => { setOpen(true); setCustomize(true); }}>Cookie 設定</button></div>;
 
   return (
     <div className={styles.positioner}>
@@ -50,22 +56,24 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
         <p id="lilai-cookie-description">
           我們使用必要的網站功能及經你同意的分析、廣告量測與個人化設定。
           你可以拒絕非必要項目，或自訂允許的用途。
+          拒絕或撤回不影響報名、諮詢及完整免費評估報告，也不影響你的獨立 Email 行銷選擇。
           詳情請參閱 <a href="/agreement/" target="_blank" rel="noopener noreferrer">隱私權政策</a>。
         </p>
+        {ACTIVE_CONSENT_VERSION === "v1" && <p className={styles.note}>新增的逐筆來源歸因用途尚未啟用；政策、保存期限及新版同意核准後，會另行取得相關授權。既有同意不會自動延伸。</p>}
         {customize && (
           <fieldset className={styles.preferences}>
             <legend>選擇允許的用途</legend>
             <label>
               <input type="checkbox" checked={preferences.analytics} onChange={event => setPreferences(current => ({ ...current, analytics: event.target.checked }))} />
-              網站分析
+              <span>網站分析：了解瀏覽與使用情形。新版用途核准並經你同意後，可將網站來源、成功提交與內部服務紀錄關聯，衡量招生成效。</span>
             </label>
             <label>
               <input type="checkbox" checked={preferences.advertising} onChange={event => setPreferences(current => ({ ...current, advertising: event.target.checked, personalization: event.target.checked ? current.personalization : false }))} />
-              廣告成效量測
+              <span>廣告量測：衡量廣告成效。新版用途核准並經你同意後，可使用 Click ID（gclid、gbraid、wbraid）及轉換識別碼關聯來源與成功提交。</span>
             </label>
             <label>
               <input type="checkbox" checked={preferences.personalization} disabled={!preferences.advertising} onChange={event => setPreferences(current => ({ ...current, personalization: event.target.checked }))} />
-              個人化廣告
+              <span>個人化廣告：依相關授權提供更符合興趣的廣告，可與分析、量測分別選擇。</span>
             </label>
           </fieldset>
         )}

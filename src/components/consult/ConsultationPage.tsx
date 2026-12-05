@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createConsultAnalytics } from "@/lib/analytics/consult";
+import { DISCOVERY_QUESTION, toggleDiscoveryChannel, type DiscoveryChannel } from "@/lib/discovery";
 import { CONSENT_CHANGE_EVENT } from "@/lib/analytics/consent";
+import { getAttributionTracker, type AttributionSnapshot } from "@/lib/analytics/attribution";
 import {
   assessmentResourceCopy,
   classifyLead,
@@ -39,7 +41,6 @@ type FormValues = {
   barriers: string[]; cityPreference: string; budget: string; resources: string[];
   webinar: string[]; contactConsent: boolean; marketingConsent: boolean;
   discoveryChannels: (typeof options.discoveryChannels)[number][]; discoveryOther: string;
-  dcardExposure: (typeof options.dcardExposure)[number] | null;
 };
 
 const initialValues: FormValues = {
@@ -47,7 +48,7 @@ const initialValues: FormValues = {
   awareness: "", timeline: "", plan: "", workIntention: "", goals: [],
   englishGoal: "", lifeChange: "", barriers: [], cityPreference: "", budget: "",
   resources: [], webinar: [], contactConsent: false, marketingConsent: false,
-  discoveryChannels: [], discoveryOther: "", dcardExposure: null,
+  discoveryChannels: [], discoveryOther: "",
 };
 
 const stepFields: Record<number, (keyof FormValues)[]> = {
@@ -143,6 +144,7 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const conversionGuard = useRef<GoogleAdsConversionGuard>({ sent: false });
   const submissionId = useRef<string | null>(null);
+  const attribution = useRef<AttributionSnapshot | null>(null);
   const submissionGate = useRef<ConsultationSubmissionGate>({ inFlight: false, completed: false });
   const formRef = useRef<HTMLElement>(null);
   const analytics = useRef<ReturnType<typeof createConsultAnalytics> | null>(null);
@@ -181,9 +183,7 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
       const selected = current[field] as string[];
       const toggled = selected.includes(option) ? selected.filter(item => item !== option) : [...selected, option];
       if (field === "discoveryChannels") {
-        const channels = option === "unknown"
-          ? (selected.includes(option) ? [] : [option])
-          : toggled.filter(item => item !== "unknown");
+        const channels = toggleDiscoveryChannel(current.discoveryChannels, option as DiscoveryChannel);
         return { ...current, discoveryChannels: options.discoveryChannels.filter(item => channels.includes(item)), discoveryOther: channels.includes("other") ? current.discoveryOther : "" };
       }
       if (field === "barriers" && !selected.includes(option) && selected.length >= 3) {
@@ -265,14 +265,16 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
     if (previousAttempt.current && previousAttempt.current.fingerprint !== fingerprint) {
       if (!window.confirm("你已修改填答。先前提交是否接收仍未確認；繼續會以新的提交編號送出，可能產生另一筆評估。確定要送出修改後的內容嗎？")) return;
       submissionId.current = null;
+      attribution.current = null;
       previousAttempt.current = null;
     }
     submissionId.current ??= crypto.randomUUID();
     const payload = {
       ...assessmentFormContract, submissionId: submissionId.current,
       contactConsent: values.contactConsent, marketingConsent: values.marketingConsent,
-      discoveryChannels: values.discoveryChannels, discoveryOther: values.discoveryOther.trim(),
-      dcardExposure: values.dcardExposure,
+      discoveryChannels: values.discoveryChannels,
+      discoveryOther: values.discoveryChannels.includes("other") ? values.discoveryOther.trim() : "",
+      dcardExposure: null,
       name: data.name, nickname: data.nickname, email: data.email, instagram: data.instagram,
       lineId: data.lineId, location: data.location, awareness: data.awareness, timeline: data.timeline,
       plan: data.plan, workIntention: data.workIntention, wantWork: data.wantWork,
@@ -302,6 +304,8 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
         },
         request: () => {
           setSubmitError("");
+          // shortcut: snapshot only; #79 must enable new payload fields after proxy/GAS compatibility.
+          attribution.current = getAttributionTracker().snapshot(attribution.current);
           previousAttempt.current ??= { fingerprint, payload };
           return requestConsultation(previousAttempt.current.payload);
         },
@@ -454,9 +458,8 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
           {!submitted && step === 5 && <div className={cx(styles.formStep, styles.active)}>
             <div className={styles.stepHeader}><p className={styles.stepNum}>SECTION 05 / 05</p><h2 className={styles.stepTitle}>最後一步了！</h2><p className={styles.stepDesc}>選填感興趣的主題、認識哩來的管道，以及你的聯繫偏好。</p></div>
             {optionField("webinar", "如果哩來未來有主題說明會，你會想參加哪一類？", false, "可複選，選填", true)}
-            {optionField("discoveryChannels", "在填寫這次免費出發評估之前，你曾經透過哪些管道看過或認識『哩來愛爾蘭』？（可複選，選填）", false, "", true)}
+            {optionField("discoveryChannels", `${DISCOVERY_QUESTION}（可複選、選填）`, false, "", true)}
             {values.discoveryChannels.includes("other") && textField("discoveryOther", "其他管道（選填）", false, "最多 200 字元", "其他認識哩來的管道")}
-            {optionField("dcardExposure", "在填寫這次免費出發評估之前，你是否曾看過學長姐在 Dcard 分享『哩來愛爾蘭』相關的文章或心得？（選填）", false, "", false, true)}
             <div className={styles.fieldGroup}>
               <h3 className={styles.fieldLabel}>關於你的資料與聯繫偏好</h3>
               <p className={styles.privacyNotice}>{privacyNotice.full}<a href={privacyNotice.url} target="_blank" rel="noreferrer">《個人資料蒐集告知聲明》（另開分頁）</a>。</p>

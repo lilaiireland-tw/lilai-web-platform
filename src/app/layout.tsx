@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AttributionCapture } from "@/components/analytics/AttributionCapture";
 import { isProductionDeployment } from "@/lib/deployment";
 import { GoogleAdsHead } from "@/components/analytics/GoogleAdsHead";
 import { CookieConsent } from "@/components/analytics/CookieConsent";
@@ -54,6 +56,7 @@ export default function RootLayout({
         {productionDeployment ? <GoogleAdsHead /> : null}
       </head>
       <body>
+        <Suspense fallback={null}><AttributionCapture /></Suspense>
         {productionDeployment ? <CookieConsent productionDeployment={productionDeployment} /> : null}
         <a className={styles.skipLink} href="#site-content">跳至主要內容</a>
         <TopStrip />
