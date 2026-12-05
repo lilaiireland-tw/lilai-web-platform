@@ -165,7 +165,9 @@ test('local helper service-call measurements with explicit before snapshot; no G
     const row:any={};
     for(const version of ['before','after']) {
       const h=version==='before'?harness(true,before,true):harness(true,undefined,true);
-      h.post(body(changes));const submit={...h.count};assert.equal(h.ctx.processAssessmentQueue(),true);assert.equal(queue(h).rows[1][2],'COMPLETED');
+      const input = body(changes);
+      if (version === 'before') { h.props.CONSULT_APPROVED_POLICY_VERSION = 'agreement-reference.v1'; Object.assign(input,{privacyNoticeVersion:'agreement-reference.v1',consentTextVersion:'free-assessment-consent.v1'}); }
+      h.post(input);const submit={...h.count};assert.equal(h.ctx.processAssessmentQueue(),true);assert.equal(queue(h).rows[1][2],'COMPLETED');
       row[version]={submit,total:{...h.count}};
       if(label==='plus8True') {
         for(const [key,value] of Object.entries(h.props)) if(key.startsWith('greeting_trigger_')) {const item=JSON.parse(value);item.dueAt=0;h.props[key]=JSON.stringify(item);}

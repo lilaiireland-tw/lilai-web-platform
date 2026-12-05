@@ -307,7 +307,7 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
           setSubmitError("");
           attribution.current = getAttributionTracker().snapshot(attribution.current);
           previousAttempt.current ??= { fingerprint, payload };
-          return requestConsultation({ ...previousAttempt.current.payload, ...submissionAttribution(attribution.current.data) });
+          return requestConsultation({ ...previousAttempt.current.payload, ...submissionAttribution(attribution.current.data, attribution.current.history) });
         },
         onResolved: ack => {
           acceptedJobId.current = ack.jobId;

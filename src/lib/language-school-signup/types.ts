@@ -1,3 +1,4 @@
+import type { AttributionHistory } from "../analytics/attribution-history";
 export type IsicEligibilityStatus =
   | "pending"
   | "eligible"
@@ -33,6 +34,7 @@ export interface DirectApplicationFormData {
   budgetRange: string;
   additionalNotes: string;
   discoverySource: string;
+  attributionHistory?: AttributionHistory | null;
   discoveryChannels?: string[];
   discoveryOther?: string;
   gbraid?: string;

@@ -32,6 +32,16 @@ test("additive migration preserves old rows, legacy writes and queued jobs; new 
     const migrated = await db.prepare("SELECT * FROM applications WHERE id = ?1").bind(legacyId).first();
     for (const [key, value] of Object.entries(before)) assert.equal(migrated[key], value, key);
     for (const key of ["discovery_channels_json", "discovery_other", "gbraid", "wbraid", "source_captured_at", "attribution_status"]) assert.equal(migrated[key], null);
+    await assert.rejects(createApplication(db, parseApplicationInput(payload), newId, new Date().toISOString()), /no column named attribution_history_json/);
+    const historySql = await readFile("migrations/signup/0004_add_attribution_history.sql", "utf8");
+    await db.batch(unstable_splitSqlQuery(historySql).map(statement => db.prepare(statement)));
+    assert.equal((await db.prepare("SELECT attribution_history_json FROM applications WHERE id = ?1").bind(legacyId).first()).attribution_history_json, null);
+    for (const invalid of ["[]", "{}", '{"version":"wrong","touches":[],"truncated":false}', '{"version":"attribution.v2","touches":{},"truncated":false}',
+      '{"version":"attribution.v2","touches":[],"consent":{}}', '{"version":"attribution.v2","touches":[],"truncated":false}',
+      JSON.stringify({version:"attribution.v2",touches:Array(33).fill({}),truncated:true,consent:{}}),
+      JSON.stringify({version:"attribution.v2",touches:[],truncated:false,consent:{},extra:"字".repeat(4096)})]) {
+      await assert.rejects(db.prepare("UPDATE applications SET attribution_history_json = ?1 WHERE id = ?2").bind(invalid,legacyId).run());
+    }
     await legacyWrite(crypto.randomUUID());
     const input = parseApplicationInput({ ...payload, discoveryChannels: ["dcard", "google_ads"] });
     assert.equal(await createApplication(db, input, newId, new Date().toISOString()), "created");

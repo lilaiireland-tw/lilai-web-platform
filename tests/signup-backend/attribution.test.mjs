@@ -17,14 +17,16 @@ test("existing Signup API persists each intent's full answer and cookie-approved
   const worker = await mf.getWorker();
   const time = new Date(Date.now() - 1000).toISOString();
   const tracking = { utmSource: "google", utmMedium: "cpc", utmCampaign: "25plus8", utmContent: "ad", utmTerm: "ireland",
-    gclid: "click", gbraid: "braid", wbraid: "web", landingPageUrl: "https://lilaiireland.com/ireland-25-plus-8?email=private#token", sourceCapturedAt: time };
+    gclid: "click", gbraid: "RAW_BRAID_FIXTURE", wbraid: "RAW_WEB_FIXTURE", landingPageUrl: "https://lilaiireland.com/ireland-25-plus-8?email=private#token", sourceCapturedAt: time };
+  const history = {version:"attribution.v2",truncated:false,consent:{version:"v2",policyVersion:"agreement-reference.v2.1",analytics:true,advertising:true},
+    touches:["google","dcard","instagram","line"].map((source,index)=>({touch_id:`synthetic_${index}`,utm_source:source,utm_medium:"cpc",utm_campaign:"25plus8",utm_content:"ad",utm_term:"ireland",gclid:`RAW_ID_${index}`,gbraid:null,wbraid:null,click_signals:["gclid"],landing_path:"/ireland-25-plus-8",source_captured_at:new Date(Date.parse(time)-3+index).toISOString()}))};
   const post = (body, id, cookie = "lilai_consent_v1=v2.111") => mf.dispatchFetch("http://localhost/language-school-signup/api/applications", {
     method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": id, Cookie: cookie }, body: JSON.stringify(body),
   });
   try {
     const ids = [crypto.randomUUID(), crypto.randomUUID()];
     for (const [index, serviceType] of ["direct_application", "consultation"].entries()) {
-      const body = { ...direct, ...tracking, serviceType, consultationGoal: "compare", discoveryChannels: ["dcard", "google_ads", "other", "line_community"], discoveryOther: "=SUM(1)<script>" };
+      const body = { ...direct, ...tracking, attributionHistory:history, serviceType, consultationGoal: "compare", discoveryChannels: ["dcard", "google_ads", "other", "line_community"], discoveryOther: "=SUM(1)<script>" };
       const response = await post(body, ids[index]);
       assert.equal(response.status, 201);
       const ack = await response.json();
@@ -33,13 +35,15 @@ test("existing Signup API persists each intent's full answer and cookie-approved
       assert.equal(row.email, direct.email); assert.equal(row.discovery_source, "");
       assert.deepEqual(JSON.parse(row.discovery_channels_json), ["google_ads", "dcard", "line_community", "other"]);
       assert.equal(row.discovery_other, body.discoveryOther); assert.equal(row.attribution_status, "captured");
-      assert.equal(row.utm_source, "google"); assert.equal(row.gbraid, "braid"); assert.equal(row.wbraid, "web");
+      assert.equal(row.utm_source, "line"); assert.equal(row.gbraid, ""); assert.equal(row.wbraid, "");
+      assert.deepEqual(JSON.parse(row.attribution_history_json).touches.map(t=>t.utm_source),["google","dcard","instagram","line"]);
       assert.equal(row.source_captured_at, time); assert.equal(row.landing_page_url, "https://lilaiireland.com/ireland-25-plus-8");
       assert.match(row.created_at, /^\d{4}-\d{2}-\d{2}T.*Z$/);
       assert.equal((await post({ ...body, utmSource: "new" }, ids[index], "lilai_consent_v1=v2.000")).status, 200);
-      assert.equal((await db.prepare("SELECT utm_source FROM applications WHERE id = ?1").bind(ids[index]).first()).utm_source, "google");
+      assert.equal((await db.prepare("SELECT utm_source FROM applications WHERE id = ?1").bind(ids[index]).first()).utm_source, "line");
       const queue = await worker.queue("signup-test", [{ id: crypto.randomUUID(), timestamp: new Date(), attempts: 1, body: { applicationId: ids[index] } }]);
       assert.equal(queue.outcome, "ok");
+      assert(!JSON.stringify(state.notionBodies).includes("RAW_ID_"));
       const notion = state.notionBodies[index];
       assert.deepEqual(Object.keys(notion.properties), ["Name", "Submission ID", "Service Type", "Email", "Phone", "Submitted At"]);
       const content = JSON.stringify(notion.children);
@@ -47,7 +51,7 @@ test("existing Signup API persists each intent's full answer and cookie-approved
       const internal = renderInternalNotificationEmail(row);
       assert(internal.text.includes("Dcard")); assert(internal.html.includes("&lt;script&gt;")); assert(!internal.html.includes("<script>"));
       const student = JSON.stringify(mapApplicationToStudentEmailData(row));
-      assert(!student.includes("braid")); assert(!student.includes("SUM(1)")); assert(!student.includes("utm"));
+      assert(!student.includes("RAW_BRAID_FIXTURE")); assert(!student.includes("SUM(1)")); assert(!student.includes("utm"));
     }
     assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM applications").first()).n, 2);
     assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM integration_jobs").first()).n, 6);
@@ -63,9 +67,9 @@ test("existing Signup API persists each intent's full answer and cookie-approved
       assert(part);
       const text = Buffer.from(part[1], "base64").toString("utf8");
       if (mime.includes(`To: ${direct.email}\r\n`)) {
-        assert(!text.includes("braid")); assert(!text.includes("SUM(1)"));
+        assert(!text.includes("RAW_BRAID_FIXTURE")); assert(!text.includes("SUM(1)"));
       } else {
-        assert(text.includes("Dcard")); assert(text.includes("braid")); assert(text.includes("SUM(1)"));
+        assert(text.includes("Dcard")); assert(!text.includes("RAW_BRAID_FIXTURE")); assert(!text.includes("RAW_ID_")); assert(text.includes("SUM(1)"));
       }
     }
     const legacy = { ...direct, discoverySource: "old-single-source" };

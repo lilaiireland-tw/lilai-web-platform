@@ -1,3 +1,4 @@
+import { buildSync } from "esbuild";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { transpileModule, ModuleKind, ScriptTarget } from "typescript";
@@ -7,9 +8,8 @@ declare global {
   interface Window { attributionFixture: { snapshot: () => { data: Record<string, string | null> | null } } }
 }
 
-const moduleSource = transpileModule(readFileSync("src/lib/analytics/attribution.ts", "utf8"), {
-  compilerOptions: { module: ModuleKind.ESNext, target: ScriptTarget.ES2022 },
-}).outputText.replace('"./consent"', '"/__consent-fixture.js"').replace('"../deployment"', '"/__deployment-fixture.js"');
+const moduleSource = buildSync({ entryPoints:["src/lib/analytics/attribution.ts"],bundle:true,format:"esm",platform:"browser",write:false,
+  define:{"process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE":'"agreement-reference.v2.1"'} }).outputFiles[0].text;
 const consentSource = transpileModule(readFileSync("src/lib/analytics/consent.ts", "utf8"), {
   compilerOptions: { module: ModuleKind.ESNext, target: ScriptTarget.ES2022 },
 }).outputText;
@@ -19,7 +19,7 @@ const deploymentSource = transpileModule(readFileSync("src/lib/deployment.ts", "
 
 test.beforeAll(() => {
   // Next builds clean .next; always regenerate the real entry before browser QA.
-  execFileSync(process.execPath, ["--import", "tsx", "scripts/build-attribution-entry.ts"]);
+  execFileSync(process.execPath, ["--import", "tsx", "scripts/build-attribution-entry.ts"], {env:{...process.env,NEXT_PUBLIC_ATTRIBUTION_RELEASE:"agreement-reference.v2.1"}});
 });
 
 // Approved-purpose behavior uses synthetic documents on loopback, never a production enable switch.
@@ -38,15 +38,15 @@ for (const width of [375, 1440]) test.describe(`${width}px`, () => {
       else await route.fallback();
     });
     await page.goto("https://localhost:3100/wordpress-article/?utm_source=google&gclid=synthetic");
-    await page.getByRole("button", { name: "Cookie 設定", exact: true }).click();
+    await page.getByRole("button", { name: "自訂設定", exact: true }).click();
     expect(await page.evaluate(() => document.cookie)).toContain("lilai_consent_v1=v1.111");
-    await expect(page.getByText(/新增的逐筆來源歸因用途尚未啟用/)).toBeVisible();
+    await expect(page.getByText(/Cookie 授權與瀏覽器來源歷史各保存 180 天/)).toBeVisible();
     await expect(page.getByRole("link", { name: "隱私權政策", exact: true })).toHaveAttribute("href", "/agreement/");
     await expect(page.getByRole("checkbox", { name: /^網站分析/ })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: /^廣告量測/ })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: /^個人化廣告/ })).toBeVisible();
     await page.getByRole("button", { name: "拒絕非必要", exact: true }).click();
-    expect(await page.evaluate(() => document.cookie)).toContain("lilai_consent_v1=v1.000");
+    expect(await page.evaluate(() => document.cookie)).toContain("lilai_consent_v1=v2.000");
     await page.getByRole("button", { name: "Cookie 設定", exact: true }).click();
     await expect(page.getByRole("checkbox", { name: /^網站分析/ })).not.toBeChecked();
     await expect(page.getByRole("checkbox", { name: /^個人化廣告/ })).toBeDisabled();
@@ -75,7 +75,7 @@ for (const width of [375, 1440]) test.describe(`${width}px`, () => {
           <a href="/wordpress-article/">WP fixture</a><a href="/consult">Assessment fixture</a><a href="/language-school-signup/?intent=direct_application">Direct fixture</a><a href="/language-school-signup/?intent=consultation">Consultation fixture</a>
           <script type="module">
             import {createAttributionTracker, readAttributionConsent, startAttributionCapture} from '/__attribution-fixture.js';
-            const tracker = createAttributionTracker({storage: localStorage, consent: () => readAttributionConsent(document.cookie), now: Date.now}, {consentVersion:'v2',retentionMs:90*86400000});
+            const tracker = createAttributionTracker({storage: localStorage, consent: () => readAttributionConsent(document.cookie), now: Date.now}, {consentVersion:'v2',retentionMs:180*86400000});
             startAttributionCapture(tracker); window.attributionFixture = tracker;
           </script>` });
       } else await route.fallback();

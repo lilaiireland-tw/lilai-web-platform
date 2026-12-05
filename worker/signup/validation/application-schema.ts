@@ -1,4 +1,4 @@
-import { sanitizeAttribution, attributionLandingPath } from "../../../src/lib/analytics/attribution-schema";
+import { sanitizeAttribution, attributionLandingPath, APPROVED_ATTRIBUTION_POLICY } from "../../../src/lib/analytics/attribution-schema";
 import { DISCOVERY_CODES } from "../../../src/lib/discovery";
 import { PUBLIC_SITE_URL } from "../../../src/lib/deployment";
 import { HttpError } from "../shared/http.ts";
@@ -23,7 +23,7 @@ function stringField(source: UnknownRecord, field: string, options: { required?:
   return normalized;
 }
 
-export function parseApplicationInput(value: unknown, cookie = ""): ApplicationInput {
+export function parseApplicationInput(value: unknown, cookie = "", attributionEnabled = APPROVED_ATTRIBUTION_POLICY.enabled): ApplicationInput {
   const source = object(value);
   const serviceType = stringField(source, "serviceType", { required: true }) as ServiceType;
   if (serviceType !== "direct_application" && serviceType !== "consultation") throw new HttpError(422, "validation_failed", "無效的需求類型。");
@@ -47,7 +47,7 @@ export function parseApplicationInput(value: unknown, cookie = ""): ApplicationI
     const url = new URL(String(source.landingPageUrl));
     if (url.origin === PUBLIC_SITE_URL && !url.username && !url.password) landingPath = attributionLandingPath(url.pathname);
   } catch { /* Optional source data must never block the service. */ }
-  const tracking = sanitizeAttribution({ ...source, landingPath }, cookie);
+  const tracking = sanitizeAttribution({ ...source, landingPath }, cookie, { ...APPROVED_ATTRIBUTION_POLICY, enabled: attributionEnabled });
   const input: ApplicationInput = {
     serviceType,
     chineseName: stringField(source, "chineseName", { required: true, max: 120 }), email,
@@ -74,6 +74,7 @@ export function parseApplicationInput(value: unknown, cookie = ""): ApplicationI
     utmContent: tracking.utmContent ?? "", utmTerm: tracking.utmTerm ?? "", gclid: tracking.gclid ?? "",
     gbraid: tracking.gbraid ?? "", wbraid: tracking.wbraid ?? "", sourceCapturedAt: tracking.sourceCapturedAt ?? "",
     attributionStatus: tracking.attributionStatus,
+    attributionHistory: tracking.attributionHistory,
     landingPageUrl: tracking.landingPath ? `${PUBLIC_SITE_URL}${tracking.landingPath}` : "",
     // Legacy D1 field name retained for compatibility; this means the direct-application ISIC gift is included,
     // not that the student has passed official ISIC eligibility review.

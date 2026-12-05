@@ -43,11 +43,8 @@ function assessmentInput(input) {
     if (typeof input[key] !== 'boolean' && (v1 || input[key] != null)) throw new Error('Invalid ' + key);
     data[key] = typeof input[key] === 'boolean' ? input[key] : null;
   });
-  const contract = {privacyNoticeVersion:'agreement-reference.v1', consentTextVersion:'free-assessment-consent.v1', consentSource:'free_assessment'};
-  Object.keys(contract).forEach(key => {
-    if (v1 && input[key] !== contract[key]) throw new Error('Invalid ' + key);
-    data[key] = v1 ? contract[key] : null;
-  });
+  if (v1 && !assessmentPolicyContract(input)) throw new Error('Invalid policy contract');
+  ['privacyNoticeVersion','consentTextVersion','consentSource'].forEach(key => { data[key] = v1 ? input[key] : null; });
   data.contractVersion = v1 ? 'free-assessment.v1' : 'legacy';
   if (input.submissionId != null && (typeof input.submissionId !== 'string' || !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(input.submissionId))) throw new Error('Invalid submissionId');
   if (v1 && !input.submissionId) throw new Error('Missing submissionId');
@@ -72,25 +69,33 @@ function assessmentInput(input) {
   return data;
 }
 
-// The proxy certifies consent after checking the current cookie; doPost verifies its credential first.
+// Credential verification authenticates the proxy, not a browser's claimed permission.
 function assessmentAttribution(input) {
-  const fields = ['utmSource','utmMedium','utmCampaign','utmContent','utmTerm','gclid','gbraid','wbraid','landingPath','sourceCapturedAt'];
-  const data = Object.fromEntries(fields.map(key => [key, null]));
-  data.attributionStatus = input._attributionVerified === true && ['captured','unconfirmed','not_authorized'].includes(input.attributionStatus) ? input.attributionStatus : null;
-  if (data.attributionStatus !== 'captured') return data;
-  fields.slice(0,8).forEach((key, index) => {
-    const value = input[key];
-    if (typeof value === 'string' && value.length <= (index < 5 ? 100 : 256) && /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(value)) data[key] = value;
-  });
-  if (!fields.slice(0,8).some(key => data[key])) { data.attributionStatus = 'unconfirmed'; return data; }
-  if (typeof input.landingPath === 'string' && input.landingPath.length <= 200 && /^\/(?:[a-z0-9_-]+\/?)*$/.test(input.landingPath) &&
-      !/(?:unsubscribe|token|feedback|\/api(?:\/|$)|wp-admin|wp-login|my-account|checkout)/i.test(input.landingPath)) data.landingPath = input.landingPath;
-  const time = typeof input.sourceCapturedAt === 'string' ? Date.parse(input.sourceCapturedAt) : NaN;
-  if (Number.isFinite(time) && new Date(time).toISOString() === input.sourceCapturedAt && time <= Date.now()) data.sourceCapturedAt = input.sourceCapturedAt;
-  if (input.sourceCapturedAt != null && !data.sourceCapturedAt) {
-    fields.forEach(key => { data[key] = null; }); data.attributionStatus = 'unconfirmed';
-  }
-  return data;
+  const evidence = input.attributionHistory && input.attributionHistory.consent;
+  const certified = input._attributionVerified === true && evidence && evidence.version === 'v2' &&
+    evidence.policyVersion === ATTRIBUTION_POLICY_VERSION && typeof evidence.analytics === 'boolean' && typeof evidence.advertising === 'boolean';
+  const consent = {version:certified ? 'v2' : null, policyVersion:ATTRIBUTION_POLICY_VERSION, analytics:!!(certified && evidence.analytics), advertising:!!(certified && evidence.advertising)};
+  const history = cleanAttributionHistory(certified ? input.attributionHistory : null, consent, Date.now());
+  const attributionHistory = input._attributionVerified === true && input.attributionHistory != null ? history : null;
+  const attributionStatus = history.touches.length ? 'captured' : certified ? (consent.analytics || consent.advertising ? 'unconfirmed' : 'not_authorized') : input._attributionVerified === true && input.attributionStatus === 'not_authorized' ? 'not_authorized' : null;
+  return {...submissionAttribution(lastAttribution(history)), attributionHistory:attributionHistory, attributionStatus:attributionStatus};
+}
+
+function assessmentPolicyContract(record) {
+  return record && record.consentSource === 'free_assessment' &&
+    ((record.privacyNoticeVersion === 'agreement-reference.v1' && record.consentTextVersion === 'free-assessment-consent.v1') ||
+     (record.privacyNoticeVersion === 'agreement-reference.v2.1' && record.consentTextVersion === 'free-assessment-consent.v2'));
+}
+
+function assessmentPolicyApproved(record) {
+  if (!assessmentPolicyContract(record)) return false;
+  const props = PropertiesService.getScriptProperties();
+  const approved = props.getProperty('CONSULT_APPROVED_POLICY_VERSION');
+  if (approved === record.privacyNoticeVersion) return true;
+  // Upgrading does not invent approval for the old reference: retain restricted evidence explicitly.
+  return approved === 'agreement-reference.v2.1' && record.privacyNoticeVersion === 'agreement-reference.v1' &&
+    props.getProperty('CONSULT_LEGACY_APPROVED_POLICY_VERSION') === 'agreement-reference.v1' &&
+    /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(props.getProperty('CONSULT_LEGACY_POLICY_EVIDENCE') || '');
 }
 
 function assessmentRecords(sheet) {
@@ -109,7 +114,7 @@ function assessmentConsent(data, purpose) {
     const withdrawn = purpose === 'marketing' ? 'marketingUnsubscribedAt' : 'contactWithdrawnAt';
     // #62 has no trusted re-grant path; invalid original consent cannot become a grant.
     if (!data || !data.submissionId || data.contractVersion !== 'free-assessment.v1' || data[key] !== true) return false;
-    if (PropertiesService.getScriptProperties().getProperty('CONSULT_APPROVED_POLICY_VERSION') !== 'agreement-reference.v1') return false;
+    if (!['agreement-reference.v1','agreement-reference.v2.1'].includes(PropertiesService.getScriptProperties().getProperty('CONSULT_APPROVED_POLICY_VERSION'))) return false;
     const email = String(data.email || '').trim().toLowerCase();
     if (!email) return false;
     let record, matches = 0;
@@ -122,15 +127,14 @@ function assessmentConsent(data, purpose) {
     return matches === 1 && String(record.Email || '').trim().toLowerCase() === email &&
       record[key] === true && record[key + 'State'] === 'granted' && !record[withdrawn] &&
       record.contractVersion === 'free-assessment.v1' && !!record.consentTimestamp &&
-      record.privacyNoticeVersion === 'agreement-reference.v1' && record.consentTextVersion === 'free-assessment-consent.v1' &&
-      record.consentSource === 'free_assessment';
+      assessmentPolicyApproved(record);
   } catch (error) { return false; }
 }
 
 function assessmentNewContact(data, sheet) {
   try {
     return data.contractVersion === 'free-assessment.v1' && data.contactConsent === true &&
-      PropertiesService.getScriptProperties().getProperty('CONSULT_APPROVED_POLICY_VERSION') === 'agreement-reference.v1' &&
+      assessmentPolicyApproved(data) &&
       !assessmentRecords(sheet).some(record => String(record.values.Email || '').trim().toLowerCase() === data.email.toLowerCase() &&
         (record.values.contactWithdrawnAt || record.values.contactConsentState === 'withdrawn'));
   } catch (error) { return false; }
@@ -188,7 +192,7 @@ function assessmentAppendMarketingEvent(record, action, evidenceRef, operator) {
 
 function assessmentMarketingConsent(data) {
   if (!data || data.marketingConsent !== true || data.contractVersion !== 'free-assessment.v1' ||
-      PropertiesService.getScriptProperties().getProperty('CONSULT_APPROVED_POLICY_VERSION') !== 'agreement-reference.v1') return false;
+      !['agreement-reference.v1','agreement-reference.v2.1'].includes(PropertiesService.getScriptProperties().getProperty('CONSULT_APPROVED_POLICY_VERSION'))) return false;
   const email = String(data.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
   const records = assessmentRecords();
@@ -198,8 +202,7 @@ function assessmentMarketingConsent(data) {
   if (String(record.Email || '').trim().toLowerCase() !== email || record.marketingConsent !== true ||
       record.marketingConsentState !== 'granted' || record.marketingUnsubscribedAt ||
       record.contractVersion !== 'free-assessment.v1' || !assessmentConsentTime(record.consentTimestamp) ||
-      record.consentTimestamp !== record.receivedAt || record.privacyNoticeVersion !== 'agreement-reference.v1' ||
-      record.consentTextVersion !== 'free-assessment-consent.v1' || record.consentSource !== 'free_assessment') return false;
+      record.consentTimestamp !== record.receivedAt || !assessmentPolicyApproved(record)) return false;
   const withdrawn = records.filter(item => String(item.values.Email || '').trim().toLowerCase() === email &&
     (item.values.marketingUnsubscribedAt || item.values.marketingConsentState === 'withdrawn'));
   const latest = assessmentMarketingEvents().filter(event => event.email === email).pop();

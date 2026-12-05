@@ -59,7 +59,7 @@ export async function createStagingFixture() {
   try {
     await mf.ready;
     const db = await mf.getD1Database("DB", backend.name);
-    for (const name of ["0001_create_application_tables.sql", "0002_add_application_reference_codes.sql", "0003_add_submission_attribution.sql"]) {
+    for (const name of ["0001_create_application_tables.sql", "0002_add_application_reference_codes.sql", "0003_add_submission_attribution.sql", "0004_add_attribution_history.sql"]) {
       await db.batch(unstable_splitSqlQuery(await readFile("migrations/signup/" + name, "utf8")).map(sql => db.prepare(sql)));
     }
     return { mf, db, state, backend: await mf.getWorker(backend.name) };

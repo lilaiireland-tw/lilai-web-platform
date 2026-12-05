@@ -1,3 +1,4 @@
+import type { AttributionHistory } from "../../../src/lib/analytics/attribution-history";
 export type ServiceType = "direct_application" | "consultation";
 export type CrmStatus = "new" | "contacted" | "qualified" | "quoted" | "deposit_pending" | "enrolled" | "closed_lost";
 export type IsicEligibilityStatus = "pending" | "eligible" | "requires_documents" | "not_eligible";
@@ -24,6 +25,7 @@ export interface ApplicationInput {
   budgetRange: string;
   additionalNotes: string;
   discoverySource: string;
+  attributionHistory: AttributionHistory | null;
   discoveryChannels: string[] | null;
   discoveryOther: string;
   gbraid: string;
@@ -65,6 +67,7 @@ export interface ApplicationRow {
   budget_range: string;
   additional_notes: string;
   discovery_source: string;
+  attribution_history_json?: string | null;
   discovery_channels_json?: string | null;
   discovery_other?: string | null;
   gbraid?: string | null;

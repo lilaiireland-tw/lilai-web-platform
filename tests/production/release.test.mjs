@@ -44,7 +44,7 @@ test("applied migrations cannot be edited; split deployments stop releases", () 
   assertMigrations(baseline.migrations, baseline.migration_hashes);
   const hashes = migrationHashes();
   for (const [name, hash] of Object.entries(baseline.migration_hashes)) assert.equal(hashes[name], hash);
-  assert.deepEqual(Object.keys(hashes), [...Object.keys(baseline.migration_hashes), "0003_add_submission_attribution.sql"]);
+  assert.deepEqual(Object.keys(hashes), [...Object.keys(baseline.migration_hashes), "0003_add_submission_attribution.sql", "0004_add_attribution_history.sql"]);
   // #84 must approve the exact new history; #79 deliberately cannot pass the release gate.
   assert.throws(() => assertMigrations(baseline.migrations, hashes), /release cannot apply schema changes/);
   assert.throws(() => assertMigrations(baseline.migrations, {}));

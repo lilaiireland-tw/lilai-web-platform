@@ -5,18 +5,15 @@ import { unstable_splitSqlQuery } from "wrangler";
 
 // Real Workers/D1, with every outbound provider request handled in process.
 export async function createSignupTestBackend(options: { migrations?: string[]; entryPoint?: string; attributionPolicy?: { consentVersion: string; retentionMs: number } } = {}) {
-  const migrations = options.migrations ?? ["0001_create_application_tables.sql", "0002_add_application_reference_codes.sql", "0003_add_submission_attribution.sql"];
+  const migrations = options.migrations ?? ["0001_create_application_tables.sql", "0002_add_application_reference_codes.sql", "0003_add_submission_attribution.sql", "0004_add_attribution_history.sql"];
   const entryPoint = options.entryPoint ?? "worker/signup/index.ts";
   const config = JSON.parse((await readFile("cloudflare/signup-backend/wrangler.jsonc", "utf8")).replace(/^\/\/.*$/gm, ""));
   const bundle = await build({ entryPoints: [entryPoint], bundle: true, format: "esm", platform: "browser", target: "es2022", write: false,
-    plugins: options.attributionPolicy ? [{ name: "local-approved-policy-fixture", setup(build) {
-      build.onLoad({ filter: /attribution-schema\.ts$/ }, async args => {
-        const source = await readFile(args.path, "utf8");
-        const marker = "export const APPROVED_ATTRIBUTION_POLICY: AttributionPolicy | null = null;";
-        if (!source.includes(marker)) throw new Error("Policy fixture no longer matches the production approval gate");
-        return { contents: source.replace(marker, `export const APPROVED_ATTRIBUTION_POLICY: AttributionPolicy | null = ${JSON.stringify(options.attributionPolicy)};`), loader: "ts" };
-      });
-    } }] : [],
+    // Historical vinext business-code QA stubs only its unrelated SSR/image runtime.
+    plugins: [{ name: "vinext-view-fixture", setup(build) {
+      build.onResolve({ filter: /^vinext\/server\// }, args => ({path:args.path,namespace:"vinext-view-fixture"}));
+      build.onLoad({filter:/.*/,namespace:"vinext-view-fixture"}, () => ({contents:"export const DEFAULT_DEVICE_SIZES=[]; export const DEFAULT_IMAGE_SIZES=[]; export function handleImageOptimization(){throw new Error('Image runtime excluded from Backend QA');} export default {fetch(){throw new Error('SSR excluded from Backend QA');}};"}));
+    } }],
   });
   const state = {
     emailStatus: 200, notionStatus: 200, existingNotionPage: false,
@@ -28,7 +25,7 @@ export async function createSignupTestBackend(options: { migrations?: string[]; 
     d1Databases: ["DB"], queueProducers: { INTEGRATION_QUEUE: "signup-test" },
     ratelimits: { APPLICATION_RATE_LIMITER: { namespace_id: "76082803", simple: { limit: 30, period: 60 } } },
     bindings: {
-      ...config.vars, ADMIN_API_TOKEN: "local-admin-fixture",
+      ...config.vars, ATTRIBUTION_RELEASE: options.attributionPolicy ? "agreement-reference.v2.1" : "disabled", ADMIN_API_TOKEN: "local-admin-fixture",
       TURNSTILE_SITE_KEY: "local-fixture", TURNSTILE_SECRET: "local-secret-fixture", TURNSTILE_HOSTNAMES: "localhost",
       GMAIL_CLIENT_ID: "local-client", GMAIL_CLIENT_SECRET: "local-client-secret", GMAIL_REFRESH_TOKEN: "local-refresh",
       GMAIL_SENDER_EMAIL: "lilaiireland@gmail.com", NOTION_TOKEN: "local-notion", NOTION_DATABASE_ID: "local-notion-db",

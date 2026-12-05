@@ -3,7 +3,7 @@ import test from "node:test";
 import { APPROVED_ATTRIBUTION_POLICY, ATTRIBUTION_STORAGE_KEY, CLICK_FIELDS, UTM_FIELDS, createAttributionTracker, legacySignupAttribution, readAttributionConsent } from "../../src/lib/analytics/attribution";
 import { DISCOVERY_CODES } from "../../src/lib/discovery";
 
-const policy = { consentVersion: "v2", retentionMs: 90 * 86400000 };
+const policy = { consentVersion: "v2", retentionMs: 180 * 86400000 };
 const landing = "https://lilaiireland.com/ireland-25-plus-8?utm_source=google&utm_medium=cpc&utm_campaign=25plus8&utm_content=ad_a&utm_term=ireland&gclid=click_a&gbraid=braid_a&wbraid=web_a";
 function fixture() {
   const values = new Map<string, string>();
@@ -18,7 +18,8 @@ function fixture() {
 }
 
 test("production is disabled; legacy consent never authorizes the new purpose", () => {
-  assert.equal(APPROVED_ATTRIBUTION_POLICY, null);
+  assert.equal(APPROVED_ATTRIBUTION_POLICY.retentionMs, 180 * 86400000);
+  assert.equal(APPROVED_ATTRIBUTION_POLICY.enabled, false);
   const f = fixture();
   for (const cookie of ["", "v1.111", "v2.000", "bad"]) {
     f.consent(cookie);
@@ -43,7 +44,7 @@ for (const bits of ["000", "100", "010", "110", "111"]) test(`consent matrix ${b
   for (const key of UTM_FIELDS) assert.equal(!!data?.[key], bits[0] === "1");
   for (const key of CLICK_FIELDS) assert.equal(!!data?.[key], bits[1] === "1");
   assert.equal(data?.landing_path, bits[0] === "1" ? "/ireland-25-plus-8" : null);
-  assert.equal(!!data?.source_captured_at, bits[0] === "1");
+  assert.equal(!!data?.source_captured_at, true);
 });
 
 test("25+8 to both forms and both signup intents: navigation, reload, back and fresh document preserve source", () => {
@@ -70,7 +71,7 @@ test("new tagged entrance replaces the whole campaign; missing and invalid field
   assert.deepEqual(f.tracker.snapshot(first).data, first.data, "same attempt keeps its original campaign");
   f.consent("v2.010");
   f.tracker.capture(new URL("https://lilaiireland.com/?utm_source=another_campaign"));
-  assert.equal(f.tracker.snapshot().data, null, "denied new campaign cannot reuse an old click ID");
+  assert.equal(f.tracker.snapshot().data?.wbraid, "new_click", "a denied new touch does not destroy earlier lawful history");
 });
 
 test("withdrawal clears storage and retry snapshots, regrant does not resurrect denied fields", () => {
@@ -134,8 +135,8 @@ test("candidate fixtures keep Dcard independent from real source; Signup payload
     const candidate = { submission_id: "synthetic-id", form_type: formType, attribution: f.tracker.snapshot().data, discoveryChannels, discoveryOther: "" };
     assert.equal(candidate.attribution?.utm_source, "google"); assert.deepEqual(candidate.discoveryChannels, discoveryChannels);
   }
-  assert.deepEqual(Object.keys(legacySignupAttribution(f.tracker.snapshot())).sort(), ["utmSource", "utmMedium", "utmCampaign", "utmContent", "utmTerm", "gclid", "gbraid", "wbraid", "sourceCapturedAt", "landingPageUrl"].sort());
+  assert.deepEqual(Object.keys(legacySignupAttribution(f.tracker.snapshot())).sort(), ["utmSource", "utmMedium", "utmCampaign", "utmContent", "utmTerm", "gclid", "gbraid", "wbraid", "sourceCapturedAt", "landingPageUrl", "attributionHistory"].sort());
   assert.equal(legacySignupAttribution(f.tracker.snapshot()).landingPageUrl, "https://lilaiireland.com/ireland-25-plus-8");
   f.consent("v2.000");
-  assert.ok(Object.values(legacySignupAttribution(f.tracker.snapshot())).every(value => value === ""));
+  assert.ok(Object.entries(legacySignupAttribution(f.tracker.snapshot())).every(([key, value]) => key === "attributionHistory" || value === ""));
 });

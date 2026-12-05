@@ -28,7 +28,7 @@ export function harness(approved=true,snapshot=source,measure=false){
  const sheets=new Map<string,Sheet>([['填表資料',new Sheet()],['報告佇列',new Sheet()]]);
  sheets.get('報告佇列')!.rows=[['Job ID','建立時間','狀態','嘗試次數','Data JSON','PDF URL','錯誤訊息','更新時間']];
  sheets.get('填表資料')!.rows=[['Email','submissionId','contactConsentState','contactWithdrawnAt'],['legacy@example.test','legacy-record','unknown','']];
- const props:Record<string,string>={CONSULT_GAS_CREDENTIAL:secret,...(approved?{CONSULT_APPROVED_POLICY_VERSION:'agreement-reference.v1'}:{})};
+ const props:Record<string,string>={CONSULT_GAS_CREDENTIAL:secret,...(approved?{CONSULT_APPROVED_POLICY_VERSION:'agreement-reference.v2.1'}:{})};
  const logs:string[]=[],mails:any[]=[],events:any[]=[];let cache:string|null=null;const cacheEntries=new Map<string,string>();
  const count={open:0,dataReads:0,propertyReads:0,scans:0,records:0,consent:0,newContact:0};let active=0; let credential=0;
  const getProps=()=>({getProperty(k:string){if(active || credential)count.propertyReads++;return props[k]??null;},setProperty(k:string,v:string){props[k]=v;},deleteProperty(k:string){delete props[k];},getProperties(){if(active || credential)count.propertyReads++;return {...props};}});

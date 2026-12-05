@@ -40,7 +40,12 @@ test("accepted PR77 baseline retains exact consent code and public helper", () =
     .replace("      formType:data.formType, utmSource:data.utmSource, utmMedium:data.utmMedium, utmCampaign:data.utmCampaign,\n" +
       "      utmContent:data.utmContent, utmTerm:data.utmTerm, gclid:data.gclid, gbraid:data.gbraid, wbraid:data.wbraid,\n" +
       "      landingPath:data.landingPath, sourceCapturedAt:data.sourceCapturedAt, attributionStatus:data.attributionStatus,\n", "");
-  assert.equal(normalizeChannels(source.slice(0, source.indexOf(marker))), normalizeChannels(before.slice(0, before.indexOf(marker))));
+  const generated = "// Generated from src/lib/analytics/attribution-history.ts";
+  const prefix = source.slice(0, source.indexOf(generated))
+    .replace("      attributionHistory:data.attributionHistory ? JSON.stringify(data.attributionHistory) : '',\n", "")
+    .replace("assessmentPolicyContract(record)", "record.privacyNoticeVersion === 'agreement-reference.v1' && record.consentTextVersion === 'free-assessment-consent.v1'")
+    .replace("privacyNoticeVersion: 'agreement-reference.v2.1', consentTextVersion: 'free-assessment-consent.v2'", "privacyNoticeVersion: 'agreement-reference.v1', consentTextVersion: 'free-assessment-consent.v1'");
+  assert.ok(normalizeChannels(prefix) === normalizeChannels(before.slice(0, before.indexOf(marker))), "all earlier core bytes remain exact outside approved policy/Sheet changes");
   assert.ok(source.includes(readFileSync("scripts/gas/assessment-compat.js", "utf8").replace(/\r\n/g, "\n")));
 });
 
