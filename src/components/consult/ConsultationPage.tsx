@@ -1,5 +1,6 @@
 "use client";
 
+import { submissionAttribution } from "@/lib/analytics/attribution-schema";
 import { useEffect, useRef, useState } from "react";
 import { createConsultAnalytics } from "@/lib/analytics/consult";
 import { DISCOVERY_QUESTION, toggleDiscoveryChannel, type DiscoveryChannel } from "@/lib/discovery";
@@ -304,10 +305,9 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
         },
         request: () => {
           setSubmitError("");
-          // shortcut: snapshot only; #79 must enable new payload fields after proxy/GAS compatibility.
           attribution.current = getAttributionTracker().snapshot(attribution.current);
           previousAttempt.current ??= { fingerprint, payload };
-          return requestConsultation(previousAttempt.current.payload);
+          return requestConsultation({ ...previousAttempt.current.payload, ...submissionAttribution(attribution.current.data) });
         },
         onResolved: ack => {
           acceptedJobId.current = ack.jobId;

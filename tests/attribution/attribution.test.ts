@@ -128,13 +128,13 @@ test("malformed/future/obsolete storage and blocked browser storage fail closed"
   assert.equal(blocked.snapshot().data, null);
 });
 
-test("candidate fixtures keep Dcard independent from real source; legacy payload has only existing keys", () => {
+test("candidate fixtures keep Dcard independent from real source; Signup payload preserves all supported tracking fields", () => {
   const f = fixture(); f.tracker.capture(new URL(landing));
   for (const formType of ["free_assessment", "direct_application", "consultation"]) for (const discoveryChannels of [[], ["instagram", "dcard", "google_ads"], DISCOVERY_CODES]) {
     const candidate = { submission_id: "synthetic-id", form_type: formType, attribution: f.tracker.snapshot().data, discoveryChannels, discoveryOther: "" };
     assert.equal(candidate.attribution?.utm_source, "google"); assert.deepEqual(candidate.discoveryChannels, discoveryChannels);
   }
-  assert.deepEqual(Object.keys(legacySignupAttribution(f.tracker.snapshot())).sort(), ["utmSource", "utmMedium", "utmCampaign", "utmContent", "utmTerm", "gclid", "landingPageUrl"].sort());
+  assert.deepEqual(Object.keys(legacySignupAttribution(f.tracker.snapshot())).sort(), ["utmSource", "utmMedium", "utmCampaign", "utmContent", "utmTerm", "gclid", "gbraid", "wbraid", "sourceCapturedAt", "landingPageUrl"].sort());
   assert.equal(legacySignupAttribution(f.tracker.snapshot()).landingPageUrl, "https://lilaiireland.com/ireland-25-plus-8");
   f.consent("v2.000");
   assert.ok(Object.values(legacySignupAttribution(f.tracker.snapshot())).every(value => value === ""));

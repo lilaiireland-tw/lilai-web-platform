@@ -55,9 +55,10 @@ test("migrated Worker uses real local D1, API, Queue and Cron with blocked exter
       assert.equal(response.headers.get("cache-control"), "no-store");
       assert.deepEqual(await response.json(), { ok: true, submissionId: "ST-000001", duplicate: false });
       const row = await db.prepare("SELECT * FROM applications WHERE id = ?1").bind(id).first();
-      assert.equal(row.utm_source, "local-qa");
-      assert.equal(row.gclid, "fixture");
-      assert.equal(row.landing_page_url, "https://lilaiireland.com/language-school-signup/");
+      assert.equal(row.utm_source, "");
+      assert.equal(row.gclid, "");
+      assert.equal(row.landing_page_url, "");
+      assert.equal(row.attribution_status, "not_authorized");
       assert.equal(row.isic_initially_eligible, 1);
       assert.equal((await jobs()).length, 3);
       assert.equal((await post(direct)).status, 200);

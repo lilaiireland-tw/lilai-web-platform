@@ -163,6 +163,13 @@ async function main() {
       const submit = page.getByRole("button", { name: "提交直接報名需求", exact: true });
       await submit.click();
       await expect(page.getByText("安全驗證失敗，請重新驗證後再試。", { exact: true })).toBeVisible();
+      if (width === 375) {
+        await channel("youtube").check();
+        page.once("dialog", dialog => dialog.dismiss());
+        await submit.click();
+        assert.equal(submissions.length, 1, "cancelling changed answers does not send another submission");
+        page.once("dialog", dialog => dialog.accept());
+      }
       await submit.click();
       await page.locator("form.application-form").evaluate(form => {
         form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -174,7 +181,9 @@ async function main() {
       assert.equal(submissions[1].body.turnstileToken, "local-fixture-token");
       assert.equal(submissions[1].body.utmSource, "");
       assert.equal(submissions[1].body.discoverySource, "");
-      assert.equal(Object.hasOwn(submissions[1].body, "discoveryChannels"), false, "full answer awaits #79; never truncate into legacy single source");
+      assert.deepEqual(submissions[1].body.discoveryChannels, ["instagram", "google_ads", "dcard", "line_community", ...(width === 375 ? ["youtube"] : [])]);
+      if (width === 375) assert.notEqual(submissions[1].key, submissions[0].key, "confirmed changed answers receive a new ID");
+      else assert.equal(submissions[1].key, submissions[0].key, "unchanged retry retains the same ID");
       assert.equal(Object.hasOwn(submissions[1].body, "dcardExposure"), false, "independent exposure collection was cancelled");
       assert.equal(submissions[1].body.gclid, "");
       assert.match(submissions[1].key!, /^[0-9a-f-]{36}$/);

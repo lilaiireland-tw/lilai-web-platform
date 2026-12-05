@@ -4,12 +4,23 @@ import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
 import { unstable_splitSqlQuery } from "wrangler";
 
 // Real Workers/D1, with every outbound provider request handled in process.
-export async function createSignupTestBackend() {
+export async function createSignupTestBackend(options: { migrations?: string[]; entryPoint?: string; attributionPolicy?: { consentVersion: string; retentionMs: number } } = {}) {
+  const migrations = options.migrations ?? ["0001_create_application_tables.sql", "0002_add_application_reference_codes.sql", "0003_add_submission_attribution.sql"];
+  const entryPoint = options.entryPoint ?? "worker/signup/index.ts";
   const config = JSON.parse((await readFile("cloudflare/signup-backend/wrangler.jsonc", "utf8")).replace(/^\/\/.*$/gm, ""));
-  const bundle = await build({ entryPoints: ["worker/signup/index.ts"], bundle: true, format: "esm", platform: "browser", target: "es2022", write: false });
+  const bundle = await build({ entryPoints: [entryPoint], bundle: true, format: "esm", platform: "browser", target: "es2022", write: false,
+    plugins: options.attributionPolicy ? [{ name: "local-approved-policy-fixture", setup(build) {
+      build.onLoad({ filter: /attribution-schema\.ts$/ }, async args => {
+        const source = await readFile(args.path, "utf8");
+        const marker = "export const APPROVED_ATTRIBUTION_POLICY: AttributionPolicy | null = null;";
+        if (!source.includes(marker)) throw new Error("Policy fixture no longer matches the production approval gate");
+        return { contents: source.replace(marker, `export const APPROVED_ATTRIBUTION_POLICY: AttributionPolicy | null = ${JSON.stringify(options.attributionPolicy)};`), loader: "ts" };
+      });
+    } }] : [],
+  });
   const state = {
     emailStatus: 200, notionStatus: 200, existingNotionPage: false,
-    gmailSends: 0, notionCreates: 0, platformRequests: [] as string[], unexpected: [] as string[],
+    gmailSends: 0, notionCreates: 0, notionBodies: [] as unknown[], emailBodies: [] as string[], platformRequests: [] as string[], unexpected: [] as string[],
   };
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: true, script: bundle.outputFiles[0].text,
@@ -36,6 +47,7 @@ export async function createSignupTestBackend() {
       }
       if (url.href === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "local-access-fixture" });
       if (url.href === "https://gmail.googleapis.com/gmail/v1/users/me/messages/send") {
+        state.emailBodies.push(await request.text());
         state.gmailSends++;
         return Response.json({ id: "local-message-" + state.gmailSends }, { status: state.emailStatus });
       }
@@ -43,6 +55,7 @@ export async function createSignupTestBackend() {
         return Response.json({ results: state.existingNotionPage ? [{ id: "existing-local-page" }] : [] });
       }
       if (url.href === "https://api.notion.com/v1/pages") {
+        state.notionBodies.push(await request.json());
         state.notionCreates++;
         return Response.json({ id: "local-page-" + state.notionCreates }, { status: state.notionStatus });
       }
@@ -53,7 +66,7 @@ export async function createSignupTestBackend() {
   try {
     await mf.ready;
     const db = await mf.getD1Database("DB");
-    for (const name of ["0001_create_application_tables.sql", "0002_add_application_reference_codes.sql"]) {
+    for (const name of migrations) {
       const sql = await readFile("migrations/signup/" + name, "utf8");
       await db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
     }

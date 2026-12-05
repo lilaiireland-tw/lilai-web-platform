@@ -10,15 +10,18 @@ export async function createApplication(db: D1Database, input: ApplicationInput,
     custom_school, course_type, expected_start_month, course_duration, class_schedule, accommodation_needed,
     partner_accommodation_interest, quote_status, decision_stage, consultation_goal, budget_range, additional_notes,
     discovery_source, agreements_json, agreement_version, consented_at, utm_source, utm_medium, utm_campaign,
-    utm_content, utm_term, gclid, landing_page_url, isic_initially_eligible, created_at, updated_at
-  ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35)`)
+    utm_content, utm_term, gclid, landing_page_url, isic_initially_eligible, created_at, updated_at,
+    discovery_channels_json, discovery_other, gbraid, wbraid, source_captured_at, attribution_status
+  ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41)`)
     .bind(id, input.serviceType, input.chineseName, input.email, input.phone, input.lineId, input.currentLocation,
       input.preferredCity, input.preferredSchool, input.customSchool, input.courseType, input.expectedStartMonth,
       input.courseDuration, input.classSchedule, input.accommodationNeeded, input.partnerAccommodationInterest,
       input.quoteStatus, input.decisionStage, input.consultationGoal, input.budgetRange, input.additionalNotes,
       input.discoverySource, JSON.stringify(input.agreements), AGREEMENT_VERSION, now, input.utmSource, input.utmMedium,
       input.utmCampaign, input.utmContent, input.utmTerm, input.gclid, input.landingPageUrl,
-      input.isicInitiallyEligible ? 1 : 0, now, now);
+      input.isicInitiallyEligible ? 1 : 0, now, now,
+      input.discoveryChannels === null ? null : JSON.stringify(input.discoveryChannels), input.discoveryOther,
+      input.gbraid, input.wbraid, input.sourceCapturedAt, input.attributionStatus);
   const jobs = (["student_email", "internal_email", "notion_sync"] as const).map((jobType) =>
     db.prepare("INSERT INTO integration_jobs (id, application_id, job_type, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)")
       .bind(crypto.randomUUID(), id, jobType, now, now));

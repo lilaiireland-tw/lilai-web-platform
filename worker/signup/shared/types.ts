@@ -24,6 +24,12 @@ export interface ApplicationInput {
   budgetRange: string;
   additionalNotes: string;
   discoverySource: string;
+  discoveryChannels: string[] | null;
+  discoveryOther: string;
+  gbraid: string;
+  wbraid: string;
+  sourceCapturedAt: string;
+  attributionStatus: "captured" | "unconfirmed" | "not_authorized";
   agreements: Record<string, true>;
   utmSource: string;
   utmMedium: string;
@@ -59,6 +65,12 @@ export interface ApplicationRow {
   budget_range: string;
   additional_notes: string;
   discovery_source: string;
+  discovery_channels_json?: string | null;
+  discovery_other?: string | null;
+  gbraid?: string | null;
+  wbraid?: string | null;
+  source_captured_at?: string | null;
+  attribution_status?: string | null;
   agreements_json: string;
   agreement_version: string;
   consented_at: string;

@@ -1,3 +1,5 @@
+import { consentCookieHeader } from "../analytics/consent";
+
 type SignupEndpoint = "applications" | "turnstile-config";
 
 function unavailable(message: string) {
@@ -26,6 +28,8 @@ export async function forwardLocalSignupRequest(request: Request, endpoint: Sign
   }
 
   const headers = new Headers();
+  const consent = consentCookieHeader(request.headers.get("cookie") ?? "");
+  if (consent) headers.set("Cookie", consent);
   for (const name of ["Content-Type", "Idempotency-Key"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);

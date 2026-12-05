@@ -1,3 +1,4 @@
+import { sanitizeAttribution } from "../../src/lib/analytics/attribution-schema.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
@@ -82,7 +83,7 @@ test("actual existing Router/Platform/staging Workers route exact APIs to Next h
       const response = await post(paths[0], payload);
       assert.equal(response.status, 200, workerName + " " + await response.clone().text());
       assert.deepEqual(await response.json(), { ...nextAck, submissionId: id });
-      assert.deepEqual(posts.at(-1), {...payload, _serverCredential:"controlled-test-credential-only-32-bytes"});
+      assert.deepEqual(posts.at(-1), {...payload, ...sanitizeAttribution({}, ""), formType: "free_assessment", _serverCredential:"controlled-test-credential-only-32-bytes"});
       nextAck = { status: "error" };
       assert.equal((await post(paths[0], payload)).status, 502);
       nextAck = { status: "ok" };

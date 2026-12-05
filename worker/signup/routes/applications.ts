@@ -9,7 +9,7 @@ export async function handleCreateApplication(request: Request, env: Cloudflare.
     if (!rateLimit.success) return errorResponse(429, "rate_limited", "送出次數過於頻繁，請稍後再試。", undefined, { "Retry-After": "60" });
     const body = await readJson(request) as Record<string, unknown>;
     await verifyTurnstile(request, env, body.turnstileToken);
-    const input = parseApplicationInput(body);
+    const input = parseApplicationInput(body, request.headers.get("cookie") ?? "");
     const result = await submitApplication(env.DB, input, request.headers.get("Idempotency-Key") ?? undefined);
     if (!result.duplicate) {
       try {

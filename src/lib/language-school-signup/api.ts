@@ -6,8 +6,8 @@ export const DIRECT_APPLICATION_NOTIFICATION_EMAIL = "lilaiireland@gmail.com";
 export async function submitDirectApplication(
   form: DirectApplicationFormData,
   turnstileToken: string,
+  submissionId = crypto.randomUUID(),
 ): Promise<{ ok: true; submissionId: string; submission: DirectApplicationSubmission }> {
-  const submissionId = crypto.randomUUID();
   const response = await fetch(APPLICATION_API_PATH, {
     method: "POST",
     headers: { "Content-Type": "application/json", "Idempotency-Key": submissionId },

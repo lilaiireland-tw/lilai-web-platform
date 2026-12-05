@@ -64,9 +64,32 @@ function assessmentInput(input) {
   data.dcardExposure = input.dcardExposure ?? null;
   if (v1 && input.dcardExposure === undefined) throw new Error('Missing dcardExposure');
   if (data.dcardExposure !== null && !ASSESSMENT_OPTIONS.dcardExposure.includes(data.dcardExposure)) throw new Error('Invalid dcardExposure');
+  Object.assign(data, assessmentAttribution(input));
+  data.formType = 'free_assessment';
   data.receivedAt = new Date().toISOString();
   data.consentTimestamp = v1 ? data.receivedAt : null;
   if (!v1 && typeof input.wantWork === 'boolean') data.wantWork = input.wantWork;
+  return data;
+}
+
+// The proxy certifies consent after checking the current cookie; doPost verifies its credential first.
+function assessmentAttribution(input) {
+  const fields = ['utmSource','utmMedium','utmCampaign','utmContent','utmTerm','gclid','gbraid','wbraid','landingPath','sourceCapturedAt'];
+  const data = Object.fromEntries(fields.map(key => [key, null]));
+  data.attributionStatus = input._attributionVerified === true && ['captured','unconfirmed','not_authorized'].includes(input.attributionStatus) ? input.attributionStatus : null;
+  if (data.attributionStatus !== 'captured') return data;
+  fields.slice(0,8).forEach((key, index) => {
+    const value = input[key];
+    if (typeof value === 'string' && value.length <= (index < 5 ? 100 : 256) && /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(value)) data[key] = value;
+  });
+  if (!fields.slice(0,8).some(key => data[key])) { data.attributionStatus = 'unconfirmed'; return data; }
+  if (typeof input.landingPath === 'string' && input.landingPath.length <= 200 && /^\/(?:[a-z0-9_-]+\/?)*$/.test(input.landingPath) &&
+      !/(?:unsubscribe|token|feedback|\/api(?:\/|$)|wp-admin|wp-login|my-account|checkout)/i.test(input.landingPath)) data.landingPath = input.landingPath;
+  const time = typeof input.sourceCapturedAt === 'string' ? Date.parse(input.sourceCapturedAt) : NaN;
+  if (Number.isFinite(time) && new Date(time).toISOString() === input.sourceCapturedAt && time <= Date.now()) data.sourceCapturedAt = input.sourceCapturedAt;
+  if (input.sourceCapturedAt != null && !data.sourceCapturedAt) {
+    fields.forEach(key => { data[key] = null; }); data.attributionStatus = 'unconfirmed';
+  }
   return data;
 }
 
@@ -217,6 +240,7 @@ function assessmentCredential(data) {
   const secret = PropertiesService.getScriptProperties().getProperty('CONSULT_GAS_CREDENTIAL');
   if (!secret || secret.length < 32 || !data || data._serverCredential !== secret) throw new Error('Unauthorized');
   delete data._serverCredential;
+  data._attributionVerified = true;
 }
 
 function assessmentFeedbackProof(data) {

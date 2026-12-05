@@ -33,6 +33,11 @@ export interface DirectApplicationFormData {
   budgetRange: string;
   additionalNotes: string;
   discoverySource: string;
+  discoveryChannels?: string[];
+  discoveryOther?: string;
+  gbraid?: string;
+  wbraid?: string;
+  sourceCapturedAt?: string;
   agreements: Record<string, boolean>;
   utmSource: string;
   utmMedium: string;

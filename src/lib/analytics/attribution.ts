@@ -1,13 +1,10 @@
 import { CONSENT_CHANGE_EVENT, readConsentRecord } from "./consent";
 import { PUBLIC_SITE_URL } from "../deployment";
+import { UTM_FIELDS, CLICK_FIELDS, APPROVED_ATTRIBUTION_POLICY, attributionTag as tag, attributionLandingPath as landingPath, submissionAttribution, type Attribution, type AttributionPolicy } from "./attribution-schema";
+export { UTM_FIELDS, CLICK_FIELDS, APPROVED_ATTRIBUTION_POLICY };
+export type { Attribution, AttributionPolicy };
 
 export const ATTRIBUTION_STORAGE_KEY = "lilai_attribution_v1";
-export const UTM_FIELDS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const;
-export const CLICK_FIELDS = ["gclid", "gbraid", "wbraid"] as const;
-export type Attribution = Record<(typeof UTM_FIELDS)[number] | (typeof CLICK_FIELDS)[number] | "landing_path" | "source_captured_at", string | null>;
-export type AttributionPolicy = { consentVersion: string; retentionMs: number };
-// Alex must approve the purpose/version, policy evidence and retention before enabling capture.
-export const APPROVED_ATTRIBUTION_POLICY: AttributionPolicy | null = null;
 
 type Consent = { version: string; analytics: boolean; advertising: boolean } | null;
 type Environment = {
@@ -24,16 +21,6 @@ export function readAttributionConsent(cookie: string): Consent {
 
 function empty(): Attribution {
   return Object.fromEntries([...UTM_FIELDS, ...CLICK_FIELDS, "landing_path", "source_captured_at"].map(key => [key, null])) as Attribution;
-}
-
-function tag(value: unknown, click = false): string | null {
-  return typeof value === "string" && value.length <= (click ? 256 : 100) &&
-    /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(value) ? value : null;
-}
-
-function landingPath(path: unknown): string | null {
-  return typeof path === "string" && path.length <= 200 && /^\/(?:[a-z0-9_-]+\/?)*$/.test(path) &&
-    !/(?:unsubscribe|token|feedback|\/api(?:\/|$)|wp-admin|wp-login|my-account|checkout)/i.test(path) ? path : null;
 }
 
 export function createAttributionTracker(environment: Environment, policy: AttributionPolicy | null) {
@@ -162,9 +149,9 @@ export function startAttributionCapture(tracker = getAttributionTracker()) {
 
 export function legacySignupAttribution(snapshot: AttributionSnapshot) {
   const data = snapshot.data;
+  const fields = submissionAttribution(data);
   return {
-    utmSource: data?.utm_source ?? "", utmMedium: data?.utm_medium ?? "", utmCampaign: data?.utm_campaign ?? "",
-    utmContent: data?.utm_content ?? "", utmTerm: data?.utm_term ?? "", gclid: data?.gclid ?? "",
+    ...Object.fromEntries(Object.entries(fields).filter(([key]) => key !== "landingPath").map(([key, value]) => [key, value ?? ""])),
     landingPageUrl: data?.landing_path ? `${PUBLIC_SITE_URL}${data.landing_path}` : "",
-  };
+  } as Record<Exclude<keyof typeof fields, "landingPath"> | "landingPageUrl", string>;
 }

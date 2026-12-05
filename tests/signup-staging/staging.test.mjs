@@ -49,6 +49,11 @@ test("staging proxy fails closed, strips credentials, preserves errors and never
   assert.equal(limited.status, 429);
   assert.equal(limited.headers.get("Retry-After"), "60");
   assert.equal(limited.headers.get("Cache-Control"), "no-store");
+  const consentRequest = new Request(origin + path, { method: "POST", headers: { ...headers(crypto.randomUUID()), Cookie: "session=private; lilai_consent_v1=v2.100; token=private" }, body: "{}" });
+  await forwardStagingSignupRequest(consentRequest, { fetch: async forwarded => {
+    assert.equal(forwarded.headers.get("Cookie"), "lilai_consent_v1=v2.100");
+    return Response.json({ ok: true });
+  } });
 });
 
 test("actual staging Workers exchange requests over Service Bindings and use local simulated staging D1", async t => {

@@ -1,5 +1,6 @@
 import type { ApplicationRow } from "../shared/types";
 import { IntegrationError } from "./integration-error";
+import { applicationSourceFields } from "../shared/application-source";
 
 interface NotionPageResponse { id?: string; results?: Array<{ id: string }> }
 
@@ -44,6 +45,10 @@ export async function syncApplicationToNotion(application: ApplicationRow, env: 
       Phone: { phone_number: application.phone },
       "Submitted At": { date: { start: application.created_at } },
     },
+    // Page content needs no new database properties; existing CRM mapping stays valid.
+    children: applicationSourceFields(application).map(([label, value]) => ({
+      object: "block", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: `${label}：${value}` } }] },
+    })),
   });
   if (!page.id) throw new IntegrationError("Notion create page returned no page ID", true);
   return page.id;

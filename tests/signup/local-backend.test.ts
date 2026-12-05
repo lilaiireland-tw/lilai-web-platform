@@ -37,12 +37,13 @@ test("local bridge preserves original API path, body, idempotency, errors and re
       assert.equal(init?.body, payload);
       assert.equal(new Headers(init?.headers).get("Idempotency-Key"), "existing-key");
       assert.equal(new Headers(init?.headers).get("Authorization"), null);
+      assert.equal(new Headers(init?.headers).get("Cookie"), "lilai_consent_v1=v2.100");
       assert.equal(init?.redirect, "manual");
       return Response.json({ error: { message: "rate limited" } }, { status: 429, headers: { "Retry-After": "60" } });
     };
     const response = await forwardLocalSignupRequest(new Request("http://localhost/language-school-signup/api/applications", {
       method: "POST", body: payload,
-      headers: { "Content-Type": "application/json", "Idempotency-Key": "existing-key", Authorization: "must-not-forward" },
+      headers: { "Content-Type": "application/json", "Idempotency-Key": "existing-key", Authorization: "must-not-forward", Cookie: "session=private; lilai_consent_v1=v2.100; token=private" },
     }), "applications");
     assert.equal(response.status, 429);
     assert.equal(response.headers.get("Retry-After"), "60");

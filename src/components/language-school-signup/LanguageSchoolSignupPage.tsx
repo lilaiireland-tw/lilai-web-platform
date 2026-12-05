@@ -352,6 +352,7 @@ export function MultiStepApplicationForm() {
     trackEvent("form_service_type_selected", { serviceType: intent }, `service-type:${intent}`);
   };
   const attribution = useRef<AttributionSnapshot | null>(null);
+  const previousAttempt = useRef<{ fingerprint: string; id: string; payload: DirectApplicationFormData } | null>(null);
   const [discoveryChannels, setDiscoveryChannels] = useState<DiscoveryChannel[]>([]);
   const [discoveryOther, setDiscoveryOther] = useState("");
   const toggleDiscovery = (code: DiscoveryChannel) => {
@@ -359,7 +360,9 @@ export function MultiStepApplicationForm() {
     setDiscoveryChannels(next);
     if (!next.includes("other")) setDiscoveryOther("");
   };
-  useEffect(() => { if (submitted) attribution.current = null; }, [submitted]);
+  useEffect(() => {
+    if (submitted) { attribution.current = null; previousAttempt.current = null; }
+  }, [submitted]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const initialIntent = params.get("intent") === "consultation" ? "consultation" : "direct_application";
@@ -432,9 +435,17 @@ export function MultiStepApplicationForm() {
     setSubmitting(true); setErrors((current) => ({ ...current, submit: "", turnstile: "" }));
     try {
       const readiness = evaluateDirectApplicationReadiness(form);
-      // shortcut: #79 must accept the full discoveryChannels/discoveryOther answer; never truncate it into discoverySource.
+      const answers = sanitizeApplicationPayload({ ...form, discoveryChannels, discoveryOther: discoveryChannels.includes("other") ? discoveryOther.trim() : "" });
+      const fingerprint = JSON.stringify(answers);
+      if (previousAttempt.current && previousAttempt.current.fingerprint !== fingerprint) {
+        if (!window.confirm("你已修改填答。先前提交是否接收仍未確認；繼續會以新的提交編號送出，可能產生另一筆申請。確定要送出修改後的內容嗎？")) return;
+        previousAttempt.current = null;
+        attribution.current = null;
+      }
       attribution.current = getAttributionTracker().snapshot(attribution.current);
-      const payload = sanitizeApplicationPayload({ ...form, ...legacySignupAttribution(attribution.current) }); const result = await submitDirectApplication(payload, turnstileToken); trackEvent(isConsultation ? "consultation_request_submit" : "direct_application_submit", { isicOfferIncluded, requiresConsultationReview: readiness.requiresConsultationReview }); setSuccessfulConversion({ serviceType: payload.serviceType, applicationId: result.submissionId }); setSubmitted(true); }
+      previousAttempt.current ??= { fingerprint, id: crypto.randomUUID(), payload: answers };
+      const payload = { ...previousAttempt.current.payload, ...legacySignupAttribution(attribution.current) };
+      const result = await submitDirectApplication(payload, turnstileToken, previousAttempt.current.id); trackEvent(isConsultation ? "consultation_request_submit" : "direct_application_submit", { isicOfferIncluded, requiresConsultationReview: readiness.requiresConsultationReview }); setSuccessfulConversion({ serviceType: payload.serviceType, applicationId: result.submissionId }); setSubmitted(true); }
     catch (error) { setErrors((current) => ({ ...current, submit: error instanceof Error ? error.message : "報名資料送出失敗，請稍後再試。" })); setTurnstileResetKey((current) => current + 1); }
     finally { submissionInFlightRef.current = false; setSubmitting(false); }
   };

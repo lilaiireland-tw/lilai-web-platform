@@ -9,16 +9,23 @@ import { proxyConsultation } from "../../src/lib/consult/proxy";
 
 assert.ok(process.env.GAS_ACCEPTED_PATH, "Set GAS_ACCEPTED_PATH to the private PR77 accepted baseline");
 const baseline = readFileSync(process.env.GAS_ACCEPTED_PATH, "utf8");
-const channelProperty = /"discoveryChannels"\s*:\s*\[[^\]]*\]/g;
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 
-test("full private GAS changes only discovery allowlist; every function, Google ID and business core is byte-identical", () => {
-  assert.equal(createHash("sha256").update(readFileSync(process.env.GAS_ACCEPTED_PATH!)).digest("hex"), "6ada3fa0f67df9435ed590c6f3998a716d6b39d9e82c5d754e196c08ceb19117");
-  assert.equal([...baseline.matchAll(channelProperty)].length, 1);
-  assert.equal([...source.matchAll(channelProperty)].length, 1);
-  assert.equal(source.replace(channelProperty, '"discoveryChannels":[]'), baseline.replace(channelProperty, '"discoveryChannels":[]'));
+test("private candidate preserves PR83 bytes outside exact helper replacement and append-only Sheet fields", () => {
+  assert.ok(process.env.GAS_DISCOVERY_PATH, "Set GAS_DISCOVERY_PATH to the complete PR83 candidate");
+  const previous = readFileSync(process.env.GAS_DISCOVERY_PATH!, "utf8");
+  assert.equal(createHash("sha256").update(readFileSync(process.env.GAS_DISCOVERY_PATH!)).digest("hex"), "4bbf805485902ac1905ddc9487224cc91efcb7c449c259200368ab73d64a977b");
   const helper = readFileSync("scripts/gas/assessment-compat.js", "utf8").replace(/\r\n/g, "\n");
-  assert.ok(source.replace(/\r\n/g, "\n").includes(helper), "exact public helper including assessmentInput is embedded unchanged");
+  const normalized = source.replace(/\r\n/g, "\n");
+  const old = previous.replace(/\r\n/g, "\n");
+  const marker = "// Non-secret support functions";
+  const addition = [
+    "      formType:data.formType, utmSource:data.utmSource, utmMedium:data.utmMedium, utmCampaign:data.utmCampaign,",
+    "      utmContent:data.utmContent, utmTerm:data.utmTerm, gclid:data.gclid, gbraid:data.gbraid, wbraid:data.wbraid,",
+    "      landingPath:data.landingPath, sourceCapturedAt:data.sourceCapturedAt, attributionStatus:data.attributionStatus,",
+    "",
+  ].join("\n");
+  assert.equal(normalized, (old.slice(0, old.indexOf(marker)) + helper).replace("      contactWithdrawnAt:'', marketingUnsubscribedAt:''", addition + "      contactWithdrawnAt:'', marketingUnsubscribedAt:''"));
   const h = harness();
   assert.deepEqual(plain(vm.runInContext("ASSESSMENT_OPTIONS.discoveryChannels", h.ctx)), DISCOVERY_CODES);
   assert.deepEqual(plain(vm.runInContext("ASSESSMENT_OPTIONS.dcardExposure", h.ctx)), [...DCARD_EXPOSURE_CODES]);
@@ -86,7 +93,7 @@ test("legacy payload/exposure and historical cells/header order survive; survey 
   const before = seed(baseline), after = seed(source);
   before.post({ ...payload, _serverCredential: secret });
   after.post({ ...payload, discoveryChannels: ["instagram", "dcard", "google_ads"], _serverCredential: secret });
-  assert.deepEqual(after.sheets.get("填表資料")!.rows[0], before.sheets.get("填表資料")!.rows[0]);
+  assert.deepEqual(after.sheets.get("填表資料")!.rows[0].filter(key => before.sheets.get("填表資料")!.rows[0].includes(key)), before.sheets.get("填表資料")!.rows[0]);
   assert.deepEqual(after.sheets.get("填表資料")!.rows[1], ["KEEP", "maybe_dcard", "legacy@example.test", "legacy-record"]);
   assert.deepEqual(after.sheets.get("報告佇列")!.rows[0], before.sheets.get("報告佇列")!.rows[0]);
   const h = harness();

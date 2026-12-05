@@ -80,6 +80,11 @@ export function readConsentRecord(cookieHeader: string) {
   }
 }
 
+export function consentCookieHeader(cookieHeader: string): string | null {
+  const record = readConsentRecord(cookieHeader);
+  return record ? `${CONSENT_COOKIE_NAME}=${encodeConsent(record.preferences, record.version)}` : null;
+}
+
 // Legacy preferences still apply to existing Google purposes, never to attribution.
 export function readConsentCookie(cookieHeader: string): ConsentPreferences | null {
   return readConsentRecord(cookieHeader)?.preferences ?? null;
@@ -90,7 +95,7 @@ export function readCurrentConsentCookie(cookieHeader: string, version = ACTIVE_
   return record?.version === version ? record.preferences : null;
 }
 
-export function saveConsentCookie(documentRef: Pick<Document, "cookie">, preferences: ConsentPreferences, version = ACTIVE_CONSENT_VERSION): void {
+export function saveConsentCookie(documentRef: { cookie: string }, preferences: ConsentPreferences, version = ACTIVE_CONSENT_VERSION): void {
   // Host-only apex cookie: visible to WordPress and the signup Worker on this
   // same hostname, not shared with unrelated subdomains.
   documentRef.cookie = CONSENT_COOKIE_NAME + "=" + encodeURIComponent(encodeConsent(preferences, version)) +

@@ -1,3 +1,4 @@
+import { ATTRIBUTION_FIELDS, sanitizeAttribution } from "../analytics/attribution-schema";
 import { DISCOVERY_CODES, DCARD_EXPOSURE_CODES } from "../discovery";
 import { isSubmissionId, validConsultationAck, validFeedbackAck } from "./ack";
 import { assessmentFormContract, options } from "../../components/consult/consult-content";
@@ -64,7 +65,7 @@ function validatePayload(value: unknown, feedback: boolean): asserts value is Re
         !["很準", "還好", "不太準"].includes(String(data.accuracyAnswer)) ||
         Object.keys(data).some(key => !allowed.includes(key))) throw new ProxyError(400, "invalid_payload");
   } else {
-    const allowed = [...Object.keys(assessmentFormContract), "submissionId", "contactConsent", "marketingConsent",
+    const allowed = [...Object.keys(ATTRIBUTION_FIELDS), ...Object.keys(assessmentFormContract), "submissionId", "contactConsent", "marketingConsent",
       "discoveryChannels", "discoveryOther", "dcardExposure", "name", "nickname", "email", "instagram", "lineId",
       "location", "awareness", "timeline", "plan", "workIntention", "wantWork", "englishGoal", "cityPreference", "budget",
       "goals", "lifeChange", "barriers", "resources", "webinar", "stage", "routeResult", "blockerDiagnosis", "stageName",
@@ -151,6 +152,7 @@ export async function proxyConsultation(request: Request, feedback: boolean, end
         // Recompute these in GAS; browser results remain display-only.
         for (const key of ["teamEmail", "resourceLink", "stage", "routeResult", "blockerDiagnosis", "stageName", "stageDescription",
           "nextSteps", "followUp", "leadQuality", "discountPrice", "originalPrice", "submittedAt"]) delete forwarded[key];
+        if (!feedback) Object.assign(forwarded, sanitizeAttribution(data, request.headers.get("cookie") ?? ""), { formType: "free_assessment" });
         if (feedback) {
           const proof = await feedbackProof(credential, data.submissionId, String(data.jobId));
           const cookie = request.headers.get("cookie")?.split(";").map(value => value.trim()).find(value => value.startsWith(`consult_feedback_${data.submissionId}=`))?.split("=")[1];
