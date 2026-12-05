@@ -10,6 +10,8 @@
 - 已重讀 #61–#69 本文及留言、PR #72–#76 本文及 review comments；五 PR 均已合併 develop，review comments 均空。
 - 需求來源：[共同契約](free-assessment-61-contract.md)、[Issue #61](https://github.com/lilaiireland-tw/lilai-web-platform/issues/61)、#62–#69 與最新核准補充決策。Alex 已於 2026-12-04 確認沒有另一份獨立原始需求書；以上即為本次需求核對基準，不再列缺少原稿的限制或 blocker。
 
+**2026-12-05 PR #83 最後修正**：評估來源12碼已同步Proxy與完整私人GAS；新候選及SHA-256見 [本輪GAS交付](attribution-78-gas.md)。下列PR77封存原檔與歷史驗收不變；#79必須承接新候選，勿回退而遺失來源修改。未部署，真實Google整合狀態未變。
+
 ## 完整 GAS 候選封存
 
 完整腳本含私人資源設定，只放既有 ignored 目錄，不公開上傳、不 force-add。
@@ -62,7 +64,7 @@
 
 所有瀏覽器上游為 mock／loopback，Google service 為 in-memory stub；真實 GAS endpoint 未設定。外部圖片／服務以 fixture 取代，本地視覺不代表真實圖片或政策可達性。受限 logs 在 `backups/issue67-gas/local-final-*.log`；瀏覽器截圖／報告在 ignored `artifacts/`，不公開上傳。
 
-重現 Proxy／退訂基準環境（完整候選僅測試 helper 與此基準不同，不修改原保護斷言）：
+以下僅保留PR77當時的測試環境紀錄；**現行測試須用 [#78新候選與完整重現指令](attribution-78-gas.md#本地完整私人-gas-測試)**（GAS_ACCEPTED_PATH／本輪GAS_MODIFIED_PATH），不要用下列舊路徑執行現行suite：
 
 ```powershell
 $env:GAS_ORIGINAL_PATH=(Resolve-Path backups/issue62-gas/GAS.original.gs.txt).Path

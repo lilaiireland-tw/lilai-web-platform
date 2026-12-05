@@ -1,3 +1,4 @@
+import { DISCOVERY_CODES } from "../../src/lib/discovery";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
@@ -41,16 +42,23 @@ test("existing ACK; four opt-ins preserve the complete payload, false and unansw
   }
 });
 
-test("survey compatibility retains historical exposure codes and blocks new GAS codes until #79", async () => {
+test("survey accepts all 12 codes and retains historical exposure compatibility", async () => {
   for (const dcardExposure of [null, "yes", "maybe_dcard", "maybe_other", "no_recall"]) {
-    const body = { ...payload, discoveryChannels: ["instagram", "dcard"], dcardExposure };
+    const body = { ...payload, discoveryChannels: ["instagram", "dcard", "google_ads"], dcardExposure };
     const response = await proxyConsultation(request(body), false, endpoint, async (_url, init) => {
       assert.deepEqual(JSON.parse(String(init?.body)), { ...body, _serverCredential: process.env.CONSULT_GAS_CREDENTIAL });
       return Response.json(ack);
     });
     assert.equal(response.status, 200);
   }
-  for (const discoveryChannels of [["google_ads"], ["line_community"], ["dcard", "dcard"], ["unknown", "dcard"], ["invalid"]]) {
+  for (const discoveryChannels of [...DISCOVERY_CODES.map(code => [code]), ["google_ads", "line_community"], DISCOVERY_CODES.filter(code => code !== "unknown")]) {
+    const response = await proxyConsultation(request({ ...payload, discoveryChannels }), false, endpoint, async (_url, init) => {
+      assert.deepEqual(JSON.parse(String(init?.body)).discoveryChannels, discoveryChannels);
+      return Response.json(ack);
+    });
+    assert.equal(response.status, 200);
+  }
+  for (const discoveryChannels of [["dcard", "dcard"], ["unknown", "dcard"], ["invalid"]]) {
     let forwarded = false;
     const response = await proxyConsultation(request({ ...payload, discoveryChannels }), false, endpoint, async () => {
       forwarded = true; return Response.json(ack);

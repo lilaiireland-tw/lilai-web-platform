@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createConsultAnalytics } from "@/lib/analytics/consult";
-import { DISCOVERY_QUESTION, toggleDiscoveryChannel, legacyAssessmentDiscovery, type DiscoveryChannel } from "@/lib/discovery";
+import { DISCOVERY_QUESTION, toggleDiscoveryChannel, type DiscoveryChannel } from "@/lib/discovery";
 import { CONSENT_CHANGE_EVENT } from "@/lib/analytics/consent";
 import { getAttributionTracker, type AttributionSnapshot } from "@/lib/analytics/attribution";
 import {
@@ -272,7 +272,9 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
     const payload = {
       ...assessmentFormContract, submissionId: submissionId.current,
       contactConsent: values.contactConsent, marketingConsent: values.marketingConsent,
-      ...legacyAssessmentDiscovery(values.discoveryChannels, values.discoveryOther),
+      discoveryChannels: values.discoveryChannels,
+      discoveryOther: values.discoveryChannels.includes("other") ? values.discoveryOther.trim() : "",
+      dcardExposure: null,
       name: data.name, nickname: data.nickname, email: data.email, instagram: data.instagram,
       lineId: data.lineId, location: data.location, awareness: data.awareness, timeline: data.timeline,
       plan: data.plan, workIntention: data.workIntention, wantWork: data.wantWork,

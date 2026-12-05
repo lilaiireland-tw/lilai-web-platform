@@ -21,12 +21,5 @@ export function toggleDiscoveryChannel(selected: readonly DiscoveryChannel[], co
   return DISCOVERY_CODES.filter(item => item !== "unknown" && (item === code ? !selected.includes(item) : selected.includes(item)));
 }
 
-// Existing v1 wire contract only; #79 updates GAS before enabling the new codes.
-export const LEGACY_DISCOVERY_CODES = ["instagram", "threads", "google_website", "dcard", "facebook", "accupass", "referral", "youtube", "other", "unknown"];
+// Retained only for historical v1 payload compatibility, not a separate UI question.
 export const DCARD_EXPOSURE_CODES = ["yes", "maybe_dcard", "maybe_other", "no_recall"] as const;
-
-export function legacyAssessmentDiscovery(channels: DiscoveryChannel[], other: string) {
-  // shortcut: withhold the whole answer if GAS cannot accept it; #79 must enable full multi-select persistence.
-  const supported = channels.every(code => LEGACY_DISCOVERY_CODES.includes(code));
-  return { discoveryChannels: supported ? channels : [], discoveryOther: supported && channels.includes("other") ? other.trim() : "", dcardExposure: null };
-}

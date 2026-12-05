@@ -1,6 +1,6 @@
 # Issue #67：Staging 真實整合驗收與隔離操作手冊
 
-**2026-12-05 #78 補充（優先於下文舊來源題規格）**：來源調查改單一12碼多選，取消獨立 Dcard 題；新 v1 dcardExposure:null、歷史四碼保留。本輪不改 GAS／D1，#79 接完整保存；中間版不發布。#67 正式驗收須新增 [WP／獨立 Signup 實際安裝與跨頁清單](attribution-78-entry-integration.md)，含版本／hash、首次 UTM WP landing→兩表單及兩 intent、HTTPS 同 host cookie、v1 不授權新增用途、拒絕／撤回／到期／重授權。mock 不代表正式安裝成功。政策 V2.1／v2 及期限未核准前保持追蹤停用。
+**2026-12-05 #78 補充（優先於下文舊來源題規格）**：來源調查改單一12碼多選，取消獨立 Dcard 題；新 v1 dcardExposure:null、歷史四碼保留。本輪依最新授權同步評估Proxy／GAS12碼來源相容；Signup D1與Attribution保存仍交#79。新私人候選／hash見 [GAS交付](attribution-78-gas.md)，#79須承接此候選，不能退回PR77。中間版不發布。#67 正式驗收須新增 [WP／獨立 Signup 實際安裝與跨頁清單](attribution-78-entry-integration.md)，含版本／hash、首次 UTM WP landing→兩表單及兩 intent、HTTPS 同 host cookie、v1 不授權新增用途、拒絕／撤回／到期／重授權。mock 不代表正式安裝成功。政策 V2.1／v2 及期限未核准前保持追蹤停用。
 
 
 > **2026-12-04 最新驗收與順序（優先於下文歷史方案）**：Alex 已確認新版 GAS 的單筆真實環境 Full Test 通過人工驗收：Google Sheets Schema、歷史資料、Queue、PDF、Email 及雙授權皆否的限制。這是 GAS 單筆驗收，**不是網站 → Proxy → 真實 GAS 整合 PASS**。目前不部署新版 GAS 或網站，不重跑已通過真實測試，不建立隔離 Google 資源。完整本地盤點、候選封存、剩餘功能與最終整合矩陣見 [前端最終盤點與本地驗收](free-assessment-67-local-acceptance.md)。
@@ -287,7 +287,7 @@ Slides 實檔未取得，Page 10／其他固定 CTA、模板權限、四 Stage�
 
 ## 7. 本地回歸與重現
 
-所有測試僅 loopback／in-memory Google stubs；無真 GAS fallback，未向正式 endpoint 發送請求。`GAS_MODIFIED_PATH` 指 **PR76**，不是尚未配置的 staging candidate。
+所有測試僅 loopback／in-memory Google stubs；無真 GAS fallback，未向正式 endpoint 發送請求。下列歷史命令的 `GAS_MODIFIED_PATH` 指 **PR76**，不是尚未配置的 staging candidate。現行測試請用 [#78新候選的重現指令](attribution-78-gas.md#本地完整私人-gas-測試)，不要沿用此舊路徑。
 
 ```powershell
 $env:GAS_ORIGINAL_PATH = (Resolve-Path backups/issue62-gas/GAS.original.gs.txt).Path
@@ -366,7 +366,7 @@ Stage／Lead 以已存在評估選項組成並先本地 classify 驗算 fixture�
 | Test ID | 測試前提／輸入 | 操作步驟 | 預期組與逐欄差異 | 驗收證據 | 狀態 |
 | --- | --- | --- | --- | --- | --- |
 | Q01 | 新資料、核准 policy；watch／Nurture／一般、C=false M=false；lifeChange/webinar/來源皆空 | 五步正常送一次，等待 job 完成 | R；`false,false,[],"",null` 正確保存；無跟進日期／Calendar／greeting；免費完整報告 | 前端／ACK／16 欄／Queue／全頁 PDF／兩種信體／零事件 | NOT RUN |
-| Q02 | explore／Warm／25+8，C=true M=false | 同上；來源多選 Instagram＋Dcard＋Google 廣告（待 #79 完整保存） | R；自述多選與實際 UTM 分開保存；有效 C 才 25+8 Calendar／alert／18:11 greeting；marketing 排除 | 同 R＋Properties dueAt／trigger owner／實收 greeting | NOT RUN |
+| Q02 | explore／Warm／25+8，C=true M=false | 同上；來源多選 Instagram＋Dcard＋Google 廣告（評估完整保存；正式驗收待核准） | R；自述多選與實際 UTM 分開保存；有效 C 才 25+8 Calendar／alert／18:11 greeting；marketing 排除 | 同 R＋Properties dueAt／trigger owner／實收 greeting | NOT RUN |
 | Q03 | ready／Warm／一般，C=false M=true | discoveryChannels 含 dcard、dcardExposure:null，正常送一次 | R；Dcard 自述依陣列包含值，不代表首次流量；無 contact 副作用；只有效 Email 進 export | Sheet／report／Calendar 零事件／最小 export | NOT RUN |
 | Q04 | action／Hot／25+8，C=true M=true | 正常送一次 | R；Hot 首次下一工作天非任意當日；一般／Hot／25+8 各 path 核對無未授權重複；export 去重 | ACK→job→PDF／mail→event 全鏈＋時間 | NOT RUN |
 | Q05 | 無需提交；name／nickname／email 各留空及錯 Email | 逐項清空、Next／Submit，修正後返回 | V；三者必填，IG/LINE 非必填；不得新 job／信／Calendar | UI 錯誤／network 0／focus | NOT RUN |

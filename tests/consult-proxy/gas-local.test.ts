@@ -1,3 +1,4 @@
+import { DCARD_EXPOSURE_CODES } from "../../src/lib/discovery";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
@@ -63,7 +64,7 @@ localTest("local snapshot integrity and protected algorithms/queue/retry/fallbac
   const source = readFileSync(modifiedPath!, "utf8");
   const after = declarations(source);
   assert.equal(after.size, [...source.matchAll(/^function /gm)].length, 'No duplicate top-level functions');
-  assert.ok(source.replace(/\r\n/g, '\n').endsWith(readFileSync('scripts/gas/assessment-compat.js','utf8').replace(/\r\n/g, '\n')), 'Full GAS contains exact reviewed helper source');
+  assert.ok(source.replace(/\r\n/g, '\n').includes(readFileSync('scripts/gas/assessment-compat.js','utf8').replace(/\r\n/g, '\n')), 'Full GAS contains exact reviewed helper source');
   for (const name of ["calcMotivationClarity","calcDimensionsGAS","calcRouteScores","getRouteRecommendationGAS","calcIrelandFitCheck","classifyStage","classifyLead","generateAIAnalysis",
     "createPdfReport","enqueueAssessmentJob","getJobQueueSheet","processAssessmentQueue","saveJobCheckpoint","fallbackAssessmentQueue","recoverStaleAssessmentJobs","runAssessmentQueueWorker","ensureAssessmentQueueWorker","getNext1811TaipeiMs"]) {
     assert.ok(before.has(name), `original function missing: ${name}`);
@@ -76,7 +77,7 @@ localTest("local snapshot integrity and protected algorithms/queue/retry/fallbac
     assert.equal(after.get(name), declaration, name);
   }
   const h = harness();
-  assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext("ASSESSMENT_OPTIONS",h.context))), options);
+  assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext("ASSESSMENT_OPTIONS",h.context))), { ...options, dcardExposure: [...DCARD_EXPOSURE_CODES] });
 });
 
 function evidence(data: Record<string, any>) {

@@ -450,7 +450,7 @@ for (const width of [375, 768, 1024, 1440]) {
     releaseResponse();
     await page.locator('button[type="submit"]').click();
     await expect(page.getByRole("heading", { name: "你的出發評估來了" })).toBeVisible();
-    expect(payloads[0]).toMatchObject({ discoveryChannels: [], discoveryOther: "", dcardExposure: null, contactConsent: true, marketingConsent: false });
+    expect(payloads[0]).toMatchObject({ discoveryChannels: ["instagram", "google_ads", "dcard", "line_community", "other"], discoveryOther: "Synthetic source", dcardExposure: null, contactConsent: true, marketingConsent: false });
     const { discoveryChannels, discoveryOther, dcardExposure, contactConsent, marketingConsent, ...assessment } = payloads[0];
     const changedPreferences: Record<string, unknown> = { ...assessment, discoveryChannels: ["unknown"], discoveryOther: "", dcardExposure: null, contactConsent: false, marketingConsent: true };
     for (const score of [calcDimensions, classifyLead, classifyStage, getRouteRecommendation]) {

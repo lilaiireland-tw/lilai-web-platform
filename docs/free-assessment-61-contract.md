@@ -1,6 +1,6 @@
 # 免費出發評估：現況盤點與 v1 資料契約（Issue #61）
 
-**2026-12-05 PR #83 最新補充**：本輪依 Alex 最後指示簡化為單一品牌來源多選，不修改 GAS／D1，#79 接後端保存。新增告知文案已完成但政策 V2.1、Cookie v2／期限仍待核准；既有服務 wire 版本保持相容，不能將文案候選當成已核准政策證據。#79 須同步核准 registry／文案版本後才發布，不改寫歷史證據。WordPress／獨立 Signup 手動接入及驗收見 [操作文件](attribution-78-entry-integration.md)。
+**2026-12-05 PR #83 最新補充**：依最新審核授權，本輪同步免費評估單一品牌來源多選的 Proxy／GAS 相容，完整保存12碼，不清空／截斷來源；Signup D1與Attribution後端保存仍交#79。新增告知文案已完成但政策 V2.1、Cookie v2／期限仍待核准；既有服務 wire 版本保持相容，不能將文案候選當成已核准政策證據。#79 須同步核准 registry／文案版本後才發布，不改寫歷史證據。WordPress／獨立 Signup 手動接入及驗收見 [操作文件](attribution-78-entry-integration.md)。
 
 **2026-12-04 #78 補充（優先於下文歷史量測限制）**：營運允許在相應且已核准的新增用途同意下，成功 GA4 事件攜帶假名化 `submission_id`、Google Ads conversion 使用 `transaction_id`，均不作 User ID。實際事件修改只在 #80；#78 未變更 Analytics 事件。姓名、Email（含自製 hash）、電話、LINE/IG、問卷答案、自由文字、授權值、Job ID、憑證、feedback proof、退訂 token、完整 URL/query/referrer 仍禁止進一般事件。自述品牌曝光與實際流量來源分開保存，ID 仍按個資管理。
 
@@ -185,7 +185,7 @@ Browser 傳 JSON；同網域 API 真實路徑留至 #64 核對 ownership 後核�
 
 取消獨立 Dcard 曝光 Q2、四類曝光／跨題交叉分析；凡 discoveryChannels 含 dcard 即計入自述來源，並非首次或唯一實際流量。歷史 dcardExposure 合法 yes／maybe_dcard／maybe_other／no_recall 保留，不改歷史資料；新評估 v1 payload 固定 null，不新增 Signup dcard_exposure。多選占比合計可超過100%，不宣稱因果。
 
-本輪依 Alex 最後指示不改 GAS／D1。新版多選完整後端相容及保存由 #79 實作；包含 GAS 尚未接受的 google_ads／line_community 時評估暫不送整份來源答案，Signup 不截斷為舊單選。詳見 #78 過渡限制；中間版不得正式發布。
+本輪已同步免費評估前端／Proxy／完整私人 GAS 的12碼白名單，google_ads／line_community 與其他來源完整保存；assessmentInput及JSON Array儲存沿用既有實作。私人候選及最小差異見 [本輪GAS交付](attribution-78-gas.md)。Signup多選D1與Attribution後端保存仍交#79，不截斷為舊單選。未部署，發布須通過政策及#67真實整合門檻。
 
 ### 5.3 同意證據、目前狀態與保存時間
 
@@ -296,7 +296,7 @@ type AssessmentError = {
 
 現有測試入口（名稱來自 Issue）：`testRun`、`testPdfOnlyV57`、`testFullAssessmentE2E`、`inspectLatestAssessmentE2E`、`testQueueRetryAndIdempotency`。摘要指這些會用正式 Sheet／Drive／default Calendar／trigger，僅檢查團隊信箱不安全；先隔離或可信 stub，再做測試資源 E2E。**本次完全未執行 GAS 測試、寫 Sheet、建 Calendar 或寄信。**
 
-#67 必測：四組 opt-in × stage／Hot-Warm-Nurture × 25+8；lifeChange/webinar 空白、兩來源未答／unknown／其他清空／跨題組合；可靠 ACK 的 timeout、200 error／HTML；撤回後既有 retry／fallback／direct greeting／舊 property／feedback／匯出的授權 gate；原 PDF 算法與 Slides 固定 CTA、HTML／純文字、附件失敗、分享取件；不將新資料傳 GA4。持久去重及部分寫入修復風險列技術債，不擴大成本票系列驗收門檻。
+#67 必測：四組 opt-in × stage／Hot-Warm-Nurture × 25+8；lifeChange/webinar 空白、單一多選來源未答／unknown／其他清空／含google_ads及line_community的多選組合；可靠 ACK 的 timeout、200 error／HTML；撤回後既有 retry／fallback／direct greeting／舊 property／feedback／匯出的授權 gate；原 PDF 算法與 Slides 固定 CTA、HTML／純文字、附件失敗、分享取件；不將新資料傳 GA4。持久去重及部分寫入修復風險列技術債，不擴大成本票系列驗收門檻。
 
 Browser QA 留至 #65–#67：375/768/1024/1440px、overflow、鍵盤與 focus-visible、checkbox／radio 與錯誤宣告、返回保留、連結可讀、console／hydration、同 ID 重試／success 去重。實際 staging URL／deployment version 尚未提供；mock 不能替代真實測試資源驗收。
 

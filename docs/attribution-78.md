@@ -1,6 +1,6 @@
 # #78 共用 Attribution／來源調查交接
 
-更新：2026-12-05；沿用 PR #83、`feature/shared-attribution-78`，起點 `2eb9694`。本輪以 Alex 最後指示為準：單一多選來源題、保留個資告知及 WordPress 接入；**不修改 GAS／D1、不開始 #79、不部署**。較早的「本輪同步 GAS」及「保留 Dcard 兩題」不適用本輪。
+更新：2026-12-05；沿用 PR #83、`feature/shared-attribution-78`。依 Alex 第二輪審核後的明確授權，本輪同步免費評估來源欄位的 Proxy／GAS 相容，移除清空來源的過渡邏輯；保留已完成的單一多選、告知、Cookie 與 WordPress 接入成果。**不修改業務核心、不部署、不開始 Signup D1／Attribution 後端工作（#79）**。先前「不改 GAS／延後來源保存」限制已被本輪授權取代。私人候選、SHA-256、最小差異及測試見 [GAS交付](attribution-78-gas.md)。
 
 ## 交付與啟用邊界
 
@@ -32,7 +32,9 @@
 
 新契約為 `discoveryChannels: string[]`、`discoveryOther: string`。包含 dcard 即為 Dcard 自述來源，並非首次或唯一流量來源；取消雙題、四類曝光及交叉分析需求。
 
-**中間版本不可正式發布**：本輪依最後指示不更新 GAS／D1。現行評估 GAS 僅接受舊十碼，因此 Proxy 白名單仍凍結為舊十碼，與 UI 選項解耦以免誤放行。`legacyAssessmentDiscovery()` 保留完全受支援的答案；包含 google_ads 或 line_community 時，**整份來源答案暫不送出**（`[]`、`""`、`dcardExposure:null`），不截掉其中一碼後冒稱完整保存。其餘必要評估仍可提交。Signup 整份多選只保留 UI state，原 discoverySource 留空，不將多選截斷或串接成單選，也不送尚不支援的新 key。重整不保留選填 UI 答案。#79 接妥保存、移除過渡映射後才可發布；不能宣稱完整名單統計已上線。
+免費評估現在原樣提交整份多選，不清空、不截斷、不替換 unknown。前端與 Proxy 共用12碼；完整私人 GAS 的 ASSESSMENT_OPTIONS 同步相同12碼，assessmentInput() 原有驗證／正規化與 saveToSheet() JSON Array 保存保持不變，新版 v1 保留 dcardExposure:null；舊合法曝光四碼與歷史列相容。
+
+**中間版本仍不可正式發布**：來源保存相容已完成本地驗證，但未部署或完成真實整合。Signup 多選仍只保留 UI state，discoverySource 留空，不將多選截斷或串接成單選，也不送尚不支援的新 key；完整 Signup D1 保存與 UTM／Click ID 等後端欄位仍交 #79。重整不保留選填 UI 答案。政策、Cookie新用途及正式接入發布門檻維持。
 
 ## 實際入口核對
 
@@ -77,20 +79,22 @@
 2. Cookie 新用途文案、v2 value、重新取得同意及全入口 reader/writer 切換；不自動推定舊 consent，不批次改寫 GAS／歷史同意證據。
 3. 瀏覽器 retention（90天僅建議）、cookie 180天是否沿用、GA4／Ads 真實設定及處理依據。不要將所有內部分析都當契約必要。
 4. WP／獨立 Signup 安裝版本／hash、CMP／Google tags 相容、HTTPS 同 host cookie、首次帶 UTM WP landing→評估／Signup 兩 intent，redirect、返回、重整、撤回及重授權。mock 不等於正式接入。
-5. 375／768／1024／1440px overflow、focus-visible、鍵盤／螢幕閱讀器、console／hydration、Safari／LINE 實機。#79 完整保存後再驗真實名單及 PDF／Email／授權不回歸。
+5. 375／768／1024／1440px overflow、focus-visible、鍵盤／螢幕閱讀器、console／hydration、Safari／LINE 實機。#79 完成 Signup／Attribution 保存後，再按 #67 核准流程驗真實名單及 PDF／Email／授權不回歸。
 
 ## #79 後端交接（本輪未實作）
 
-- 以 PR77 最新私人 accepted-candidate／SHA-256 為基準；本輪沒改 GAS、其 helper、Google ID 或 Schema，未產生取代它的新 GAS 候選。
-- 前端12碼→Proxy→ASSESSMENT_OPTIONS／assessmentInput()／public helper／完整私人 GAS 同步白名單；來源陣列以 JSON Array 保存，禁止重複／非法碼，unknown 互斥、other ≤200字、未選清空、防公式注入。
-- 移除 legacyAssessmentDiscovery 過渡映射後才傳完整選擇；v1 保留 dcardExposure:null，舊合法四碼及歷史 Sheet 欄位／順序保持。不新增獨立曝光題或交叉分析。
+- **必須承接本輪新候選** backups/issue78-gas/GAS.issue78.discovery-candidate.gs.txt，SHA-256 `4bbf805485902ac1905ddc9487224cc91efcb7c449c259200368ab73d64a977b`；不得回退 PR77 而遺失12碼更新。PR77 原檔／備份及其hash保留，完整候選不上傳GitHub。
+- 本輪已完成前端12碼→Proxy→ASSESSMENT_OPTIONS 白名單一致，assessmentInput／public helper 原樣相容，來源以 JSON Array 保存、重複／非法碼拒絕、unknown互斥、other≤200字及防公式注入。不要重做或恢復 legacyAssessmentDiscovery 清空邏輯。
+- 評估新 v1 保留 dcardExposure:null；歷史四碼、Sheet欄位／順序保持。不新增獨立曝光題或交叉分析。
 - Signup 兩 intent 同步新陣列／other 保存及舊 discoverySource 相容；**不得新增 dcard_exposure**。核對 D1／Notion／匯出，保留歷史、不截斷成單選。UI 答案不代表已保存。
 - 同一 attribution schema，可信核對 cookie/version／UTC／form_type、既有 submissionId 或 reference code；client 聲稱不代表已授權。Sheet name-based append、防注入，不動 Queue／Retry／Fallback／Checkpoint／Cache／Lock／算法／PDF／排程。
 - 同次提交保留原 ID 及可合法來源；撤回不得重送不允許欄位。Signup 既有 helper 每次呼叫產生新的 Idempotency-Key，本輪不重構、不宣稱 exactly-once。
 - Dcard 名單只依 discoveryChannels.includes("dcard")；與 UTM 分開，不回填舊名單。問卷答案、聯繫／行銷授權不送一般量測。
 - #80 才處理 GA4 submission_id／Ads transaction_id，須相應新版同意。姓名／Email／電話／LINE／自由文字／Job ID／token 不進一般事件。
 
-## 本地測試與限制
+## 前輪本地測試與限制（保留歷史證據）
+
+本輪新增的完整私人 GAS 相容／回歸與 payload 修正結果見 [本輪測試及私人候選](attribution-78-gas.md)；下表為前輪測試紀錄。
 
 | 本輪檢查 | 結果 |
 | --- | --- |
@@ -108,6 +112,6 @@
 
 初次 TypeScript 在新增測試的 excess-property 型別錯誤已修正。Firefox 受限環境 newPage 崩潰，允許啟動環境重跑通過；WebKit 拒絕 HTTP Secure-cookie 寫入，改用全攔截 HTTPS localhost，未降低正式 Secure 設定。另一次重跑因 Next build 清掉 entry 測試資產失敗，已改為 suite 自動重建後三引擎12例全通過。375px Signup／評估來源題截圖已目視核對；不代表實機輔助工具驗收。
 
-本地來源為合成資料，Google／GAS／外部 provider 均攔截或 stub；真實站僅唯讀入口盤點。涵蓋12碼、unknown、other 清空／200字、返回、兩 intent、新碼過渡不送、v1/v2 reader/writer、不自動遷移、拒絕／撤回、首次帶 UTM 的 WP 文件跨頁及到期。真實 WP／Signup 安裝及後端保存未驗收。未重跑私人 GAS suites；accepted-candidate SHA-256 重核仍為 `6ada3fa0f67df9435ed590c6f3998a716d6b39d9e82c5d754e196c08ceb19117`，本輪未修改 GAS。
+本地來源為合成資料，Google／GAS／外部 provider 均攔截或 stub；真實站僅唯讀入口盤點。涵蓋12碼、unknown、other 清空／200字、返回、兩 intent、來源選項、v1/v2 reader/writer、不自動遷移、拒絕／撤回、首次帶 UTM 的 WP 文件跨頁及到期。真實 WP／Signup 安裝及後端保存未驗收。前輪未重跑私人 GAS；本輪已對最新完整私人候選執行相容及回歸，詳見本輪交付文件。原 PR77 accepted-candidate 與hash保持原樣。
 
 重現：`npm ci`、`npx tsc --noEmit --incremental false`、`node --import tsx --test tests/attribution/*.test.ts tests/consult-proxy/proxy.test.ts`、`npx tsx scripts/check-consent.ts`、`npx tsx scripts/build-attribution-entry.ts`（先產生本地 JS/CSS）、`npx playwright test --config=playwright.precutover.config.ts attribution.spec.ts consult.spec.ts`、`npm run check:signup`，加 shared-layout／design-system／build／diff 檢查。`next lint` 仍為既有無效 script，本輪未改。

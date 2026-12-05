@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DISCOVERY_CODES, toggleDiscoveryChannel, legacyAssessmentDiscovery, DCARD_EXPOSURE_CODES } from "../../src/lib/discovery";
+import { DISCOVERY_CODES, toggleDiscoveryChannel, DCARD_EXPOSURE_CODES } from "../../src/lib/discovery";
 import { ACTIVE_CONSENT_VERSION, NEW_CONSENT_VERSION, ACCEPTED_PREFERENCES, REJECTED_PREFERENCES, readConsentCookie, readCurrentConsentCookie, parseConsent, readConsentRecord, saveConsentCookie, encodeConsent } from "../../src/lib/analytics/consent";
 import { calcDimensions, classifyLead, classifyStage, getRouteRecommendation } from "../../src/lib/consult/assessment";
 
@@ -16,11 +16,7 @@ test("shared survey: all 12 codes, canonical order, toggle removal, unknown excl
   assert.deepEqual(toggleDiscoveryChannel(["instagram", "dcard"], "dcard"), ["instagram"]);
 });
 
-test("v1 payload preserves supported answers, null exposure and withholds an unsupported answer whole", () => {
-  assert.deepEqual(legacyAssessmentDiscovery([], "stale"), { discoveryChannels: [], discoveryOther: "", dcardExposure: null });
-  assert.deepEqual(legacyAssessmentDiscovery(["instagram", "dcard", "other"], "  source  "), { discoveryChannels: ["instagram", "dcard", "other"], discoveryOther: "source", dcardExposure: null });
-  assert.deepEqual(legacyAssessmentDiscovery(["instagram", "dcard", "google_ads", "other"], "source"), { discoveryChannels: [], discoveryOther: "", dcardExposure: null });
-  assert.deepEqual(legacyAssessmentDiscovery(["line_community"], ""), { discoveryChannels: [], discoveryOther: "", dcardExposure: null });
+test("survey remains outside scoring; legacy exposure codes remain compatible", () => {
   assert.deepEqual(DCARD_EXPOSURE_CODES, ["yes", "maybe_dcard", "maybe_other", "no_recall"]);
   const withSurvey: Record<string, unknown> = { discoveryChannels: DISCOVERY_CODES, discoveryOther: "synthetic", dcardExposure: null };
   for (const score of [calcDimensions, classifyLead, classifyStage, getRouteRecommendation]) {
