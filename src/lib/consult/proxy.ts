@@ -1,3 +1,4 @@
+import { DISCOVERY_CODES, DCARD_EXPOSURE_CODES } from "../discovery";
 import { isSubmissionId, validConsultationAck, validFeedbackAck } from "./ack";
 import { assessmentFormContract, options } from "../../components/consult/consult-content";
 
@@ -71,13 +72,13 @@ function validatePayload(value: unknown, feedback: boolean): asserts value is Re
     if (Object.keys(data).some(key => !allowed.includes(key)) ||
         !Object.entries(assessmentFormContract).every(([key, value]) => data[key] === value) ||
         typeof data.contactConsent !== "boolean" || typeof data.marketingConsent !== "boolean" ||
-        !Array.isArray(data.discoveryChannels) || data.discoveryChannels.length > options.discoveryChannels.length ||
-        data.discoveryChannels.some(value => !options.discoveryChannels.includes(value)) ||
+        !Array.isArray(data.discoveryChannels) || data.discoveryChannels.length > DISCOVERY_CODES.length ||
+        data.discoveryChannels.some(value => !DISCOVERY_CODES.includes(value)) ||
         new Set(data.discoveryChannels).size !== data.discoveryChannels.length ||
         (data.discoveryChannels.includes("unknown") && data.discoveryChannels.length !== 1) ||
         typeof data.discoveryOther !== "string" || data.discoveryOther.length > 200 ||
         (data.discoveryOther !== "" && !data.discoveryChannels.includes("other")) ||
-        !(data.dcardExposure === null || options.dcardExposure.some(value => value === data.dcardExposure))) {
+        !(data.dcardExposure === null || DCARD_EXPOSURE_CODES.some(value => value === data.dcardExposure))) {
       throw new ProxyError(400, "invalid_payload");
     }
   }

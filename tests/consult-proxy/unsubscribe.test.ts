@@ -31,13 +31,14 @@ function cell(h: ReturnType<typeof harness>, submissionId: string, field: string
   return row[index];
 }
 
-test("#63 uses the exact PR75 baseline, candidate helper and no changed core function", () => {
-  assert.ok(process.env.GAS_PR75_PATH, "Set explicit GAS_PR75_PATH; never skip private snapshot tests");
-  const before = readFileSync(process.env.GAS_PR75_PATH, "utf8");
-  assert.equal(createHash("sha256").update(before).digest("hex"), "04aeef14fab2af70d521233a3c60b4c4b02d5243cc6cf47e39f8dddfb502a343");
+test("accepted PR77 baseline retains exact consent code and public helper", () => {
+  assert.ok(process.env.GAS_ACCEPTED_PATH, "Set explicit GAS_ACCEPTED_PATH; never skip private snapshot tests");
+  const before = readFileSync(process.env.GAS_ACCEPTED_PATH, "utf8");
+  assert.equal(createHash("sha256").update(before).digest("hex"), "6ada3fa0f67df9435ed590c6f3998a716d6b39d9e82c5d754e196c08ceb19117");
   const marker = "// Non-secret support functions appended";
-  assert.equal(source.slice(0, source.indexOf(marker)), before.slice(0, before.indexOf(marker)));
-  assert.ok(source.endsWith(readFileSync("scripts/gas/assessment-compat.js", "utf8").replace(/\r\n/g, "\n")));
+  const normalizeChannels = (text: string) => text.replace(/"discoveryChannels"\s*:\s*\[[^\]]*\]/, '"discoveryChannels":[]');
+  assert.equal(normalizeChannels(source.slice(0, source.indexOf(marker))), normalizeChannels(before.slice(0, before.indexOf(marker))));
+  assert.ok(source.includes(readFileSync("scripts/gas/assessment-compat.js", "utf8").replace(/\r\n/g, "\n")));
 });
 
 test("purpose-bound opaque tokens validate; forged, feedback, raw IDs, other key and malformed tokens fail", async () => {

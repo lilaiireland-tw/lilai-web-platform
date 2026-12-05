@@ -1,5 +1,11 @@
 # 免費出發評估：現況盤點與 v1 資料契約（Issue #61）
 
+**2026-12-05 PR #83 最新補充**：依最新審核授權，本輪同步免費評估單一品牌來源多選的 Proxy／GAS 相容，完整保存12碼，不清空／截斷來源；Signup D1與Attribution後端保存仍交#79。新增告知文案已完成但政策 V2.1、Cookie v2／期限仍待核准；既有服務 wire 版本保持相容，不能將文案候選當成已核准政策證據。#79 須同步核准 registry／文案版本後才發布，不改寫歷史證據。WordPress／獨立 Signup 手動接入及驗收見 [操作文件](attribution-78-entry-integration.md)。
+
+**2026-12-04 #78 補充（優先於下文歷史量測限制）**：營運允許在相應且已核准的新增用途同意下，成功 GA4 事件攜帶假名化 `submission_id`、Google Ads conversion 使用 `transaction_id`，均不作 User ID。實際事件修改只在 #80；#78 未變更 Analytics 事件。姓名、Email（含自製 hash）、電話、LINE/IG、問卷答案、自由文字、授權值、Job ID、憑證、feedback proof、退訂 token、完整 URL/query/referrer 仍禁止進一般事件。自述品牌曝光與實際流量來源分開保存，ID 仍按個資管理。
+
+新增來源模組與兩套既有表單之共用契約、相容隔離及核准事項見 [#78 交接](attribution-78.md)。`/agreement/` V2.1 由 Alex 更新；新增 Cookie 目的／版本、重新取得同意及瀏覽器期限尚未核准，現有 `lilai_consent_v1` 的 `v1.*` 不授權逐筆歸因。本票不變更既有服務／聯繫／行銷授權版本，不批次改寫歷史證據。90 天僅測試建議，正式新增擷取維持停用。
+
 盤點日期：2026-11-24。前端基準：`develop` 的 `d421d47fcf97d63b5b786c185fc4cda2dc58e9fb`。
 本文件為 #62–#69 的共同開發規格，**尚有來源驗證阻擋，不能視為 #61 全部驗收完成或正式發布核准**。
 原 PR #70 僅新增文件；#62 同步最新營運決策並清理指定舊網址。下文現況盤點仍以原基準為準，#62 實作狀態見第 12 節。
@@ -163,7 +169,7 @@ Browser 傳 JSON；同網域 API 真實路徑留至 #64 核對 ownership 後核�
 | `consentSource` | 固定 `free_assessment` | 後端驗證／保存，不代表 cookie consent |
 | `discoveryChannels` | string[]，選填 `[]`，見下表 | 新版必帶空陣列；legacy 未蒐集為 null，不假裝作答 |
 | `discoveryOther` | trim string，選填 `""`，最多 200 字元 | 僅 channels 含 other 可有文字；不含 other 但帶文字視為 validation error；UI 取消時清空 |
-| `dcardExposure` | enum 或 null，見下表 | 未回答是 null，不推填、不解讀為 no |
+| `dcardExposure` | 新 UI 固定 null；舊合法四碼仍可讀取 | 僅歷史／v1 相容，不再獨立蒐集，不刪歷史欄位 |
 
 字元上限按 JS string.length（UTF-16 code units）對齊現有 maxLength。保留既有其他欄位長度／選項總量即可限制整體 payload；#64 實作明確 request byte limit、timeout、rate limit，依實際合法最大 payload 驗證，不能靠不受限 JSON。
 
@@ -171,36 +177,15 @@ Browser 傳 JSON；同網域 API 真實路徑留至 #64 核對 ownership 後核�
 
 同網域代理須保護來源／大小／速率／timeout；GAS 所有 type 分支須驗證 server-only credential 與可信原提交，不留下繞過入口。credential 只在後端，不進 bundle、URL、repo 或 log。ContentService redirect 僅允許核准 Google 目的地，不能把憑證任意轉送第三方；驗證最終 JSON。具體既有環境 binding、可信傳輸方式於 #64 在讀取實際 GAS 後實作，不增 Worker/D1。
 
-### 5.2 來源選項（沿用 #65 已定案，不再重問）
+### 5.2 單一來源多選（2026-12-05 最新決策）
 
-Q1：「在填寫這次免費出發評估之前，你曾經透過哪些管道看過或認識『哩來愛爾蘭』？」多選、選填、無預選。
+兩套既有表單共用「你是透過哪些管道認識哩來愛爾蘭的？」（可複選、選填），統一 discoveryChannels[]／discoveryOther；共用12碼與標籤以 [#78 契約](attribution-78.md#單一品牌來源契約) 及 src/lib/discovery.ts 為準，不另複製選項。
 
-| code | 顯示選項 |
-| --- | --- |
-| `instagram` | Instagram（貼文／Reels／限時動態） |
-| `threads` | Threads |
-| `google_website` | Google 搜尋／哩來官方網站 |
-| `dcard` | Dcard（心得分享／文章推薦） |
-| `facebook` | Facebook（社團／貼文） |
-| `accupass` | Accupass |
-| `referral` | 朋友、學長姐或熟人推薦 |
-| `youtube` | YouTube |
-| `other` | 其他（勾選才顯示選填文字） |
-| `unknown` | 不確定／沒有印象（與所有其他選項互斥） |
+陣列不得重複，最多11個非 unknown 選項；unknown 僅可單獨選擇。[] 未答與 ["unknown"] 明確不確定分開，other 可空白、≤200字、取消清空。以固定順序正規化，持久保存採 JSON array，不以「、」串來源碼。來源與 consent 不進 scoring、PDF、學生 Email 或一般 GA4/Ads。
 
-陣列不得重複；最多九個非 unknown 選項，unknown 單獨一個。wire `[]` 表示本次未答；`["unknown"]` 表示明確不確定；兩者分開統計。以表中固定順序正規化後持久化為 JSON array 字串，不以 `、` 串來源代碼。`other` 可配空白文字，不強制填寫。
+取消獨立 Dcard 曝光 Q2、四類曝光／跨題交叉分析；凡 discoveryChannels 含 dcard 即計入自述來源，並非首次或唯一實際流量。歷史 dcardExposure 合法 yes／maybe_dcard／maybe_other／no_recall 保留，不改歷史資料；新評估 v1 payload 固定 null，不新增 Signup dcard_exposure。多選占比合計可超過100%，不宣稱因果。
 
-Q2：「在填寫這次免費出發評估之前，你是否曾看過學長姐在 Dcard 分享『哩來愛爾蘭』相關的文章或心得？」單選、選填、無預選，無論 Q1 是否勾 Dcard 均顯示。
-
-| code | 顯示選項 |
-| --- | --- |
-| `yes` | 有，我曾經看過 |
-| `maybe_dcard` | 不太確定，但有印象在 Dcard 看過相關分享 |
-| `maybe_other` | 不太確定，有印象看過相關分享，但不是在 Dcard |
-| `no_recall` | 沒有／沒有印象 |
-| null | 本次未答（不是選項按鈕） |
-
-Q1/Q2 可出現不同組合，不自動推填、不強迫一致。來源與 consent 不進 scoring、PDF、個人化分析或 GA4/Ads。#68 以唯一 submissionId、時間窗、有效作答分母計多選占比與交叉表；合計可超過 100%，不宣稱首次來源或因果歸因。
+本輪已同步免費評估前端／Proxy／完整私人 GAS 的12碼白名單，google_ads／line_community 與其他來源完整保存；assessmentInput及JSON Array儲存沿用既有實作。私人候選及最小差異見 [本輪GAS交付](attribution-78-gas.md)。Signup多選D1與Attribution後端保存仍交#79，不截斷為舊單選。未部署，發布須通過政策及#67真實整合門檻。
 
 ### 5.3 同意證據、目前狀態與保存時間
 
@@ -311,7 +296,7 @@ type AssessmentError = {
 
 現有測試入口（名稱來自 Issue）：`testRun`、`testPdfOnlyV57`、`testFullAssessmentE2E`、`inspectLatestAssessmentE2E`、`testQueueRetryAndIdempotency`。摘要指這些會用正式 Sheet／Drive／default Calendar／trigger，僅檢查團隊信箱不安全；先隔離或可信 stub，再做測試資源 E2E。**本次完全未執行 GAS 測試、寫 Sheet、建 Calendar 或寄信。**
 
-#67 必測：四組 opt-in × stage／Hot-Warm-Nurture × 25+8；lifeChange/webinar 空白、兩來源未答／unknown／其他清空／跨題組合；可靠 ACK 的 timeout、200 error／HTML；撤回後既有 retry／fallback／direct greeting／舊 property／feedback／匯出的授權 gate；原 PDF 算法與 Slides 固定 CTA、HTML／純文字、附件失敗、分享取件；不將新資料傳 GA4。持久去重及部分寫入修復風險列技術債，不擴大成本票系列驗收門檻。
+#67 必測：四組 opt-in × stage／Hot-Warm-Nurture × 25+8；lifeChange/webinar 空白、單一多選來源未答／unknown／其他清空／含google_ads及line_community的多選組合；可靠 ACK 的 timeout、200 error／HTML；撤回後既有 retry／fallback／direct greeting／舊 property／feedback／匯出的授權 gate；原 PDF 算法與 Slides 固定 CTA、HTML／純文字、附件失敗、分享取件；不將新資料傳 GA4。持久去重及部分寫入修復風險列技術債，不擴大成本票系列驗收門檻。
 
 Browser QA 留至 #65–#67：375/768/1024/1440px、overflow、鍵盤與 focus-visible、checkbox／radio 與錯誤宣告、返回保留、連結可讀、console／hydration、同 ID 重試／success 去重。實際 staging URL／deployment version 尚未提供；mock 不能替代真實測試資源驗收。
 

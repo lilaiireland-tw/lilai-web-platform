@@ -135,7 +135,7 @@ test("no pre-consent collection; granting analytics records current view; withdr
   await page.locator("#name").fill("before consent");
   expect(await events(page)).toEqual([]);
   await page.getByRole("button", { name: "自訂設定" }).click();
-  await page.getByLabel("網站分析", { exact: true }).check();
+  await page.getByRole("checkbox", { name: /^網站分析/ }).check();
   await page.getByRole("button", { name: "儲存我的選擇" }).click();
   await expect.poll(async () => (await events(page)).length).toBe(1);
   expect((await events(page))[0][1]).toBe("consult_step_view");
@@ -156,5 +156,21 @@ test("actual Next Route Handlers fail closed without server endpoint and reject 
     expect((await request.get(`http://127.0.0.1:3101${path}`)).status()).toBe(405);
     const foreign = await request.post(`http://127.0.0.1:3101${path}`, { data: {}, headers: { Origin: "https://evil.test", "X-Consult-Request": "1" } });
     expect(foreign.status()).toBe(403);
+  }
+});
+
+test("head restores v1/v2 for existing Google purposes without migrating consent or enabling attribution", async ({ page, gas }) => {
+  for (const value of ["v1.100", "v2.100", "v3.111"]) {
+    await consent(page, value);
+    await page.goto(landing);
+    const calls = await commands(page);
+    const consentCalls = calls.filter(command => command[0] === "consent");
+    expect(consentCalls[0][1]).toBe("default");
+    expect(consentCalls[0][2]).toMatchObject({ analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+    if (value.startsWith("v3")) expect(consentCalls).toHaveLength(1);
+    else expect(consentCalls[1]).toEqual(["consent", "update", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" }]);
+    expect(await page.evaluate(() => document.cookie)).toContain(`lilai_consent_v1=${value}`);
+    expect(await page.evaluate(() => localStorage.getItem("lilai_attribution_v1"))).toBeNull();
+    expect(gas).toHaveLength(0);
   }
 });

@@ -80,8 +80,13 @@ async function main() {
         else throw new Error("Unexpected external write: " + url.origin);
       });
 
+      await context.addCookies([{ name: "lilai_consent_v1", value: "v1.111", url: baseURL }]);
+      await page.goto(baseURL + "/ireland-25-plus-8/?utm_source=local-qa&gclid=local-test");
+      await expect(page).toHaveURL(/ireland-25-plus-8\?utm_source=local-qa&gclid=local-test$/);
+      await page.goto(baseURL + "/");
       await page.goto(baseURL + "/language-school-signup/?utm_source=local-qa&gclid=local-test");
-      await expect(page.locator('input[name="utmSource"]')).toHaveValue("local-qa");
+      await expect(page.locator('input[name="utmSource"]')).toHaveValue("");
+      assert.equal(await page.evaluate(() => localStorage.getItem("lilai_attribution_v1")), null, "unapproved new purpose cannot reuse legacy consent");
       await expect(page.locator("body > header")).toHaveCount(1);
       await expect(page.locator("body > footer")).toHaveCount(1);
       await expect(page.locator("main")).toHaveCount(1);
@@ -130,6 +135,28 @@ async function main() {
       await page.locator("#courseDuration").selectOption({ index: 1 });
       await page.locator("#accommodationNeeded").selectOption({ label: "不需要" });
       await page.getByRole("button", { name: /下一步/ }).click();
+      const channel = (code: string) => page.locator(`input[name="discoveryChannels"][value="${code}"]`);
+      await expect(page.locator('input[name="discoveryChannels"]:checked')).toHaveCount(0);
+      await expect(page.locator("#dcardExposure, #discoverySource")).toHaveCount(0);
+      await expect(page.getByText("你是透過哪些管道認識哩來愛爾蘭的？（可複選、選填）")).toBeVisible();
+      await channel("other").check();
+      await expect(page.locator("#discoveryOther")).toHaveAttribute("maxlength", "200");
+      await page.locator("#discoveryOther").fill("synthetic other");
+      await channel("other").uncheck();
+      await channel("other").check();
+      await expect(page.locator("#discoveryOther")).toHaveValue("");
+      await channel("unknown").check();
+      await expect(page.locator("#discoveryOther")).toHaveCount(0);
+      await expect(page.locator('input[name="discoveryChannels"]:checked')).toHaveCount(1);
+      for (const code of ["instagram", "dcard", "google_ads", "line_community"]) await channel(code).check();
+      await expect(channel("unknown")).not.toBeChecked();
+      await page.getByRole("button", { name: /上一步/ }).click();
+      await page.getByRole("button", { name: /下一步/ }).click();
+      for (const code of ["instagram", "dcard", "google_ads", "line_community"]) await expect(channel(code)).toBeChecked();
+      await channel("dcard").focus();
+      await expect(channel("dcard")).toBeFocused();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      writeFileSync(`${artifactDir}/signup-dcard-${width}.png`, await page.screenshot());
       await page.locator('input[name="decisionStage"]').first().check();
       await page.locator("#budgetRange").selectOption({ index: 1 });
       for (const checkbox of await page.locator('.agreements input[type="checkbox"]').all()) await checkbox.check();
@@ -145,8 +172,11 @@ async function main() {
       assert.equal(submissions.length, 2);
       assert.equal(submissions[1].body.serviceType, "direct_application");
       assert.equal(submissions[1].body.turnstileToken, "local-fixture-token");
-      assert.equal(submissions[1].body.utmSource, "local-qa");
-      assert.equal(submissions[1].body.gclid, "local-test");
+      assert.equal(submissions[1].body.utmSource, "");
+      assert.equal(submissions[1].body.discoverySource, "");
+      assert.equal(Object.hasOwn(submissions[1].body, "discoveryChannels"), false, "full answer awaits #79; never truncate into legacy single source");
+      assert.equal(Object.hasOwn(submissions[1].body, "dcardExposure"), false, "independent exposure collection was cancelled");
+      assert.equal(submissions[1].body.gclid, "");
       assert.match(submissions[1].key!, /^[0-9a-f-]{36}$/);
       assert.equal(submissions[1].body.consultationGoal, "");
 
@@ -160,6 +190,10 @@ async function main() {
       await page.locator("#courseDuration").selectOption({ label: "尚未確定" });
       await page.locator("#accommodationNeeded").selectOption({ label: "不需要" });
       await page.getByRole("button", { name: /下一步/ }).click();
+      for (const code of ["google_website", "google_ads", "line_community"]) await channel(code).check();
+      await expect(page.locator("#dcardExposure, #discoverySource")).toHaveCount(0);
+      await expect(channel("google_website")).toBeChecked();
+      await expect(channel("google_ads")).toBeChecked();
       await page.locator('input[name="consultationGoal"]').first().check();
       await page.locator("#budgetRange").selectOption({ index: 1 });
       for (const checkbox of await page.locator('.agreements input[type="checkbox"]').all()) await checkbox.check();
@@ -181,7 +215,7 @@ async function main() {
     assert.equal(rows.results.length, 6, "both browser form modes must reach real local D1 at all widths");
     assert.deepEqual(rows.results.map((row: { service_type: string }) => row.service_type), ["direct_application", "consultation", "direct_application", "consultation", "direct_application", "consultation"]);
     assert.deepEqual(rows.results.map((row: { reference_code: string }) => row.reference_code), ["ST-000001", "ST-000002", "ST-000003", "ST-000004", "ST-000005", "ST-000006"]);
-    assert(rows.results.every((row: { utm_source: string; gclid: string }) => row.utm_source === "local-qa" && row.gclid === "local-test"));
+    assert(rows.results.every((row: { utm_source: string; gclid: string }) => !row.utm_source && !row.gclid));
     assert.equal((await backend.db.prepare("SELECT COUNT(*) AS n FROM integration_jobs").first()).n, 18);
     assert.deepEqual(backend.state.unexpected, []);
     console.log("PASS browser -> Next API bridge -> migrated Worker -> local D1: 6 applications, 18 jobs, original ST codes and attribution");
