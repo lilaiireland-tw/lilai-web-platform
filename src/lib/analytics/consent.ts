@@ -86,7 +86,7 @@ export function consentCookieHeader(cookieHeader: string): string | null {
   return record ? `${CONSENT_COOKIE_NAME}=${encodeConsent(record.preferences, record.version)}` : null;
 }
 
-// Legacy preferences still apply to existing Google purposes, never to attribution.
+// Legacy reader for compatibility; Google and attribution require current v2.
 export function readConsentCookie(cookieHeader: string): ConsentPreferences | null {
   return readConsentRecord(cookieHeader)?.preferences ?? null;
 }

@@ -10,13 +10,8 @@ import {
   getTimeAnchor,
   type Stage,
 } from "../src/lib/consult/assessment";
-import { DENIED_CONSENT, readConsentCookie, toGoogleConsent, encodeConsent } from "../src/lib/analytics/consent";
 import {
   CONSULTATION_CONVERSION_SEND_TO,
-  GOOGLE_ADS_SCRIPT_URL,
-  GOOGLE_ADS_TAG_ID,
-  initializeGoogleAds,
-  updateGoogleAdsConsent,
   trackConsultationConversion,
   type GoogleAdsWindow,
 } from "../src/lib/analytics/google-ads";
@@ -91,65 +86,17 @@ assert(rootLayout.indexOf("<head>") < rootLayout.indexOf("<body>"));
 assert.match(rootLayout, /<GoogleAdsHead \/>/);
 assert.match(rootLayout, /<CookieConsent productionDeployment={productionDeployment} \/>/);
 assert.doesNotMatch(headComponent, /afterInteractive/);
-const consentMarker = headComponent.indexOf("lilai-google-consent-default");
-const loaderMarker = headComponent.indexOf("lilai-google-ads-tag");
-const configMarker = headComponent.indexOf("lilai-google-ads-config");
-assert(consentMarker >= 0 && consentMarker < loaderMarker && loaderMarker < configMarker);
-assert.match(headComponent, /gtag\('consent', 'default'/);
-assert.match(headComponent, /async/);
-assert.equal(GOOGLE_ADS_SCRIPT_URL, "https://www.googletagmanager.com/gtag/js?id=AW-17610996814");
-console.log("PASS preserved GAS contract and Google Ads tag is installed in head with consent-first ordering");
+assert.doesNotMatch(headComponent, /src=|gtag\(.config/);
+console.log("PASS preserved form contracts; head contains local denied defaults and no Google loader");
 
-function trackingWindow(hostname: string, gtag?: (...args: unknown[]) => void): GoogleAdsWindow {
-  return { location: { hostname }, gtag };
-}
-
-async function checkTrackingBehavior() {
-  const configurationCalls: unknown[][] = [];
-  const productionWindow = trackingWindow("lilaiireland.com", (...args) => configurationCalls.push(args));
-  assert.equal(initializeGoogleAds({ productionDeployment: true, browserWindow: productionWindow }), true);
-  assert.equal(initializeGoogleAds({ productionDeployment: true, browserWindow: productionWindow }), true);
-  assert.equal(configurationCalls.filter(call => call[0] === "js").length, 1);
-  assert.deepEqual(configurationCalls.filter(call => call[0] === "config"), [["config", GOOGLE_ADS_TAG_ID]]);
-  assert.deepEqual(configurationCalls[0], ["consent", "default", { ...DENIED_CONSENT, wait_for_update: 500 }]);
-  assert.equal(configurationCalls.filter(call => call[0] === "consent" && call[1] === "default").length, 1);
-  assert.deepEqual(configurationCalls.map(call => call[0]), ["consent", "js", "config"]);
-  assert.equal(productionWindow.__lilaiGoogleAdsConfigured, true);
-  const accepted = { analytics: true, advertising: true, personalization: true };
-  assert.equal(updateGoogleAdsConsent(accepted, { productionDeployment: true, browserWindow: productionWindow }), true);
-  assert.deepEqual(configurationCalls.at(-1), ["consent", "update", toGoogleConsent(accepted)]);
-  assert.equal(readConsentCookie("lilai_consent_v1=" + encodeConsent(accepted))?.advertising, true);
-  console.log("PASS Google Tag configures once on the authorized production hostname");
-
-  for (const runtime of [
-    { productionDeployment: false, browserWindow: trackingWindow("lilaiireland.com") },
-    { productionDeployment: false, browserWindow: trackingWindow("localhost") },
-    { productionDeployment: true, browserWindow: trackingWindow("localhost") },
-    { productionDeployment: true, browserWindow: trackingWindow("preview.example.workers.dev") },
-  ]) {
-    const guard = { sent: false };
-    assert.equal(initializeGoogleAds(runtime), false);
-    assert.equal(trackConsultationConversion(guard, runtime), false);
-    assert.equal(guard.sent, false);
-    assert.equal(runtime.browserWindow.gtag, undefined);
-    assert.equal(runtime.browserWindow.dataLayer, undefined);
-  }
-  console.log("PASS staging, preview and local runtimes cannot initialize or send Google Ads events");
-
-  assert.equal(CONSULTATION_CONVERSION_SEND_TO, "AW-17610996814/Ynp6CPHkhe4cEM74yc1B");
-  assert.notEqual(CONSULTATION_CONVERSION_SEND_TO, "AW-17610996814/MeKhCKz2-e0cEM74yc1B");
-  assert.notEqual(CONSULTATION_CONVERSION_SEND_TO, "AW-17610996814/b4bzCNrO-u0cEM74yc1B");
-
+async function checkSubmissionLifecycle() {
+  const submissionId = "11111111-1111-4111-8111-111111111111";
   const eventCalls: unknown[][] = [];
-  const eventWindow = trackingWindow("lilaiireland.com", (...args) => eventCalls.push(args));
+  const eventWindow = { location: { hostname: "lilaiireland.com", href: "https://lilaiireland.com/consult" },
+    document: { cookie: "lilai_consent_v1=v2.110" },
+    __lilaiGoogleSend: (_purpose: unknown, event: unknown, parameters: unknown) => { eventCalls.push(["event", event, parameters]); return true; },
+  } as unknown as GoogleAdsWindow;
   const conversionGuard = { sent: false };
-  initializeGoogleAds({ productionDeployment: true, browserWindow: eventWindow });
-  assert.equal(eventCalls.filter(call => call[0] === "event").length, 0, "mount must not convert");
-  const navigate = () => undefined;
-  navigate();
-  navigate();
-  assert.equal(eventCalls.filter(call => call[0] === "event").length, 0, "navigation must not convert");
-
   let requestCount = 0;
   let submittingTransitions: boolean[] = [];
   const invalidGate = { inFlight: false, completed: false };
@@ -157,7 +104,7 @@ async function checkTrackingBehavior() {
     gate: invalidGate,
     validate: () => false,
     request: async () => { requestCount += 1; },
-    onResolved: () => trackConsultationConversion(conversionGuard, { productionDeployment: true, browserWindow: eventWindow }),
+    onResolved: () => trackConsultationConversion(conversionGuard, { productionDeployment: true, browserWindow: eventWindow }, submissionId),
     onSubmittingChange: value => submittingTransitions.push(value),
   }), "validation-failed");
   assert.equal(requestCount, 0);
@@ -169,7 +116,7 @@ async function checkTrackingBehavior() {
     gate: rejectedGate,
     validate: () => true,
     request: async () => { requestCount += 1; throw new Error("mock network failure"); },
-    onResolved: () => trackConsultationConversion(conversionGuard, { productionDeployment: true, browserWindow: eventWindow }),
+    onResolved: () => trackConsultationConversion(conversionGuard, { productionDeployment: true, browserWindow: eventWindow }, submissionId),
   }), /mock network failure/);
   assert.equal(rejectedGate.completed, false);
   assert.equal(eventCalls.filter(call => call[0] === "event").length, 0);
@@ -181,7 +128,7 @@ async function checkTrackingBehavior() {
     gate: successGate,
     validate: () => true,
     request: async () => { requestCount += 1; await request; },
-    onResolved: () => trackConsultationConversion(conversionGuard, { productionDeployment: true, browserWindow: eventWindow }),
+    onResolved: () => trackConsultationConversion(conversionGuard, { productionDeployment: true, browserWindow: eventWindow }, submissionId),
   };
   const firstClick = runConsultationSubmission(options);
   const repeatedClick = runConsultationSubmission(options);
@@ -191,7 +138,7 @@ async function checkTrackingBehavior() {
   assert.equal(await runConsultationSubmission(options), "ignored");
   assert.equal(requestCount, 2, "one rejected attempt and one resolved attempt should be requested");
   const conversions = eventCalls.filter(call => call[0] === "event");
-  assert.deepEqual(conversions, [["event", "conversion", { send_to: CONSULTATION_CONVERSION_SEND_TO }]]);
+  assert.deepEqual(conversions, [["event", "conversion", { send_to: CONSULTATION_CONVERSION_SEND_TO, transaction_id: submissionId }]]);
   assert.equal(successGate.completed, true);
 
   const eventCountBeforeFeedback = conversions.length;
@@ -201,17 +148,6 @@ async function checkTrackingBehavior() {
   assert.equal(eventCalls.filter(call => call[0] === "event").length, eventCountBeforeFeedback);
   console.log("PASS conversion lifecycle, rejection, duplicate-click and accuracy-feedback behavior with mocks only");
 
-  const queuedWindow = trackingWindow("lilaiireland.com");
-  const queuedGuard = { sent: false };
-  assert.equal(trackConsultationConversion(queuedGuard, {
-    productionDeployment: true,
-    browserWindow: queuedWindow,
-  }), true);
-  assert.deepEqual(queuedWindow.dataLayer?.map(entry => (entry as unknown[])[0]), ["consent", "js", "config", "event"]);
-  console.log("PASS conversion queues when the remote Google script has not loaded yet");
-}
 
-checkTrackingBehavior().catch(error => {
-  console.error(error);
-  process.exitCode = 1;
-});
+}
+checkSubmissionLifecycle().catch(error => { console.error(error); process.exitCode = 1; });

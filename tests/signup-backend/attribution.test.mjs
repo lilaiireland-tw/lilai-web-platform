@@ -19,7 +19,7 @@ test("existing Signup API persists each intent's full answer and cookie-approved
   const tracking = { utmSource: "google", utmMedium: "cpc", utmCampaign: "25plus8", utmContent: "ad", utmTerm: "ireland",
     gclid: "click", gbraid: "RAW_BRAID_FIXTURE", wbraid: "RAW_WEB_FIXTURE", landingPageUrl: "https://lilaiireland.com/ireland-25-plus-8?email=private#token", sourceCapturedAt: time };
   const history = {version:"attribution.v2",truncated:false,consent:{version:"v2",policyVersion:"agreement-reference.v2.1",analytics:true,advertising:true},
-    touches:["google","dcard","instagram","line"].map((source,index)=>({touch_id:`synthetic_${index}`,utm_source:source,utm_medium:"cpc",utm_campaign:"25plus8",utm_content:"ad",utm_term:"ireland",gclid:`RAW_ID_${index}`,gbraid:null,wbraid:null,click_signals:["gclid"],landing_path:"/ireland-25-plus-8",source_captured_at:new Date(Date.parse(time)-3+index).toISOString()}))};
+    touches:["google","dcard","instagram","line"].map((source,index)=>({touch_id:`synthetic_${index}`,utm_source:source,utm_medium:"cpc",utm_campaign:index===3?"中文 Sale":"25plus8",utm_content:index===3?"Winter Offer":"ad",utm_term:"ireland",gclid:`RAW_ID_${index}`,gbraid:null,wbraid:null,click_signals:["gclid"],landing_path:"/ireland-25-plus-8",source_captured_at:new Date(Date.parse(time)-3+index).toISOString()}))};
   const post = (body, id, cookie = "lilai_consent_v1=v2.111") => mf.dispatchFetch("http://localhost/language-school-signup/api/applications", {
     method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": id, Cookie: cookie }, body: JSON.stringify(body),
   });
@@ -35,7 +35,7 @@ test("existing Signup API persists each intent's full answer and cookie-approved
       assert.equal(row.email, direct.email); assert.equal(row.discovery_source, "");
       assert.deepEqual(JSON.parse(row.discovery_channels_json), ["google_ads", "dcard", "line_community", "other"]);
       assert.equal(row.discovery_other, body.discoveryOther); assert.equal(row.attribution_status, "captured");
-      assert.equal(row.utm_source, "line"); assert.equal(row.gbraid, ""); assert.equal(row.wbraid, "");
+      assert.equal(row.utm_source, "line"); assert.equal(row.utm_medium, "cpc"); assert.equal(row.utm_campaign, "中文 Sale"); assert.equal(row.utm_content, "Winter Offer"); assert.equal(row.gbraid, ""); assert.equal(row.wbraid, "");
       assert.deepEqual(JSON.parse(row.attribution_history_json).touches.map(t=>t.utm_source),["google","dcard","instagram","line"]);
       assert.equal(row.source_captured_at, time); assert.equal(row.landing_page_url, "https://lilaiireland.com/ireland-25-plus-8");
       assert.match(row.created_at, /^\d{4}-\d{2}-\d{2}T.*Z$/);

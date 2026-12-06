@@ -12,7 +12,8 @@ function attributionBytes(value) {
     return encodeURIComponent(JSON.stringify(value)).replace(/%[A-F\d]{2}|./g, "x").length;
 }
 function attributionTag(value, click = false) {
-    return typeof value === "string" && value.length <= (click ? 256 : 100) && /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(value) ? value : null;
+    return typeof value === "string" && value.length <= (click ? 256 : 100) &&
+        (click ? /^[a-zA-Z0-9][a-zA-Z0-9_.~-]*$/.test(value) : /^[\p{L}\p{N}][\p{L}\p{N}\p{M} ._+/-]*$/u.test(value)) ? value : null;
 }
 function attributionLandingPath(path) {
     return typeof path === "string" && path.length <= 200 && /^\/(?:[a-z0-9_-]+\/?)*$/.test(path) &&

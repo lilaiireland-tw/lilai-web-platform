@@ -1,5 +1,8 @@
 # Issue #67：Staging 真實整合驗收與隔離操作手冊
 
+> **Current #67 GAS handoff (PR #86, commit 6b027af):** `backups/issue80-gas/GAS.issue80.latest-candidate.gs.txt`; SHA-256 `b05778b018ded1dbb0f5fb3c4802c33fb0d20e62d18303f6ecc66608248e13be`; **197,223 bytes**. This exact local candidate passed the complete private GAS regression **40/40** (no skips). Its #79 original backup, helper-only diff, and manifest remain under ignored `backups/issue80-gas/`. Use this candidate for #67; older paths and test counts below are historical. No deployment or online Apps Script change.
+
+
 **2026-12-05 #78 補充（優先於下文舊來源題規格）**：來源調查改單一12碼多選，取消獨立 Dcard 題；新 v1 dcardExposure:null、歷史四碼保留。本輪依最新授權同步評估Proxy／GAS12碼來源相容；Signup D1與Attribution保存仍交#79。新私人候選／hash見 [GAS交付](attribution-78-gas.md)，#79須承接此候選，不能退回PR77。中間版不發布。#67 正式驗收須新增 [WP／獨立 Signup 實際安裝與跨頁清單](attribution-78-entry-integration.md)，含版本／hash、首次 UTM WP landing→兩表單及兩 intent、HTTPS 同 host cookie、v1 不授權新增用途、拒絕／撤回／到期／重授權。mock 不代表正式安裝成功。政策 V2.1／v2 及期限未核准前保持追蹤停用。
 
 
@@ -287,7 +290,7 @@ Slides 實檔未取得，Page 10／其他固定 CTA、模板權限、四 Stage�
 
 ## 7. 本地回歸與重現
 
-所有測試僅 loopback／in-memory Google stubs；無真 GAS fallback，未向正式 endpoint 發送請求。下列歷史命令的 `GAS_MODIFIED_PATH` 指 **PR76**，不是尚未配置的 staging candidate。現行測試請用 [#78新候選的重現指令](attribution-78-gas.md#本地完整私人-gas-測試)，不要沿用此舊路徑。
+Historical PR77/PR76 test command follows for audit only. For the current private GAS regression, use the #86 candidate and `GAS_MODIFIED_PATH` in [the #79 handoff](submission-attribution-79.md); do not use the older path below.
 
 ```powershell
 $env:GAS_ORIGINAL_PATH = (Resolve-Path backups/issue62-gas/GAS.original.gs.txt).Path

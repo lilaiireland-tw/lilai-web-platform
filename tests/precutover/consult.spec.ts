@@ -226,7 +226,7 @@ test("validation and navigation never contact GAS or Google Ads", async ({ page 
   await page.getByRole("button", { name: /繼續/ }).click();
   expect(gas).toEqual([]);
   expect(ads).toEqual([]);
-  expect(await page.evaluate(() => ({ configured: window.__lilaiGoogleAdsConfigured, dataLayer: window.dataLayer }))).toEqual({ configured: undefined, dataLayer: undefined });
+  expect(await page.evaluate(() => ({ configured: window.__lilaiGoogleSend, dataLayer: window.dataLayer }))).toEqual({ configured: undefined, dataLayer: undefined });
   await attachWriteRequestDiagnostics(testInfo, unexpectedWrites);
   expectNoUnexpectedWrites(unexpectedWrites);
 });

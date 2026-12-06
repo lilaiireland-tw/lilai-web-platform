@@ -20,11 +20,15 @@ async function main() {
     platform: "browser",
     target: "es2020",
     jsx: "automatic",
-    define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE": JSON.stringify(process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE ?? "") },
+    define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE": JSON.stringify(process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE ?? ""),
+      "process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID": JSON.stringify(process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID ?? "") },
     minify: true,
     metafile: true,
   });
   const outputs = Object.keys(result.metafile!.outputs);
+  const runtimePath = ".next/attribution-entry/google-measurement.html";
+  writeFileSync(runtimePath, readFileSync("public/assets/google-measurement.html", "utf8").replace(/\r\n/g, "\n"));
+  outputs.push(runtimePath);
   assert.ok(outputs.some(path => path.endsWith("attribution-entry.js")));
   assert.ok(outputs.some(path => path.endsWith("attribution-entry.css")));
   assert.ok(Object.keys(result.metafile!.inputs).some(path => path.endsWith("analytics/attribution.ts")));

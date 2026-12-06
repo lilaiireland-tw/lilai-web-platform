@@ -1,5 +1,7 @@
 # 免費出發評估：現況盤點與 v1 資料契約（Issue #61）
 
+**2026-12-05 #80 實作補充（優先於下文歷史量測敘述）**：Google Basic Consent Mode 已在本地候選實作，僅當前 v2 相應目的允許才載入／發送。有效 ACK 後，analytics 允許成功 GA4 `submission_id`，advertising 允許既有 Ads conversion 的 `transaction_id`；均非 User ID。評估沿用原 UUID；Signup 沿用 ST reference 與 serviceType:reference，三個 label 獨立。仍禁止問卷／自述來源／直接個資、完整 history、Job ID／proof／token／credential 或完整原始 URL／referrer 進一般 Google 事件。URL 安全、去重限制及人工設定清單見 [#80 runbook](google-basic-consent-80.md)。此補充不改 #79 GAS／D1／attribution 核心契約，也不代表正式部署或 Google 後台已驗收。
+
 **2026-12-05 PR #83 最新補充**：依最新審核授權，本輪同步免費評估單一品牌來源多選的 Proxy／GAS 相容，完整保存12碼，不清空／截斷來源；Signup D1與Attribution後端保存仍交#79。新增告知文案已完成但政策 V2.1、Cookie v2／期限仍待核准；既有服務 wire 版本保持相容，不能將文案候選當成已核准政策證據。#79 須同步核准 registry／文案版本後才發布，不改寫歷史證據。WordPress／獨立 Signup 手動接入及驗收見 [操作文件](attribution-78-entry-integration.md)。
 
 **2026-12-04 #78 補充（優先於下文歷史量測限制）**：營運允許在相應且已核准的新增用途同意下，成功 GA4 事件攜帶假名化 `submission_id`、Google Ads conversion 使用 `transaction_id`，均不作 User ID。實際事件修改只在 #80；#78 未變更 Analytics 事件。姓名、Email（含自製 hash）、電話、LINE/IG、問卷答案、自由文字、授權值、Job ID、憑證、feedback proof、退訂 token、完整 URL/query/referrer 仍禁止進一般事件。自述品牌曝光與實際流量來源分開保存，ID 仍按個資管理。

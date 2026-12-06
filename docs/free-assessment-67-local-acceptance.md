@@ -1,5 +1,8 @@
 # #67 前端最終盤點與本地驗收
 
+> **Current #67 GAS handoff (PR #86, commit 6b027af):** `backups/issue80-gas/GAS.issue80.latest-candidate.gs.txt`; SHA-256 `b05778b018ded1dbb0f5fb3c4802c33fb0d20e62d18303f6ecc66608248e13be`; **197,223 bytes**. This exact local candidate passed the complete private GAS regression **40/40** (no skips). Its #79 original backup, helper-only diff, and manifest remain under ignored `backups/issue80-gas/`. Use this candidate for #67; older paths and test counts below are historical. No deployment or online Apps Script change.
+
+
 更新：原驗收紀錄為2026-12-04；2026-12-05 來源問卷及接入需求以 [#78 最新交接](attribution-78.md) 為準。以下既有測試數字保留為歷史證據，不代表本輪重跑或正式接入。
 
 ## 驗收邊界及基準
@@ -64,7 +67,7 @@
 
 所有瀏覽器上游為 mock／loopback，Google service 為 in-memory stub；真實 GAS endpoint 未設定。外部圖片／服務以 fixture 取代，本地視覺不代表真實圖片或政策可達性。受限 logs 在 `backups/issue67-gas/local-final-*.log`；瀏覽器截圖／報告在 ignored `artifacts/`，不公開上傳。
 
-以下僅保留PR77當時的測試環境紀錄；**現行測試須用 [#78新候選與完整重現指令](attribution-78-gas.md#本地完整私人-gas-測試)**（GAS_ACCEPTED_PATH／本輪GAS_MODIFIED_PATH），不要用下列舊路徑執行現行suite：
+Historical PR77/PR76 test command follows for audit only. For the current private GAS regression, use the #86 candidate and `GAS_MODIFIED_PATH` in [the #79 handoff](submission-attribution-79.md); do not use the older path below.
 
 ```powershell
 $env:GAS_ORIGINAL_PATH=(Resolve-Path backups/issue62-gas/GAS.original.gs.txt).Path
