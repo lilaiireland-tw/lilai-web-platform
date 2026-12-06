@@ -40,7 +40,7 @@ export function run(inputPath: string, outputPath: string) {
     writeFileSync(resolve(output, `${key}.csv`), csv(report[key]), { flag: "wx", mode: 0o600 });
   }
   for (const key of ["channels", "discovery", "overlap", "funnel", "costs"] as const) {
-    writeFileSync(resolve(output, `${key}.csv`), csv(report.summary[key]), { flag: "wx", mode: 0o600 });
+    writeFileSync(resolve(output, `${key}.csv`), csv(key === "channels" ? [...report.summary.channels, ...report.summary.legacyChannels] : report.summary[key]), { flag: "wx", mode: 0o600 });
   }
 }
 if (process.argv[1]?.replaceAll("\\", "/").endsWith("/marketing-report.ts")) {

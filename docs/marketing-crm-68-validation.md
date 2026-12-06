@@ -4,10 +4,10 @@
 
 | 命令／核對 | 結果 |
 | --- | --- |
-| `npx.cmd tsx --test tests/marketing-report/report.test.ts` | **15 passed、0 failed、0 skipped**。含模型計算、原生 Sheet CSV／Admin 分頁 JSON 讀取、實際產檔、禁止覆寫、輸出目錄與公式防護 |
+| `npx.cmd tsx --test tests/marketing-report/report.test.ts` | **21 passed、0 failed、0 skipped**。含原 15 組回歸及本輪歷史日期／legacy UTM／取得名單來源／跨月成交／重複分頁測試 |
 | `npx.cmd tsc --noEmit --incremental false` | PASS；沿用 repository 既有依賴與 TypeScript 設定 |
-| `npx.cmd tsx tests/marketing-report/fixtures.ts backups/issue68-demo-input.json` | PASS；在 ignored 目錄產生可重現的純合成資料 |
-| `npx.cmd tsx scripts/marketing-report.ts backups/issue68-demo-input.json backups/issue68-demo-report` | PASS；產出 report.json 及 11 份 CSV，來源檔不變，無網路或發送 |
+| `npx.cmd tsx tests/marketing-report/fixtures.ts backups/issue68-review-input.json` | PASS；在 ignored 目錄產生可重現的純合成資料，保留上一輪 demo |
+| `npx.cmd tsx scripts/marketing-report.ts backups/issue68-review-input.json backups/issue68-review-report` | PASS；產出 report.json 及 11 份 CSV，來源檔不變，無網路或發送；測試另實際產生 undated 模式 11 份 CSV |
 | `git diff --check`／`git diff --cached --check` | PASS；提交前核對 |
 | 私人 GAS 大小／SHA-256／ignore | **197223 bytes**，**b05778b018ded1dbb0f5fb3c4802c33fb0d20e62d18303f6ecc66608248e13be**；未修改，`backups/` 仍 ignored，沒有追蹤私人檔案 |
 
@@ -21,6 +21,15 @@
 - 獨立聯繫與行銷證據、舊政策合法證據、歷史 unknown、較新 decline、跨表／日期外／未來記錄中的 withdrawal、外部 suppression、未完整核對或時間不一致不出候選、匿名重填不復活退訂。
 - 最小候選按 Email 重新確認原始 grant，不將申請條款或人工 importId 當授權；輸出不含 raw Click ID、姓名、問卷／secret／token。
 - CSV 中文、多行、JSON 引號、空白、ID 前導零、嚴格 boolean、錯誤 quoting／欄數／重複 header、公式文字防護；JSON／CSV allowlist 與檔案輸入、輸出限制。
+
+本輪審核補強（相對 `3945dd0`）：
+
+- 唯讀核對封存 GAS 的「時間」欄與 `zh-TW`／`Asia/Taipei` 產生方式，僅接受帶 Z 的 UTC，或具批次格式證據的嚴格上午／下午格式；測試無效日期、12 點、模糊／24 小時字串、原生 receivedAt 優先，轉換不修補授權證據。
+- 缺日期歷史列使用 undated 獨立模式，保留去重、自述 Dcard、legacy UTM、unknown／withdrawn 與已知里程碑日期，週期及成本維持 null；不把資料塞進任意月份或首填 cohort。
+- legacy UTM 來源／媒介／活動及安全入口篩選；歷史 scalar 獨立 provenance／統計，不造 touch_id／First／History、不混新版次數；URL query／fragment／私人主機／帳密／敏感路徑不輸出。
+- 初次填表後新增接觸，不改寫 acquisition First／Last 或 CPL；完整 lifecycle 與 qualified／consultation／deposit／won 事件來源仍可查。
+- 10 月取得名單、11 月成交案例明列 cohort／cost period／事件欄／asOf／模型；缺 qualified／won 日期則 CPQL／CAC 為 null，成本期間不符則保留金額與不可比狀態、比率為 null；實際 0 支出仍為 0。
+- Admin 重複頁面即使累計列數等於 total 仍拒絕，UUID 相同但 reference 不同、reference 相同但 UUID 不同均拒絕；正常分頁完整匯入通過。offset 仍沒有交易快照保證，保留人工核對要求。
 
 已知沒有執行的檢查：本票只新增本地工具、測試及文件，沒有前端／服務端收件／shared styles／依賴變更，因此未重跑 npm ci、Next build、shared-layout、design-system 或瀏覽器頁面回歸。`npm run lint` 仍是既有無效 `next lint`，未修正或執行。不新增 CI gate；上述新模型測試由明列的本地命令執行。
 

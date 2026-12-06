@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import { buildReport, STAGES } from "../../scripts/marketing-report/model";
@@ -209,12 +209,174 @@ test("CLI refuses outside backups and overwrites; produces private CSV/JSON with
     assert.deepEqual(fileReport.summary, buildReport(data).summary);
     assert.ok(readFileSync(resolve(fileOutput, "submissions.csv"), "utf8").includes('"first_utm_source"'));
     assert.ok(!readFileSync(resolve(fileOutput, "report.json"), "utf8").includes("synthetic_raw_click"));
+    assert.equal(readdirSync(fileOutput).filter(name => name.endsWith(".csv")).length, 11);
+    const undatedConfig = fixture();
+    undatedConfig.assessmentRows[2].receivedAt = null;
+    undatedConfig.query.cohort = "undated";
+    writeFileSync(resolve(root, "undated.json"), JSON.stringify(undatedConfig));
+    run(resolve(root, "undated.json"), resolve(root, "undated"));
+    assert.ok(readFileSync(resolve(root, "undated", "customers.csv"), "utf8").includes("legacy@example.test"));
+    assert.ok(readFileSync(resolve(root, "undated", "channels.csv"), "utf8").includes("legacy_scalar"));
+    assert.equal(readdirSync(resolve(root, "undated")).filter(name => name.endsWith(".csv")).length, 11);
     assert.throws(() => run(inputPath, output));
     assert.throws(() => run(inputPath, resolve("outside-report")), /Output must/);
   } finally {
     assert.ok(root.startsWith(resolve("backups") + "/") || root.startsWith(resolve("backups") + "\\"));
     rmSync(root, { recursive: true });
   }
+});
+
+test("undated history remains independently searchable, deduplicated and exportable without assigning a month", () => {
+  const input = fixture();
+  const legacy = input.assessmentRows[2];
+  legacy.receivedAt = null;
+  legacy["時間"] = "10/12/26 8:00"; // Ambiguous locale and timezone: never guess.
+  legacy.marketingConsentState = "withdrawn";
+  input.operations![1].stages!.qualified = { reached: true, at: "2026-11-01T00:00:00.000Z" };
+  input.assessmentRows.push({ ...legacy });
+  const dated = buildReport(input);
+  assert.equal(dated.summary.undatedInventory.submissions, 1);
+  assert.ok(!dated.submissions.some(s => s.id === "C1"));
+  input.query.cohort = "undated";
+  input.query.mode = "legacy";
+  input.query.touch = { utm_source: "legacy_campaign" };
+  const report = buildReport(input);
+  assert.equal(report.summary.submissions, 1);
+  assert.equal(report.summary.customers, 1);
+  assert.deepEqual(report.customers[0].discovery, ["dcard"]);
+  assert.equal(report.customers[0].marketing, "withdrawn");
+  assert.equal(report.customers[0].contact, "unknown");
+  assert.equal(report.customers[0].firstSubmittedAt, null);
+  assert.equal(report.customers[0].stageDays.won, null);
+  assert.equal(report.customers[0].stages.qualified.at, "2026-11-01T00:00:00.000Z");
+  assert.equal(report.customers[0].stageDays.qualified, null);
+  assert.deepEqual(report.dcard[0].legacyChannels, ["legacy_campaign"]);
+  assert.equal(report.summary.touchToSubmission.known, 0);
+  assert.equal(report.summary.costs[0].cpl, null);
+  assert.equal(report.summary.legacyChannels[0].customers, 1);
+  assert.equal(report.summary.legacyChannels[0].touches, null);
+  assert.deepEqual(report.touches, []);
+  assert.deepEqual(report.marketingCandidates, []);
+  input.query.from = "2025-01-01T00:00:00.000Z";
+  input.costs = [];
+  assert.equal(buildReport(input).summary.submissions, 1); // Undated is not silently assigned to either year.
+});
+
+test("GAS 時間 converts only explicit UTC or evidenced zh-TW h12 Taipei, never repairs consent evidence", () => {
+  const input = fixture();
+  input.operations = [];
+  input.costs = [];
+  const row = input.assessmentRows[0];
+  row.receivedAt = null;
+  row["時間"] = "2026/10/10 上午8:00:00";
+  input.query.cohort = "submissions";
+  assert.ok(!buildReport(input).submissions.some(s => s.id === "A1"));
+  input.legacyAssessmentTime = { format: "zh-TW-h12", timeZone: "Asia/Taipei", evidenceRef: "synthetic-source-format-proof" };
+  let converted = buildReport(input).submissions.find(s => s.id === "A1")!;
+  assert.equal(converted.submittedAt, "2026-10-10T00:00:00.000Z");
+  assert.equal(converted.dateProvenance, "legacy_time_Asia/Taipei");
+  assert.equal(converted.marketing, "unknown");
+  for (const [source, expected] of [["2026/10/10 上午12:00:00", "2026-10-09T16:00:00.000Z"], ["2026/10/10 下午12:00:00", "2026-10-10T04:00:00.000Z"], ["2026/10/10 下午11:59:59", "2026-10-10T15:59:59.000Z"], ["2026-10-10T00:00:00.000Z", "2026-10-10T00:00:00.000Z"]]) {
+    row["時間"] = source;
+    assert.equal(buildReport(input).submissions.find(s => s.id === "A1")!.submittedAt, expected);
+  }
+  for (const invalid of ["2026/2/30 上午8:00:00", "2026/10/10 上午0:00:00", "2026/10/10 08:00:00", "10/11/2026", "2026/10/10 下午13:00:00"]) {
+    row["時間"] = invalid;
+    assert.ok(!buildReport(input).submissions.some(s => s.id === "A1"));
+  }
+  row.receivedAt = "2026-10-10T00:00:00.000Z";
+  assert.equal(buildReport(input).submissions.find(s => s.id === "A1")!.dateProvenance, "receivedAt");
+});
+
+test("legacy scalar source/medium/campaign filters and safe landing URL conversion remain separate from v2", () => {
+  const input = fixture();
+  input.query.mode = "legacy";
+  input.assessmentRows[2].utmMedium = "email";
+  input.assessmentRows[2].utmCampaign = "historical";
+  input.assessmentRows[2].landingPath = "https://lilaiireland.com/consult?email=private%40example.test#secret";
+  input.query.touch = { utm_source: "legacy_campaign", utm_medium: "email", utm_campaign: "historical", landing_path: "/consult" };
+  const report = buildReport(input);
+  assert.equal(report.summary.submissions, 1);
+  assert.equal(report.summary.legacyChannels[0].customers, 1);
+  assert.deepEqual(report.summary.channels, []);
+  assert.deepEqual(report.touches, []);
+  assert.equal(report.customers[0].first, null);
+  assert.equal(report.customers[0].acquisition.first, null);
+  assert.equal(report.submissions[0].legacyLast!.provenance, "legacy_scalar");
+  assert.ok(!JSON.stringify(report).includes("private%40"));
+  input.assessmentRows[2].sourceCapturedAt = "2027-01-01T00:00:00.000Z";
+  assert.equal(buildReport(input).submissions[0].legacyLast!.source_captured_at, null);
+  input.query.touchFrom = "2026-10-01T00:00:00.000Z";
+  assert.equal(buildReport(input).summary.submissions, 0);
+  delete input.query.touchFrom;
+  delete input.query.touch;
+  const signup = input.signupPages[0].applications[1];
+  signup.utm_source = "old_signup";
+  signup.landing_page_url = "https://lilaiireland.com/language-school-signup/?gclid=DO_NOT_EXPORT";
+  assert.equal(buildReport(input).submissions.find(s => s.id === "ST-SYNTHETIC-B")!.legacyLast!.landing_path, "/language-school-signup/");
+  for (const url of ["https://private.example.test/consult", "https://user:password@lilaiireland.com/consult", "https://lilaiireland.com/checkout", "javascript:alert(1)"]) {
+    signup.landing_page_url = url;
+    assert.equal(buildReport(input).submissions.find(s => s.id === "ST-SYNTHETIC-B")!.legacyLast!.landing_path, null);
+  }
+});
+
+test("post-submission touches cannot rewrite CPL; lifecycle and dated milestone attribution stay available", () => {
+  const input = fixture();
+  input.costs!.push({ ...input.costs![0], channel: "dcard", adSpend: 70, otherAcquisitionCost: 0 });
+  const report = buildReport(input), alpha = report.customers.find(c => c.customer.includes("alpha"))!;
+  assert.equal(alpha.acquisition.at, "2026-10-10T00:00:00.000Z");
+  assert.equal(alpha.acquisition.first!.channel, "google");
+  assert.equal(alpha.acquisition.last!.channel, "dcard");
+  assert.equal(alpha.lifecycle.last!.channel, "instagram");
+  assert.equal(alpha.lifecycle.milestones.won.last!.channel, "instagram");
+  assert.equal(alpha.lifecycle.milestones.qualified.at, "2026-10-25T00:00:00.000Z");
+  assert.equal(report.summary.costs.find(c => c.channel === "dcard" && c.model === "last")!.cpl, 70);
+  const envelope = JSON.parse(String(input.assessmentRows[1].attributionHistory));
+  envelope.touches.push({ ...third, touch_id: "touch_after_submission", utm_source: "youtube", source_captured_at: "2026-10-29T00:00:00.000Z" });
+  input.assessmentRows[1].attributionHistory = JSON.stringify(envelope);
+  const changed = buildReport(input);
+  assert.deepEqual(changed.summary.costs, report.summary.costs);
+  assert.equal(changed.customers.find(c => c.customer.includes("alpha"))!.lifecycle.milestones.won.last!.channel, "youtube");
+});
+
+test("cross-month conversion uses an explicit acquisition cohort/cost period; undated events or mismatched costs return insufficient data", () => {
+  const input = fixture();
+  let cost = buildReport(input).summary.costs[0];
+  assert.equal(cost.cac, 120); // October acquired lead, November 10 win, observed through December 6.
+  assert.equal(cost.cohortUntil, "2026-11-01T00:00:00.000Z");
+  assert.equal(cost.costUntil, "2026-11-01T00:00:00.000Z");
+  assert.equal(cost.conversionEvent, "won.at");
+  assert.equal(cost.outcomeThrough, input.query.asOf);
+  assert.equal(cost.attributionCutoff, "first_submission_snapshot");
+  delete input.operations![0].stages!.won!.at;
+  delete input.operations![0].stages!.qualified!.at;
+  cost = buildReport(input).summary.costs[0];
+  assert.equal(cost.cpl, 100);
+  assert.equal(cost.cac, null);
+  assert.equal(cost.cpql, null);
+  assert.equal(cost.cacStatus, "insufficient_event_dates");
+  assert.equal(cost.cpqlStatus, "insufficient_event_dates");
+  input.costs![0].from = "2026-09-01T00:00:00.000Z";
+  cost = buildReport(input).summary.costs[0];
+  assert.equal(cost.cpl, null);
+  assert.equal(cost.status, "incomparable_cost_period");
+});
+
+test("Admin duplicate pages cannot satisfy total while omitting real records, including UUID/reference aliases", () => {
+  const input = fixture();
+  const [a, b] = input.signupPages[0].applications;
+  input.signupPages = [
+    { ok: true, applications: [a], total: 2, pagination: { offset: 0, limit: 1 } },
+    { ok: true, applications: [{ ...a }], total: 2, pagination: { offset: 1, limit: 1 } },
+  ];
+  assert.throws(() => buildReport(input), /Duplicate.*admin record/);
+  input.signupPages[1].applications = [b];
+  assert.equal(buildReport(input).summary.submissions, 7);
+  a.id = "same-internal-uuid";
+  input.signupPages[1].applications = [{ ...a, reference_code: "ST-OTHER-REFERENCE" }];
+  assert.throws(() => buildReport(input), /Duplicate.*admin record/);
+  input.signupPages[1].applications = [{ ...a, id: "different-uuid" }];
+  assert.throws(() => buildReport(input), /Duplicate.*admin record/);
 });
 
 test("malformed history, conflicting touch snapshots and Dcard selection are explicitly visible", () => {
