@@ -78,3 +78,12 @@ package-lock原始檔SHA-256：`9d7b6c6720b2add3f903f62e813142d2342c80f216f74762
 未做真實WP安裝／政策發布／Google設定／GASHead與WebApp切換／productionmarker設定／Safari或LINE實機。#67仍須375/768/1024/1440的overflow／focus-visible／console/hydration、真實入口與服務交付、Token／currentversions、獨立migration與baseline核准、最終post-deploysmoke。不能用本票CI代替這些證據。
 
 本票Draft PR的既有三組CI結果直接以PR checks／精確head SHA為準；不手動觸發Production Deploy。PR88前置head `bc355908834a9ce9b30cd5bb67d44fc06f7b7ee6` 已確認三組成功，merge commit `75a6f3b544a22b664d02e8bac31fdf42c9253871`；這不是本票CI結果。
+
+
+## PR #89 Release Marker follow-up
+
+- Wrangler 4.171.0 local versions upload --help confirms --var KEY:VALUE; Cloudflare Wrangler documentation states that a CLI var takes precedence over a same-name config var. Signup candidate upload injects the approved value and retains the existing --keep-vars behavior for other vars.
+- Local command: node_modules/.bin/wrangler.cmd versions upload --config cloudflare/signup-backend/wrangler.jsonc --env production --var ATTRIBUTION_RELEASE:agreement-reference.v2.1 --keep-vars --dry-run. Exit 0; Wrangler dry-run showed ATTRIBUTION_RELEASE as an environment variable binding. The first run also reported a Windows log path EPERM; rerun with WRANGLER_WRITE_LOGS=false and WRANGLER_LOG=error exited 0 without that diagnostic. Both runs were local dry-runs; neither uploaded remotely.
+- node --test tests/production/release.test.mjs tests/production/release-markers.test.mjs tests/production/upload-flow.test.mjs tests/production/upload.test.mjs: PASS, 14 tests. Covers approved/missing/wrong marker, missing/wrong-type/wrong/duplicate candidate binding, stop ordering, and existing success version/commit validation and activation ordering; paired rollback implementation remains unchanged.
+- Existing CI validation, Preflight and each upload entry check the single marker. The Platform/WP entry manifest must match. The Signup version API candidate must contain exactly one plain_text ATTRIBUTION_RELEASE with the same value before activation. No new workflow job, gate, Worker or remote deployment.
+- PR #89 automatic CI status is authoritative for the pushed head and must be PASS before review. No workflow dispatch. Production release, D1 migration, live Cloudflare versions and marker were not run or queried.

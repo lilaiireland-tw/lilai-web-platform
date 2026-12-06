@@ -13,6 +13,17 @@ export const production = backend.env.production;
 export const root = `accounts/${baseline.account_id}`;
 export const scriptPath = name => `${root}/workers/scripts/${name}`;
 export const sorted = items => [...items].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+export const approvedAttributionRelease = "agreement-reference.v2.1";
+export function assertAttributionRelease(value = process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE) {
+  assert.equal(value, approvedAttributionRelease, "Production attribution release marker is missing or not approved");
+  return value;
+}
+export function assertVersionBinding(version, name, value) {
+  const bindings = version.resources?.bindings?.filter(binding => binding.name === name) ?? [];
+  assert.equal(bindings.length, 1, `Uploaded version must contain exactly one ${name} binding`);
+  assert.equal(bindings[0].type, "plain_text", `${name} must be a plain-text binding`);
+  assert.equal(bindings[0].text, value, `${name} binding does not match the approved release marker`);
+}
 export const read = file => JSON.parse(readFileSync(file, "utf8"));
 export function save(file, value) {
   mkdirSync(".cloudflare/release", { recursive: true });

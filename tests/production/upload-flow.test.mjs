@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, copyFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -15,13 +15,15 @@ test("actual release orchestration stops before activation/backend on upload fai
     copyFileSync(file, join(directory, file));
   }
   mkdirSync(join(directory, ".cloudflare/release"), { recursive: true });
+  mkdirSync(join(directory, ".next/attribution-entry"), { recursive: true });
+  writeFileSync(join(directory, ".next/attribution-entry/manifest.json"), JSON.stringify({ release: "agreement-reference.v2.1" }));
   try {
-    for (const mode of ["failure", "mismatch", "success"]) {
+    for (const mode of ["failure", "mismatch", "candidate-mismatch", "missing-marker", "wrong-marker", "success"]) {
       const mockLib = `
           import * as real from ${JSON.stringify(libUrl)};
-          export const {baseline,platformConfig,backendConfig,scriptPath,run,uploadedVersion,assertCiRun} = real;
+          export const {baseline,platformConfig,backendConfig,scriptPath,run,uploadedVersion,assertCiRun,assertAttributionRelease,assertVersionBinding} = real;
           const pair = {workers:Object.fromEntries(Object.entries(baseline.versions).map(([name,version])=>[name,{version}]))};
-          export const read = path => path.endsWith('platform.json') ? {version:baseline.versions[baseline.platform]} : structuredClone(pair);
+          export const read = path => path.endsWith('attribution-entry/manifest.json') ? {release:'agreement-reference.v2.1'} : path.endsWith('platform.json') ? {version:baseline.versions[baseline.platform]} : structuredClone(pair);
           export const capture = async () => structuredClone(pair);
           export const assertSource = () => {};
           export const assertInfrastructure = () => {};
@@ -30,7 +32,7 @@ test("actual release orchestration stops before activation/backend on upload fai
           export const api = async (path, body) => {
             if (path.endsWith('/deployments')) { globalThis.releaseCalls.push('activation'); return {}; }
             const name=path.includes('/'+baseline.platform+'/')?baseline.platform:baseline.backend;
-            return {id:baseline.versions[name],annotations:{'workers/message':${JSON.stringify(mode === "mismatch" ? "wrong-commit" : "git:synthetic;run:synthetic;attempt:1")}}};
+            return {id:baseline.versions[name],annotations:{'workers/message':${JSON.stringify(mode === "mismatch" ? "wrong-commit" : "git:synthetic;run:synthetic;attempt:1")}},resources:{bindings:name===baseline.backend?[{name:'ATTRIBUTION_RELEASE',type:'plain_text',text:${JSON.stringify(mode === "candidate-mismatch" ? "agreement-reference.v1" : "agreement-reference.v2.1")}}]:[]}};
           };
         `;
       const code = `
@@ -41,7 +43,9 @@ test("actual release orchestration stops before activation/backend on upload fai
         const calls = [];
         globalThis.releaseCalls = calls;
         childProcess.spawnSync = (command, args, options) => {
-          calls.push('upload:' + (args.includes(real.platformConfig) ? 'platform' : 'backend'));
+          const worker=args.includes(real.platformConfig)?'platform':'backend';
+          calls.push('upload:' + worker);
+          if(worker==='backend' && (!args.includes('--var') || args[args.indexOf('--var')+1]!=='ATTRIBUTION_RELEASE:agreement-reference.v2.1')) throw new Error('Signup release variable missing or wrong');
           writeFileSync(options.env.WRANGLER_OUTPUT_FILE_PATH, JSON.stringify({type:'version-upload',version:1,worker_name:args.includes(real.platformConfig)?real.baseline.platform:real.baseline.backend,version_id:real.baseline.versions[args.includes(real.platformConfig)?real.baseline.platform:real.baseline.backend]})+'\\n');
           return {status:${mode === "failure" ? 1 : 0},stderr:'Bearer synthetic-secret [code: 10013]',stdout:'synthetic-jwt'};
         };
@@ -54,7 +58,7 @@ test("actual release orchestration stops before activation/backend on upload fai
           }
           return next(specifier,context);
         }});
-        Object.assign(process.env,{GITHUB_SHA:'synthetic',GITHUB_RUN_ID:'synthetic',GITHUB_RUN_ATTEMPT:'1',RELEASE_MODE:'first-cutover'});
+        Object.assign(process.env,{GITHUB_SHA:'synthetic',GITHUB_RUN_ID:'synthetic',GITHUB_RUN_ATTEMPT:'1',RELEASE_MODE:'first-cutover',NEXT_PUBLIC_ATTRIBUTION_RELEASE:${JSON.stringify(mode === "missing-marker" ? undefined : mode === "wrong-marker" ? "agreement-reference.v1" : "agreement-reference.v2.1")}});
         let failed=false;
         try {
           process.argv[2]='platform'; await import(${JSON.stringify(releaseUrl)}+'?platform');
@@ -66,7 +70,11 @@ test("actual release orchestration stops before activation/backend on upload fai
       assert.equal(result.status, 0, result.stderr);
       assert.doesNotMatch(result.stdout + result.stderr, /synthetic-secret|synthetic-jwt/);
       const actual = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
-      assert.deepEqual(actual, mode === "success" ? { failed: false, calls: ["upload:platform", "activation", "upload:backend", "activation"] } : { failed: true, calls: ["upload:platform"] });
+      const expected = mode === "success" ? { failed: false, calls: ["upload:platform", "activation", "upload:backend", "activation"] }
+        : mode === "candidate-mismatch" ? { failed: true, calls: ["upload:platform", "activation", "upload:backend"] }
+        : mode === "missing-marker" || mode === "wrong-marker" ? { failed: true, calls: [] }
+        : { failed: true, calls: ["upload:platform"] };
+      assert.deepEqual(actual, expected);
     }
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

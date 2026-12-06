@@ -3,7 +3,8 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { baseline, platformConfig, backendConfig, scriptPath, api, github,
-  run, save, read, capture, assertSource, assertInfrastructure, assertCiRun, uploadedVersion } from "./lib.mjs";
+  run, save, read, capture, assertSource, assertInfrastructure, assertCiRun, uploadedVersion,
+  assertAttributionRelease, assertVersionBinding } from "./lib.mjs";
 import { preflightSmoke, publicSmoke, bindingSmoke } from "./smoke.mjs";
 
 const directory = ".cloudflare/release";
@@ -61,6 +62,7 @@ function samePair(actual, expected) {
   }
 }
 async function preflight() {
+  assertAttributionRelease();
   assert(["first-cutover", "release"].includes(process.env.RELEASE_MODE));
   assert.equal(process.env.COMPATIBILITY_APPROVED, "true", "Review adjacent frontend/backend and Queue payload compatibility");
   await sourceAndProtection();
@@ -83,6 +85,9 @@ async function preflight() {
   console.log("PASS production preflight; snapshot saved; schema unchanged");
 }
 async function deploy(name, config, env = []) {
+  const attributionRelease = assertAttributionRelease();
+  assert.equal(read(".next/attribution-entry/manifest.json").release, attributionRelease,
+    "Platform/WP shared bundle was not built with the approved release marker");
   await sourceAndProtection({ currentMain: false });
   const before = read(`${directory}/before.json`);
   const current = await capture();
@@ -96,12 +101,15 @@ async function deploy(name, config, env = []) {
   samePair(current, expected);
   const output = `${directory}/${name}-upload.ndjson`;
   writeFileSync(output, "");
-  run(["versions", "upload", "--config", config, ...env, "--keep-vars", "--message", message],
+  run(["versions", "upload", "--config", config, ...env,
+    ...(name === baseline.backend ? ["--var", `ATTRIBUTION_RELEASE:${attributionRelease}`] : []),
+    "--keep-vars", "--message", message],
     { WRANGLER_OUTPUT_FILE_PATH: resolve(output) });
   const version = uploadedVersion(readFileSync(output, "utf8"), name);
   const uploaded = await api(`${scriptPath(name)}/versions/${version}`);
   assert.equal(uploaded.id, version);
   assert.equal(uploaded.annotations?.["workers/message"], message, "Uploaded version does not match commit/run");
+  if (name === baseline.backend) assertVersionBinding(uploaded, "ATTRIBUTION_RELEASE", attributionRelease);
   // Activation only. Never invoke deploy (which reconciles Routes/Consumers/Cron).
   await api(`${scriptPath(name)}/deployments`, {
     strategy: "percentage", versions: [{ version_id: version, percentage: 100 }],
@@ -188,6 +196,7 @@ function summary() {
 }
 const action = process.argv[2];
 if (action === "ci") {
+  assertAttributionRelease();
   assertSource();
   for (const workflow of ["production-private-deploy.yml", "signup-backend.yml"]) {
     const runs = await github(`actions/workflows/${workflow}/runs?branch=main&event=push&head_sha=${process.env.GITHUB_SHA}&per_page=1`);
