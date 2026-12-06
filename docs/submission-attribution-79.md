@@ -1,6 +1,6 @@
 # #79／PR85：V2.1、180 天與三種歸因交接
 
-> Current private GAS handoff for #67: ackups/issue80-gas/GAS.issue80.latest-candidate.gs.txt (SHA-256 05778b018ded1dbb0f5fb3c4802c33fb0d20e62d18303f6ecc66608248e13be, 197223 bytes). This supersedes the #79 candidate; the original and helper-only diff remain in the same ignored directory. Private complete-GAS regression: 39/39 passed; Proxy/Sheet Unicode UTM and Signup D1 local persistence passed. No deployment or Google backend change.
+> **Current #67 GAS handoff (PR #86, commit 6b027af):** `backups/issue80-gas/GAS.issue80.latest-candidate.gs.txt`; SHA-256 `b05778b018ded1dbb0f5fb3c4802c33fb0d20e62d18303f6ecc66608248e13be`; **197,223 bytes**. This exact local candidate passed the complete private GAS regression **40/40** (no skips). Its #79 original backup, helper-only diff, and manifest remain under ignored `backups/issue80-gas/`. Use this candidate for #67; older paths and test counts below are historical. No deployment or online Apps Script change.
 
 
 本輪以 PR85 `00e0ece842aea7d112579d81349e84e9862e9e63` 及其完整私人 GAS 為基準，在原 PR85 更新，不另開 PR、不合併。#61／#78／#79／#80／#68／#69／#84／#67 的 2026-12-05 最新定案優先；本文件取代上一輪「單快照／政策待定」交接。
@@ -75,6 +75,7 @@ Cookie UI、兩張表單與共用 entry 已同步 180 天／First／Last／Histo
 | --- | --- | --- |
 | GAS.PR85.original.gs.txt | 189548 | `4d8bc054b2ef21070f588e4912d4bd31e6859deeebed5f1e9ee287cae2e57d14` |
 | GAS.issue79.multitouch-candidate.gs.txt | 197148 | `18a3616d4d02b7c71f5d324804a6ad5aa555c9040d94130ca0fdd8386deb9a6a` |
+| `backups/issue80-gas/GAS.issue80.latest-candidate.gs.txt` (current #67 handoff) | 197223 | `b05778b018ded1dbb0f5fb3c4802c33fb0d20e62d18303f6ecc66608248e13be` |
 
 完整 diff 僅：generated pure history helper、assessment helper 的輸入／政策 gate／來源處理、saveToSheet 多一個 JSON 欄、既有 Full Test mock 與 inspector 的版本相容。算法、PDF、Queue、Retry、Fallback、Checkpoint、Cache TTL、Lock、排程函式均逐字保留。scheduled greeting 原本只帶最小 identity，授權 helper 仍從唯一收件紀錄重新核對版本／證據及撤回，沒有改排程 payload 或架構。
 
@@ -86,12 +87,12 @@ $env:GAS_BEFORE_PATH=(Resolve-Path backups/issue62-gas/GAS.before-round3.gs.txt)
 $env:GAS_ACCEPTED_PATH=(Resolve-Path backups/issue67-gas/GAS.issue67.accepted-candidate.gs.txt).Path
 $env:GAS_PR85_PATH=(Resolve-Path backups/issue79-round2/GAS.PR85.original.gs.txt).Path
 $env:GAS_MODIFIED_PATH=(Resolve-Path backups/issue80-gas/GAS.issue80.latest-candidate.gs.txt).Path
-node --import tsx --test tests/consult-proxy/*.test.ts tests/consult-proxy/*.test.mjs tests/attribution/*.test.ts
+npx.cmd tsx --test tests/consult-proxy/gas-local.test.ts tests/consult-proxy/gas-regression.test.ts tests/consult-proxy/attribution-gas.test.ts tests/consult-proxy/discovery-gas.test.ts tests/consult-proxy/unsubscribe.test.ts
 $env:NEXT_PUBLIC_ATTRIBUTION_RELEASE='agreement-reference.v2.1'
 npx tsx scripts/build-attribution-entry.ts
 ```
 
-最後一行只本地產生 `.next/attribution-entry/` 的同一 JS／CSS／manifest，不上傳。enabled bundle：JS 203499 bytes／SHA `add01916ccf79fc580bd158f4371e8f8beb039499516cb2b3acc1691532615cc`；CSS 4235 bytes／SHA `5e9c19d3f29af7d20226bda2e06a45e0595153fbeb76e916a3dc955e8adf6008`。#80 改 tag 後必須重建最終 bundle/hash，不把本候選當正式安裝證據。安裝步驟見 [WP／Signup 交接](attribution-78-entry-integration.md)。
+最後一行只本地產生 `.next/attribution-entry/` 的同一 JS／CSS／manifest，不上傳。enabled bundle：JS 203499 bytes／SHA `add01916ccf79fc580bd158f4371e8f8beb039499516cb2b3acc1691532615cc`；CSS 4235 bytes／SHA `5e9c19d3f29af7d20226bda2e06a45e0595153fbeb76e916a3dc955e8adf6008`。#80 已完成 bundle/hash 重建；此檔仍非正式安裝證據。安裝步驟見 [WP／Signup 交接](attribution-78-entry-integration.md)。
 
 ## Arsha 查詢／匯出及 #68 契約
 
