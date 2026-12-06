@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 
@@ -11,13 +13,50 @@ export const production = backend.env.production;
 export const root = `accounts/${baseline.account_id}`;
 export const scriptPath = name => `${root}/workers/scripts/${name}`;
 export const sorted = items => [...items].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+export const approvedAttributionRelease = "agreement-reference.v2.1";
+export function assertAttributionRelease(value = process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE) {
+  assert.equal(value, approvedAttributionRelease, "Production attribution release marker is missing or not approved");
+  return value;
+}
+export function assertVersionBinding(version, name, value) {
+  const bindings = version.resources?.bindings?.filter(binding => binding.name === name) ?? [];
+  assert.equal(bindings.length, 1, `Uploaded version must contain exactly one ${name} binding`);
+  assert.equal(bindings[0].type, "plain_text", `${name} must be a plain-text binding`);
+  assert.equal(bindings[0].text, value, `${name} binding does not match the approved release marker`);
+}
 export const read = file => JSON.parse(readFileSync(file, "utf8"));
 export function save(file, value) {
   mkdirSync(".cloudflare/release", { recursive: true });
   writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
 }
 export function run(args, env = {}) {
-  const result = spawnSync(process.execPath, ["node_modules/wrangler/bin/wrangler.js", ...args], { stdio: "inherit", env: { ...process.env, ...env } });
+  const upload = args[0] === "versions" && args[1] === "upload";
+  const observerFile = env.WRANGLER_OUTPUT_FILE_PATH + ".session.ndjson";
+  const name = args[args.indexOf("--config") + 1] === platformConfig ? baseline.platform : baseline.backend;
+  if (upload) writeFileSync(observerFile, "", { mode: 0o600 });
+  const result = spawnSync(process.execPath, [
+    ...(upload ? ["--import", pathToFileURL(resolve("scripts/production/upload-observer.mjs")).href] : []),
+    "node_modules/wrangler/bin/wrangler.js", ...args,
+  ], { stdio: upload ? "pipe" : "inherit", encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
+    env: { ...process.env, ...env, ...(upload ? {
+      WRANGLER_LOG: "error", WRANGLER_LOG_SANITIZE: "true", WRANGLER_WRITE_LOGS: "false", WRANGLER_SEND_METRICS: "false",
+      RELEASE_SESSION_OBSERVER_FILE: observerFile,
+      RELEASE_SESSION_PATH: `/client/v4/${scriptPath(name)}/assets-upload-session`,
+    } : {}) } });
+  if (upload) {
+    const sessions = existsSync(observerFile) ? readFileSync(observerFile, "utf8").trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)) : [];
+    const diagnostic = {
+      utc: new Date().toISOString(), node: process.version,
+      wrangler: read("node_modules/wrangler/package.json").version,
+      cloudflareErrorCode: /\[code: (\d{1,6})\]/.exec(result.stderr ?? "")?.[1] ?? "unavailable",
+      // The observer never consumes the request body; a local asset inventory is not the actual manifest.
+      manifestFiles: "unavailable", manifestBytes: "unavailable",
+      sessions: sessions.length ? sessions : [{ httpStatus: "unavailable", cfRay: "unavailable", cfAuditlogId: "unavailable", retryAfter: "unavailable" }],
+    };
+    save(`.cloudflare/release/${name}-upload-diagnostic.json`, diagnostic);
+    console.log(JSON.stringify(diagnostic));
+  }
+  // Never echo raw Wrangler upload output: it can contain temporary Assets credentials.
   if (result.error) throw result.error;
   assert.equal(result.status, 0, `Wrangler ${args.slice(0, 2).join(" ")} failed`);
 }
