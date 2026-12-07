@@ -139,14 +139,17 @@ Read-Cf67 "accounts/$account67/tokens/verify" | Select-Object id,status,not_befo
 
 僅在 live 證據確認缺 consult 規則、完整來源可追溯且 Alex **另批 Router upload／activation／驗證／rollback**後使用。目標仍是 `lilai-web-platform-router`，同一 config `cloudflare/production-router.jsonc`，main `production-router-worker.ts`、compatibility_date 2026-10-07、nodejs_compat、workers.dev/previews false、唯一 PLATFORM binding及 observability 都保持；沒有 Routes key，Dashboard routes 不變。先對當下 active resources 逐欄比對 config；若 bindings 不同先停，不以 upload 覆寫未知差異。
 
-1. 在審核的最終 Router source SHA（develop→main 人工合併後的精確 SHA）做本地四項 check 及 dry-run。若其 source 比歷史 live 更新，審**完整 bundle 差異**，不能只審 main→develop 的三行變更。記 config／bundle SHA-256、Wrangler、source、舊version／deployment及可用性，停用其他部署操作者，確認無 Production Deploy/Rollback 正在跑。人工 Router 操作不受既有 Actions concurrency lock 自動保護。
+1. Router source 使用**獨立審核的固定候選 SHA**，不依賴尚待 baseline evidence PR 才能產生的最終 main SHA。本次待審候選固定為 `9c1b6662a15b3c359139cdde809cd61f06c8c792`；從該精確 commit 做本地四項 check 及 dry-run，經獨立 Router source／bundle 審核及操作批准後才能 upload。若其 source 比歷史 live 更新，審**完整 bundle 差異**，不能只審 main→develop 的三行變更。記 config／bundle SHA-256、Wrangler、固定 source SHA、舊version／deployment及可用性，停用其他部署操作者，確認無 Production Deploy/Rollback 正在跑。人工 Router 操作不受既有 Actions concurrency lock 自動保護。後續 baseline evidence PR 記錄此 Router source SHA；Platform／Signup 仍由人工合併後的最終 main SHA、同 SHA CI 與原發布 gate 決定，不要求兩者 SHA 相同。
 2. 先 upload，取得唯一 version UUID；GET version detail 核對 source message／metadata／bindings／runtime。此時 active 仍是舊版，**不可跳過驗證直接 activation**。只有驗證通過才100% activation；不使用會 reconcile Routes 的 deploy、不改 DNS／Routes／Bindings、不新增 Worker。
 
 ```powershell
 # 本機；本輪已執行 dry-run，正式候選變更後只重做此受影響範圍。
+$routerSource67 = '9c1b6662a15b3c359139cdde809cd61f06c8c792'
+git switch --detach $routerSource67
+if ((git rev-parse HEAD).Trim() -ne $routerSource67) { throw 'Router source SHA mismatch; stop' }
 node node_modules/wrangler/bin/wrangler.js deploy --dry-run --config cloudflare/production-router.jsonc --outdir C:/Users/USER/AppData/Local/Temp/issue67-phase-b-router-dryrun
 # 下列均為遠端修改提案；替換已批准 SHA／version 後逐條另批，不在本輪執行。
-node node_modules/wrangler/bin/wrangler.js versions upload --config cloudflare/production-router.jsonc --keep-vars --message "git:<approved-full-sha>;issue:67;role:router"
+node node_modules/wrangler/bin/wrangler.js versions upload --config cloudflare/production-router.jsonc --keep-vars --message "git:$routerSource67;issue:67;role:router"
 # 在此停止，GET version detail，核對 uploaded UUID／message／所有 resources 後才能下一步。
 node node_modules/wrangler/bin/wrangler.js versions deploy '<verified-uploaded-version>@100%' --config cloudflare/production-router.jsonc --message "issue67-approved-router-activation"
 ```
