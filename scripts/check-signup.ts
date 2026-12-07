@@ -46,7 +46,7 @@ async function main() {
     backend = await createSignupTestBackend({ attributionPolicy: {consentVersion:"v2",retentionMs:180*86400000} });
     process.env.SIGNUP_LOCAL_BACKEND_ORIGIN = backend.origin;
 
-    for (const width of [375, 768, 1440]) {
+    for (const width of [375, 768, 1024, 1440]) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: width === 1440 ? "no-preference" : "reduce", serviceWorkers: "block" });
       const page = await context.newPage();
       const errors: string[] = [];
@@ -228,13 +228,13 @@ async function main() {
       await context.close();
     }
     const rows = await backend.db.prepare("SELECT reference_code, service_type, utm_source, gclid, attribution_history_json FROM applications ORDER BY reference_code").all();
-    assert.equal(rows.results.length, 6, "both browser form modes must reach real local D1 at all widths");
-    assert.deepEqual(rows.results.map((row: { service_type: string }) => row.service_type), ["direct_application", "consultation", "direct_application", "consultation", "direct_application", "consultation"]);
-    assert.deepEqual(rows.results.map((row: { reference_code: string }) => row.reference_code), ["ST-000001", "ST-000002", "ST-000003", "ST-000004", "ST-000005", "ST-000006"]);
+    assert.equal(rows.results.length, 8, "both browser form modes must reach real local D1 at all widths");
+    assert.deepEqual(rows.results.map((row: { service_type: string }) => row.service_type), ["direct_application", "consultation", "direct_application", "consultation", "direct_application", "consultation", "direct_application", "consultation"]);
+    assert.deepEqual(rows.results.map((row: { reference_code: string }) => row.reference_code), ["ST-000001", "ST-000002", "ST-000003", "ST-000004", "ST-000005", "ST-000006", "ST-000007", "ST-000008"]);
     assert(rows.results.every((row: { utm_source: string; gclid: string; attribution_history_json:string }) => row.utm_source === "line" && !row.gclid && JSON.parse(row.attribution_history_json).touches.length === 4));
-    assert.equal((await backend.db.prepare("SELECT COUNT(*) AS n FROM integration_jobs").first()).n, 18);
+    assert.equal((await backend.db.prepare("SELECT COUNT(*) AS n FROM integration_jobs").first()).n, 24);
     assert.deepEqual(backend.state.unexpected, []);
-    console.log("PASS browser -> Next API bridge -> migrated Worker -> local D1: 6 applications, 18 jobs, original ST codes and attribution");
+    console.log("PASS browser -> Next API bridge -> migrated Worker -> local D1: 8 applications, 24 jobs, original ST codes and attribution");
   } finally {
     await browser.close();
     server.closeAllConnections();

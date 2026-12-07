@@ -1,5 +1,7 @@
 # #67 前端最終盤點與本地驗收
 
+> 2026-12-07 最終候選請先讀 [#67 最終需求矩陣](release-67-final-acceptance.md)、[本輪測試／Hash](release-67-validation.md)、[發布回復手冊](release-67-runbook.md)及[人工驗收](release-67-manual-acceptance.md)。下文為歷史證據，舊兩題來源／候選／待選政策／資源方案不覆蓋最新營運定案。
+
 > **Current #67 GAS handoff (PR #86, commit 6b027af):** `backups/issue80-gas/GAS.issue80.latest-candidate.gs.txt`; SHA-256 `b05778b018ded1dbb0f5fb3c4802c33fb0d20e62d18303f6ecc66608248e13be`; **197,223 bytes**. This exact local candidate passed the complete private GAS regression **40/40** (no skips). Its #79 original backup, helper-only diff, and manifest remain under ignored `backups/issue80-gas/`. Use this candidate for #67; older paths and test counts below are historical. No deployment or online Apps Script change.
 
 
