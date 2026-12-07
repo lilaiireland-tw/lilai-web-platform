@@ -6,6 +6,7 @@ import { baseline, platformConfig, backendConfig, scriptPath, api, github,
   run, save, read, capture, assertSource, assertInfrastructure, assertCiRun, uploadedVersion,
   assertAttributionRelease, assertVersionBinding } from "./lib.mjs";
 import { preflightSmoke, publicSmoke, bindingSmoke } from "./smoke.mjs";
+import { withPlatformSecrets, assertPlatformSecrets } from "./platform-secrets.mjs";
 
 const directory = ".cloudflare/release";
 const first = process.env.RELEASE_MODE === "first-cutover";
@@ -101,15 +102,18 @@ async function deploy(name, config, env = []) {
   samePair(current, expected);
   const output = `${directory}/${name}-upload.ndjson`;
   writeFileSync(output, "");
-  run(["versions", "upload", "--config", config, ...env,
+  const upload = (secrets = []) => run(["versions", "upload", "--config", config, ...env, ...secrets,
     ...(name === baseline.backend ? ["--var", `ATTRIBUTION_RELEASE:${attributionRelease}`] : []),
     "--keep-vars", "--message", message],
     { WRANGLER_OUTPUT_FILE_PATH: resolve(output) });
+  if (name === baseline.platform) withPlatformSecrets(file => upload(["--secrets-file", file]));
+  else upload();
   const version = uploadedVersion(readFileSync(output, "utf8"), name);
   const uploaded = await api(`${scriptPath(name)}/versions/${version}`);
   assert.equal(uploaded.id, version);
   assert.equal(uploaded.annotations?.["workers/message"], message, "Uploaded version does not match commit/run");
   if (name === baseline.backend) assertVersionBinding(uploaded, "ATTRIBUTION_RELEASE", attributionRelease);
+  if (name === baseline.platform) assertPlatformSecrets(uploaded);
   // Activation only. Never invoke deploy (which reconciles Routes/Consumers/Cron).
   await api(`${scriptPath(name)}/deployments`, {
     strategy: "percentage", versions: [{ version_id: version, percentage: 100 }],
