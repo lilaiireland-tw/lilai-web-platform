@@ -40,6 +40,7 @@ jobs:
       EVENTS_INCLUDE_DRAFTS: 'false'
       NEXT_TELEMETRY_DISABLED: '1'
       WRANGLER_SEND_METRICS: 'false'
+      NEXT_PUBLIC_ATTRIBUTION_RELEASE: ${{ vars.NEXT_PUBLIC_ATTRIBUTION_RELEASE }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       RELEASE_MODE: ${{ inputs.mode }}
       COMPATIBILITY_APPROVED: ${{ inputs.compatibility_approved }}
@@ -104,7 +105,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: production-results
-          path: .cloudflare/release/*.json
+          path: |
+            .cloudflare/release/*.json
+            .next/attribution-entry/*
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 90
