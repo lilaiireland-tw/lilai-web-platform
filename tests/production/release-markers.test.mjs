@@ -26,13 +26,24 @@ test("compiled public marker authorizes only the approved release and current pu
   assert.match(builder, /run\("node_modules\/tsx\/dist\/cli.mjs", \["scripts\/build-attribution-entry.ts"\]\)/);
 });
 
-test("the production release requires the same approved marker and verifies the uploaded Signup binding", () => {
+test("the production release requires the same approved marker and verifies the uploaded Signup binding", (t) => {
+  const inheritedMarker = process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE;
+  t.after(() => {
+    if (inheritedMarker === undefined) delete process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE;
+    else process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE = inheritedMarker;
+  });
+  delete process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE;
   const history = readFileSync("src/lib/analytics/attribution-history.ts", "utf8");
   assert.match(history, new RegExp(`ATTRIBUTION_POLICY_VERSION = "${approvedAttributionRelease}"`));
   assert.equal(assertAttributionRelease(approvedAttributionRelease), approvedAttributionRelease);
   for (const marker of [undefined, "", "disabled", "agreement-reference.v1", "other"]) {
     assert.throws(() => assertAttributionRelease(marker));
   }
+  assert.throws(() => assertAttributionRelease());
+  process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE = "other";
+  assert.throws(() => assertAttributionRelease());
+  process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE = approvedAttributionRelease;
+  assert.equal(assertAttributionRelease(), approvedAttributionRelease);
   assert.doesNotThrow(() => assertVersionBinding({ resources: { bindings: [
     { name: "ATTRIBUTION_RELEASE", type: "plain_text", text: approvedAttributionRelease },
   ] } }, "ATTRIBUTION_RELEASE", approvedAttributionRelease));
