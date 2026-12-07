@@ -1,5 +1,7 @@
 # #67 Alex／Arsha及真實環境驗收矩陣
 
+Phase B 的逐步批准、唯讀指令與單一發布順序見 [操作準備](release-67-phase-b.md)；先解除該文件的停收／Router／secrets／baseline 停止點，再使用下列 M 矩陣。以下歷史本地及人工驗收狀態不因 PR90 合併而自動改為正式 PASS。
+
 全部項目目前 **NOT RUN（最終候選真實環境）**。本地結果另見[驗證紀錄](release-67-validation.md)，不得用mock、舊PR77單筆、CI或勾選本清單取代實際證據。部署／真收件／Google觀測／正式資料處置均依[操作卡](release-67-runbook.md)另經Alex批准；未批准不操作。沿用現有資源可行，但須指定窗口、受控TEST收件者、允許副作用及回復，不能把共用Google資源稱完全隔離。
 
 每筆受限驗收記錄須有：caseRef、Requirement ID、精確main／Worker／GAS Head／Web App version／WP artifact Hash／policy revision、裝置瀏覽器與寬度、UTC、批准參照、前置條件、預期與實際、去識別證據索引、submissionId／ST／jobId關聯、殘留副作用／停止／回復、操作者與審核人。真實ID、收件者、私人連結只留受限本機；PR只放結果摘要。標記PASS／FAIL／BLOCKED／NOT RUN，不用「大致完成」。
