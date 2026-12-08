@@ -1,5 +1,5 @@
 {
-  "audited_at": "2026-11-23",
+  "audited_at": "2026-12-08",
   "account_id": "622900d9297cd7c09cad966aaae64617",
   "zone_id": "2cabb0ba90198b8d4a88a58e5bc6c757",
   "legacy_commit": "8b47338f89834805d2197f1cf3607c49f10b6c71",
@@ -9,7 +9,7 @@
   "versions": {
     "lilai-web-platform-production": "81dfa3b4-c739-4f1c-ae87-9d11c547dc2c",
     "site-creator-vinext-starter": "02a78b7f-f5fc-4e9c-b006-bd09b66172fc",
-    "lilai-web-platform-router": "88455f24-219b-4ecb-add5-17c5e029a92d"
+    "lilai-web-platform-router": "22fff086-afaa-47f7-96d3-159477c41fc5"
   },
   "database_id": "d7b4209c-fce2-4f0d-9b18-3f19c183b430",
   "database_name": "lilai-applications-production",
@@ -59,10 +59,22 @@
       "id": 2,
       "name": "0002_add_application_reference_codes.sql",
       "applied_at": "2026-08-27 07:36:50"
+    },
+    {
+      "id": 3,
+      "name": "0003_add_submission_attribution.sql",
+      "applied_at": "2026-12-07 23:32:02"
+    },
+    {
+      "id": 4,
+      "name": "0004_add_attribution_history.sql",
+      "applied_at": "2026-12-07 23:32:02"
     }
   ],
   "migration_hashes": {
     "0001_create_application_tables.sql": "486397484adbc540fcdaba35737652f19e4c6c4245c49116c0633b597801bdac",
-    "0002_add_application_reference_codes.sql": "dae062ff8b0893e8e6a41bba3d8324fb8c7bfc1fe698e04a0f0c9c99053bfdab"
+    "0002_add_application_reference_codes.sql": "dae062ff8b0893e8e6a41bba3d8324fb8c7bfc1fe698e04a0f0c9c99053bfdab",
+    "0003_add_submission_attribution.sql": "843b16f5e5cfd0052ee54f034122ef2ca04748e5c4b25825abd60323e2148bea",
+    "0004_add_attribution_history.sql": "0a3bc35a15f52958e7ab1f447039dad1a635bdadaa5a21a60b301bf2bfb4f4da"
   }
 }

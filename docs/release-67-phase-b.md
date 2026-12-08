@@ -1,5 +1,58 @@
 # #67 Phase B：正式盤點與逐步發布準備
 
+## 2026-12-08 已批准執行結果：最終 Baseline 證據
+
+本節為最新實際結果，優先於下方保留的 12/07 歷史提案及 NOT QUERIED 狀態。Alex 已分別批准 D1 備份／migration、Router upload、Router activation 及本次 baseline PR；未批准 Platform／Signup 發布或 main 合併。#67 保持 open。
+
+### Router activation 與正式環境
+
+| 項目 | 實際證據（UTC） |
+| --- | --- |
+| Router source | 獨立固定 `9c1b6662a15b3c359139cdde809cd61f06c8c792`；不依賴最終 main SHA |
+| Config SHA-256 | `f5f3719c502ade24adf05ab04e0a94b842122a49e0898870919d3f71ef57c4cb`（已審核 Windows checkout bytes） |
+| Bundle SHA-256 | `c48e51a40641a763384d2f16cf81a0676dc8bc627ee58c83a7b6407c96bcbf1a`；Wrangler 4.171.0 實際 upload 輸出與先前 dry-run 相同 |
+| 舊版／Router 回滾目標 | `88455f24-219b-4ecb-add5-17c5e029a92d`；activation 前後 GET version 均可取得，未執行 rollback |
+| 單次 upload | 新 version `22fff086-afaa-47f7-96d3-159477c41fc5`，created_on `2026-12-08T00:41:17.15464Z` |
+| Version annotation | `git:9c1b6662a15b3c359139cdde809cd61f06c8c792;issue:67;role:router`；GET 核對 PASS |
+| Activation | deployment `519d225b-093f-482a-a709-24843615654b`，created_on `2026-12-08T01:06:17.371374Z`；message `issue67-approved-router-activation` |
+| Active 核對 | `2026-12-08T01:06:45.905Z`：指定新 Router 單一 version、100% |
+| Runtime／binding | `2026-10-07`、`nodejs_compat`、standard；唯一 `PLATFORM → lilai-web-platform-production`（production），與舊版相同 |
+| Platform active | `81dfa3b4-c739-4f1c-ae87-9d11c547dc2c`，100%，未發布 |
+| Signup active | `02a78b7f-f5fc-4e9c-b006-bd09b66172fc`，100%，未發布；仍無 PLATFORM binding，符合 first-cutover 前提 |
+
+Alex 已人工取得並審核舊 live bundle：缺少三條 Consult API 規則，其餘 routing／WordPress fallback／dispatch／PLATFORM binding 與舊 repository 邏輯一致；接受歷史 live commit SHA 無法追認的剩餘風險。不將 `legacy_commit` 當作該 Router 來源，也未另行下載 live 原碼。
+
+Activation 前後：既有四條 Routes、Router binding／runtime、三 Worker active versions（僅 Router 按批准改變）、Cron、Queue／DLQ 設定、exposure 及空 custom domains 均核對無漂移。Signup DB／queue producer／十個 secret binding 名稱與 type、rate limit 76082801/30/60、Cron `*/10 * * * *` 保持既有盤點值；Platform ASSETS binding 保留。Queue consumer 仍為 Signup、batch 5／wait 5000ms／retries 5／delay 60，DLQ 無 producer／consumer。`versions deploy` 正常同步 config 的非版本設定（logpush false、observability enabled／head sampling 1）；沒有執行 triggers deploy、Routes／DNS／Secrets 修改。
+
+純 GET 前後比對於 `2026-12-08T01:06:51.481Z` PASS：首頁 `/`、`/consult`、`/language-school-signup/`、公開文章 `/dublin-airport-guide/`、`/cart/`、`/wp-json/`、`/robots.txt`、`/sitemap_index.xml` 全部 HTTP 200；空購物車 `/checkout/` 仍 302 至 `/cart/` 後 200。五個代表性靜態資產（Platform JS/CSS、Signup JS/CSS、WordPress CSS）均 200 且非 HTML；前後 status／content-type／redirect／final path 相同。未執行頁面 JS、提交表單、建立訂單或觸發 Email。Queue／DLQ 於 `01:06:52.245Z`／`01:06:53.038Z` backlog count／bytes 均 0。
+
+### 已完成的 D1 驗收（本輪未重新操作）
+
+Identity：`lilai-applications-production`／`d7b4209c-fce2-4f0d-9b18-3f19c183b430`／binding DB；account 沿用 baseline，與實際 Signup binding 一致。
+
+| ID | 真實 migration history | applied_at（UTC） |
+| --- | --- | --- |
+| 1 | `0001_create_application_tables.sql` | `2026-08-24 18:20:26` |
+| 2 | `0002_add_application_reference_codes.sql` | `2026-08-27 07:36:50` |
+| 3 | `0003_add_submission_attribution.sql` | `2026-12-07 23:32:02` |
+| 4 | `0004_add_attribution_history.sql` | `2026-12-07 23:32:02` |
+
+四檔 LF migration hashes 已與 [validation 清冊](release-67-validation.md) 比對並固定於 [baseline](../cloudflare/production-baseline.json)，未改 SQL／舊 history。備份 93,209 bytes，SHA-256 `389c47251284d81e9c294d6252900ec176e280376a66fe51decfa9cb1436d7c1`；受限本地完整還原、integrity_check=ok、FK=0，未上傳備份／客戶資料。
+
+正式唯讀最終驗收 `2026-12-07T23:41:00.090Z`：quick_check=ok、foreign_key_check=0；17 個可查 schema objects 的完整 DDL／CHECK／defaults／trigger／columns／indexes（含 autoindex、sort／collation）／FK 與既有本地預期結構相同。`_cf_KV` 僅列 metadata，不查保留表內容。完整 sqlite_master JSON SHA-256 `6f8a800eaad196490161b90924144d3e5b5f266a2d8e65a365d95bf676e197dc`。
+
+新增七欄 `discovery_channels_json`、`discovery_other`、`gbraid`、`wbraid`、`source_captured_at`、`attribution_status`、`attribution_history_json` 均 TEXT／nullable／無 default。以備份既有 ID 做聚合核對：33 筆歷史 applications 全在、七欄全 NULL、33 個唯一 reference／無 NULL、next_value 34；99 筆歷史 jobs 全在且分類未變（internal_email dead_letter 4／succeeded 29，student_email dead_letter 4／succeeded 29，notion_sync succeeded 33），新 applications／jobs 均 0。未重送或刪除 dead_letter。這是 membership／schema／聚合完整性驗證，不宣稱逐欄客戶內容比對。
+
+前次遠端 integrity_check 收到 HTTP 400／7500；原腳本未保存完整 error message，無法追認 SQLITE_AUTH。依 [官方支援清單](https://developers.cloudflare.com/d1/sql-api/sql-statements/#pragma-quick_check) 改用 quick_check 後 PASS，未重試不支援的 PRAGMA；本地 integrity_check PASS 保留。
+
+### 發布邊界
+
+本次只更新固定 baseline、此既有證據文件與受影響測試；發布器／workflow／安全斷言不變。仍使用 **first-cutover**，不建立／偽造 production-verified predecessor。最終 main 必須包含人工審核合併的本 PR 並通過同 SHA CI；之後另批 Production Deploy，重新捕捉「舊 Platform＋舊 Signup＋新 Router＋四檔 migrations」的 before。發布失敗使用該新 run 的 before，不能沿用舊兩檔 history／舊 Router artifact。
+
+Router 已增加三條 Consult API 分流，但現行舊 Platform 尚無新 API；本次沒有以 API 404 推論分流結果。完整 API／真實前後端／瀏覽器與 Google 驗收留待協調發布；GAS Web App 由 Alex 在切換窗口操作。Cloudflare Assets Upload **10013 仍未證明修復**。未修改 GAS／D1／Secrets、部署 Platform／Signup、合併 develop／main 或關閉 #67。
+
+## 12/07 歷史提案（以下狀態以最新證據節為準）
+
 日期：2026-12-07。基準為 PR90 合入後 `origin/develop` **13faf6bf4c835048db78f99ed86d1fff876ed4e2**；`origin/main` **32e962917a20145d63dc4cf07edbc572f7d2a33d**。這是操作提案，不是正式環境 PASS。只查 GitHub、本機與已存在的部署證據；未呼叫 Cloudflare、GAS、WP、Google 正式服務，未存線上 Head，未部署／migration／restore。#67 保持 open。
 
 本文件將 [final acceptance](release-67-final-acceptance.md)、[validation](release-67-validation.md)、[runbook](release-67-runbook.md)、[人工矩陣](release-67-manual-acceptance.md)、[#84](production-infrastructure-84.md) 具體化。**後續執行以本文件的單一順序為準**；原 R／M／B 編號及驗收要求保留。舊 runbook S09–S10 並非本輪改 Head／secret 的授權。
