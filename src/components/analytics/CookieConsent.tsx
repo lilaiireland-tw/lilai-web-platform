@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ACCEPTED_PREFERENCES,
   CONSENT_CHANGE_EVENT,
@@ -18,6 +18,9 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
   const [customize, setCustomize] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const [preferences, setPreferences] = useState<ConsentPreferences>({ ...REJECTED_PREFERENCES });
 
   useEffect(() => {
@@ -29,29 +32,50 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
       setOpen(true);
     }
     setReady(true);
-    const reopen = () => { setOpen(true); setCustomize(true); };
+    const reopen = () => {
+      opener.current = document.activeElement as HTMLElement | null;
+      setPreferences(readCurrentConsentCookie(document.cookie) ?? { ...REJECTED_PREFERENCES });
+      setSaveError(false);
+      setOpen(true);
+      setCustomize(true);
+    };
     window.addEventListener(CONSENT_OPEN_EVENT, reopen);
     return () => { window.removeEventListener(CONSENT_OPEN_EVENT, reopen); stopGoogle(); };
   }, [productionDeployment]);
+
+  useEffect(() => {
+    if (open && customize) panel.current?.focus();
+  }, [open, customize]);
 
   function save(preferencesToSave: ConsentPreferences) {
     const normalized: ConsentPreferences = {
       ...preferencesToSave,
       personalization: preferencesToSave.advertising && preferencesToSave.personalization,
     };
-    saveConsentCookie(document, normalized);
+    try {
+      saveConsentCookie(document, normalized);
+      const saved = readCurrentConsentCookie(document.cookie);
+      if (!saved || saved.analytics !== normalized.analytics || saved.advertising !== normalized.advertising || saved.personalization !== normalized.personalization) {
+        setSaveError(true);
+        return;
+      }
+    } catch {
+      setSaveError(true);
+      return;
+    }
     window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
     setPreferences(normalized);
     setCustomize(false);
     setOpen(false);
+    setSaveError(false);
+    opener.current?.focus();
   }
 
-  if (!ready) return null;
-  if (!open) return <div className={styles.positioner}><button type="button" className={styles.reopen} onClick={() => { setOpen(true); setCustomize(true); }}>Cookie 設定</button></div>;
+  if (!ready || !open) return null;
 
   return (
     <div className={styles.positioner}>
-      <section className={styles.panel} aria-labelledby="lilai-cookie-title" aria-describedby="lilai-cookie-description">
+      <section ref={panel} tabIndex={-1} className={styles.panel} aria-labelledby="lilai-cookie-title" aria-describedby="lilai-cookie-description">
         <h2 id="lilai-cookie-title">Cookie 與隱私設定</h2>
         <p id="lilai-cookie-description">
           我們使用必要的網站功能及經你同意的分析、廣告量測與個人化設定。
@@ -77,6 +101,7 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
             </label>
           </fieldset>
         )}
+        {saveError && <p role="alert">無法儲存 Cookie 偏好，請允許此網站使用 Cookie 後再試。你的選擇尚未成功儲存。</p>}
         <div className={styles.actions}>
           <button type="button" className={styles.secondary} onClick={() => save({ ...REJECTED_PREFERENCES })}>拒絕非必要</button>
           {customize ? (

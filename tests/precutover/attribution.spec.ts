@@ -23,7 +23,7 @@ test.beforeAll(() => {
 });
 
 // Approved-purpose behavior uses synthetic documents on loopback, never a production enable switch.
-for (const width of [375, 1440]) test.describe(`${width}px`, () => {
+for (const width of [390, 1440]) test.describe(`${width}px`, () => {
   test.use({ viewport: { width, height: 900 } });
   test("manual entry uses the shared consent UI, preserves legacy evidence, supports reject and withdrawal", async ({ page, context }) => {
     const errors: string[] = [];
@@ -34,14 +34,14 @@ for (const width of [375, 1440]) test.describe(`${width}px`, () => {
       const path = new URL(route.request().url()).pathname;
       if (path === "/entry.js") await route.fulfill({ contentType: "application/javascript", body: readFileSync(".next/attribution-entry/attribution-entry.js", "utf8") });
       else if (path === "/entry.css") await route.fulfill({ contentType: "text/css", body: readFileSync(".next/attribution-entry/attribution-entry.css", "utf8") });
-      else if (route.request().resourceType() === "document") await route.fulfill({ contentType: "text/html", body: '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/entry.css"><h1>WordPress manual entry fixture</h1><a href="/consult">Assessment fixture</a><script type="module" src="/entry.js"></script>' });
+      else if (route.request().resourceType() === "document") await route.fulfill({ contentType: "text/html", body: '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/entry.css"><h1>WordPress manual entry fixture</h1><a href="/consult">Assessment fixture</a><footer><a href="/agreement/">隱私權政策</a><button type="button" onclick="window.dispatchEvent(new Event(&quot;lilai:consent-open&quot;))">Cookie 設定</button></footer><script type="module" src="/entry.js"></script>' });
       else await route.fallback();
     });
     await page.goto("https://localhost:3100/wordpress-article/?utm_source=google&gclid=synthetic");
     await page.getByRole("button", { name: "自訂設定", exact: true }).click();
     expect(await page.evaluate(() => document.cookie)).toContain("lilai_consent_v1=v1.111");
     await expect(page.getByText(/Cookie 授權與瀏覽器來源歷史各保存 180 天/)).toBeVisible();
-    await expect(page.getByRole("link", { name: "隱私權政策", exact: true })).toHaveAttribute("href", "/agreement/");
+    await expect(page.locator("section").getByRole("link", { name: "隱私權政策", exact: true })).toHaveAttribute("href", "/agreement/");
     await expect(page.getByRole("checkbox", { name: /^網站分析/ })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: /^廣告量測/ })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: /^個人化廣告/ })).toBeVisible();
@@ -54,6 +54,7 @@ for (const width of [375, 1440]) test.describe(`${width}px`, () => {
     await page.getByRole("button", { name: "Cookie 設定", exact: true }).click();
     await page.getByRole("button", { name: "拒絕非必要", exact: true }).click();
     await page.reload();
+    await expect(page.locator("#lilai-shared-consent > *")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Cookie 設定", exact: true })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("lilai_attribution_v1"))).toBeNull();
     await page.getByRole("button", { name: "Cookie 設定", exact: true }).focus();
