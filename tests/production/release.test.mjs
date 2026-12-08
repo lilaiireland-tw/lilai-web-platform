@@ -45,12 +45,13 @@ test("applied migrations cannot be edited; split deployments stop releases", () 
   const hashes = migrationHashes();
   assert.equal(hashes["0003_add_submission_attribution.sql"], "843b16f5e5cfd0052ee54f034122ef2ca04748e5c4b25825abd60323e2148bea");
   assert.equal(hashes["0004_add_attribution_history.sql"], "0a3bc35a15f52958e7ab1f447039dad1a635bdadaa5a21a60b301bf2bfb4f4da");
-  for (const [name, hash] of Object.entries(baseline.migration_hashes)) assert.equal(hashes[name], hash);
-  assert.deepEqual(Object.keys(hashes), [...Object.keys(baseline.migration_hashes), "0003_add_submission_attribution.sql", "0004_add_attribution_history.sql"]);
-  // #84 must approve the exact new history; #79 deliberately cannot pass the release gate.
-  assert.throws(() => assertMigrations(baseline.migrations, hashes), /release cannot apply schema changes/);
+  assert.deepEqual(hashes, baseline.migration_hashes);
+  assertMigrations(baseline.migrations, hashes);
+  assert.throws(() => assertMigrations(baseline.migrations, { ...hashes, "0004_add_attribution_history.sql": "edited" }), /release cannot apply schema changes/);
+  assert.throws(() => assertMigrations(baseline.migrations, { ...hashes, "0005_unapproved.sql": "new" }), /release cannot apply schema changes/);
   assert.throws(() => assertMigrations(baseline.migrations, {}));
-  assert.throws(() => assertMigrations([...baseline.migrations, { id: 3, name: "0003_add_submission_attribution.sql", applied_at: "synthetic" }], hashes));
+  assert.throws(() => assertMigrations(baseline.migrations.slice(0, 2), hashes));
+  assert.throws(() => assertMigrations([...baseline.migrations, { id: 5, name: "0005_unapproved.sql", applied_at: "synthetic" }], hashes));
   assert.throws(() => assertMigrations(baseline.migrations.map(row => ({ ...row, applied_at: "synthetic" })), baseline.migration_hashes));
   assert.equal(activeVersion({ deployments: [{ versions: [{ version_id: "v1", percentage: 100 }] }] }), "v1");
   assert.throws(() => activeVersion({ deployments: [{ versions: [{ percentage: 50 }, { percentage: 50 }] }] }));
