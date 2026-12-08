@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-08",
+  "method": "Native Chrome accessibility and screenshot inspection of the existing official authenticated session; account details omitted",
+  "site": "https://lilaiireland.com/consult/",
+  "candidateDeployed": false,
+  "initialObservation": {
+    "service": "https://tagassistant.google.com/",
+    "extensionInstalled": true,
+    "connection": "disconnected",
+    "tagsFound": 0,
+    "error": "Connection timeout for /consult/",
+    "warning": "Container loaded by an event sent to a destination cannot be fully debugged; link the destination in tag configuration"
+  },
+  "retryObservation": {
+    "actions": ["Retry", "Open your website in a new window"],
+    "openedProductionPath": "/consult?gtm_debug=<official-generated-signal>",
+    "tagAssistantTabTitle": "Tag Assistant [connected]",
+    "destinationIdsInspected": false,
+    "consentAndHitsInspected": false,
+    "googleBackendReceiptInspected": false,
+    "limitation": "Automatic approval review rejected switching back to the diagnostic tab twice because it judged the tab index uncertain and potentially a production form control. UI actions stopped."
+  },
+  "productionFormsFilledOrSubmitted": false,
+  "googleAccountSettingsChanged": false,
+  "result": "Baseline observation only; not candidate acceptance or proof of restored collection"
+}

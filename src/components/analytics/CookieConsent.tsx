@@ -63,6 +63,8 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
       setSaveError(true);
       return;
     }
+    // Wake other tabs immediately; never store the preferences or form values here.
+    try { window.localStorage.setItem("lilai:consent-change", String(Date.now())); } catch { /* Runtime also polls the cookie. */ }
     window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
     setPreferences(normalized);
     setCustomize(false);

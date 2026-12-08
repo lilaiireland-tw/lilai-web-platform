@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
+import { googleScript } from "../google-basic-consent/vendor";
 import { test, expect, type Page } from "@playwright/test";
 const origin="https://lilaiireland.com";
 async function commands(page:Page) {
-  return page.evaluate(()=>Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe[data-google-purpose]')).flatMap(frame=>(frame.contentWindow?.dataLayer??[]).map(c=>Array.from(c as IArguments)))) as Promise<[string,string,Record<string,unknown>][]>;
+  return page.evaluate(()=>(window.dataLayer??[]).map(c=>Array.from(c as IArguments))) as Promise<[string,string,Record<string,unknown>][]>;
 }
 for(const intent of ["direct_application","consultation"] as const) test(`Signup ${intent}: valid ACK IDs, invalid ACK, retries and both purposes`,async({page})=>{
+  const google:string[]=[];
   const writes:{body:any;key:string}[]=[];
   let valid=false;
   await page.context().addCookies([{name:"lilai_consent_v1",value:"v2.110",url:origin}]);
@@ -16,7 +19,11 @@ for(const intent of ["direct_application","consultation"] as const) test(`Signup
     } else if(url.hostname==="challenges.cloudflare.com") await route.fulfill({contentType:"application/javascript",body:`window.turnstile={render(container,options){window.fixtureCallback=options.callback;setTimeout(()=>options.callback('fixture-token'),0);return 'fixture'},remove(){},reset(){setTimeout(()=>window.fixtureCallback('fixture-token'),0)}};window.dispatchEvent(new Event('load'));`});
     else if(url.hostname==="lilaiireland.com") {
       const response=await route.fetch({url:`http://127.0.0.1:3101${url.pathname}${url.search}`,maxRedirects:0});await route.fulfill({response});
-    } else await route.fulfill({contentType:"application/javascript",body:""});
+    } else {
+      const script=googleScript(url);
+      if(script!==undefined) await route.fulfill({contentType:"application/javascript",body:script});
+      else {google.push(request.url()+(request.postData()??""));await route.abort();}
+    }
   });
   await page.goto(`${origin}/language-school-signup/?intent=${intent}#direct-application-form`);
   await page.locator("#chineseName").fill("Synthetic Private Name");
@@ -40,6 +47,13 @@ for(const intent of ["direct_application","consultation"] as const) test(`Signup
   const recorded=await commands(page),event=recorded.find(c=>c[1]===(intent==="consultation"?"consultation_request_submit":"direct_application_submit"))!;
   expect(event[2].submission_id).toBe("ST-888001");expect(event[2].service_type).toBe(intent);
   expect(recorded.find(c=>c[1]==="conversion")![2]).toMatchObject({transaction_id:`${intent}:ST-888001`,send_to:intent==="consultation"?"AW-17610996814/b4bzCNrO-u0cEM74yc1B":"AW-17610996814/MeKhCKz2-e0cEM74yc1B"});
+  if(process.env.GOOGLE_TAG_FIXTURE_DIR) {
+    await page.waitForTimeout(6500);
+    expect(google.some(hit=>hit.includes("en="+(intent==="consultation"?"consultation_request_submit":"direct_application_submit")) && hit.includes("ep.submission_id=ST-888001"))).toBe(true);
+    expect(google.some(hit=>hit.includes("label="+(intent==="consultation"?"b4bzCNrO-u0cEM74yc1B":"MeKhCKz2-e0cEM74yc1B")) && hit.includes("oid="+encodeURIComponent(intent+":ST-888001")))).toBe(true);
+    expect(google.join(" ")).not.toMatch(/private%40|private@example|Synthetic%20Private|0900000000|attributionHistory|user_data|em=tv/);
+    expect(google.join(" ")).not.toContain(createHash("sha256").update("private@example.test").digest("hex"));
+  }
   expect(writes).toHaveLength(2);expect(writes[1].key).toBe(writes[0].key);
   expect(JSON.stringify(recorded)).not.toMatch(/private@example|Synthetic Private|0900000000|consultationGoal|decisionStage/);
 });

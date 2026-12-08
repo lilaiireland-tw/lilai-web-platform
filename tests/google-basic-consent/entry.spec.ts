@@ -12,7 +12,6 @@ async function installFixture(page: Page, footer: "WP" | "Next/Signup" = "WP") {
       "/entry.css": ".next/attribution-entry/attribution-entry.css",
       "/footer.js": ".next/issue96/footer.js",
       "/footer.css": ".next/issue96/footer.css",
-      "/assets/google-measurement.html": ".next/attribution-entry/google-measurement.html",
     };
     const asset = assets[url.pathname];
     if (asset) return route.fulfill({ contentType: asset.endsWith(".js") ? "application/javascript" : asset.endsWith(".css") ? "text/css" : "text/html", body: readFileSync(asset, "utf8") });
@@ -48,11 +47,11 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
         await noFloatingUi(page);
         const expected = choice === "接受全部" ? "v2.111" : choice === "自訂" ? "v2.100" : "v2.000";
         expect((await page.context().cookies()).find(cookie => cookie.name === "lilai_consent_v1")?.value).toBe(expected);
-        await expect(page.locator("iframe")).toHaveCount(choice === "接受全部" ? 2 : choice === "自訂" ? 1 : 0);
+        await expect(page.locator("#lilai-google-gtag")).toHaveCount(Number(expected !== "v2.000"));
         if (choice !== "拒絕非必要") await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lilai_attribution_v1") ?? "null")?.touches?.length)).toBe(1);
         await page.evaluate(() => { const script = document.createElement("script"); script.type = "module"; script.src = "/entry.js?duplicate"; document.body.append(script); });
         await expect(page.locator("#lilai-shared-consent")).toHaveCount(1);
-        await expect(page.locator("iframe")).toHaveCount(choice === "接受全部" ? 2 : choice === "自訂" ? 1 : 0);
+        await expect(page.locator("#lilai-google-gtag")).toHaveCount(Number(expected !== "v2.000"));
         await page.reload();
         await expect(settings(page)).toBeVisible();
         await noFloatingUi(page);

@@ -1,5 +1,11 @@
 # #67 Phase B：正式盤點與逐步發布準備
 
+> Issue #106 candidate supersedes the iframe runtime and its HTML asset contract.
+> Use [the #106 architecture, blockers and acceptance runbook](google-tag-106.md).
+> Current shared-entry builds contain JS/CSS/manifest only; old frame hashes below
+> are historical rollback evidence, not required new-build assets. No release is
+> approved until the #106 privacy and real Google acceptance gates pass.
+
 ## 2026-12-08 已批准執行結果：最終 Baseline 證據
 
 本節為最新實際結果，優先於下方保留的 12/07 歷史提案及 NOT QUERIED 狀態。Alex 已分別批准 D1 備份／migration、Router upload、Router activation 及本次 baseline PR；未批准 Platform／Signup 發布或 main 合併。#67 保持 open。

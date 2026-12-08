@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import ts from "typescript";
 
@@ -11,6 +11,8 @@ async function main() {
     }).outputText.replace(/^export /gm, "");
   assert.ok(!/^import |^export /m.test(gas));
   writeFileSync("scripts/gas/attribution-history.js", gas);
+  // Retire the obsolete generated frame even when rebuilding an existing checkout.
+  rmSync(".next/attribution-entry/google-measurement.html", { force: true });
   // esbuild is already installed by tsx; no new dependency or deployment step.
   const result = await build({
     entryPoints: ["src/integrations/attribution-entry.tsx"],
@@ -26,9 +28,7 @@ async function main() {
     metafile: true,
   });
   const outputs = Object.keys(result.metafile!.outputs);
-  const runtimePath = ".next/attribution-entry/google-measurement.html";
-  writeFileSync(runtimePath, readFileSync("public/assets/google-measurement.html", "utf8").replace(/\r\n/g, "\n"));
-  outputs.push(runtimePath);
+  assert.equal(outputs.length, 2, "Shared entry contains only JS/CSS; no measurement frame");
   assert.ok(outputs.some(path => path.endsWith("attribution-entry.js")));
   assert.ok(outputs.some(path => path.endsWith("attribution-entry.css")));
   assert.ok(Object.keys(result.metafile!.inputs).some(path => path.endsWith("analytics/attribution.ts")));

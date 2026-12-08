@@ -1,5 +1,11 @@
 # WordPress／Signup：統一發布接入
 
+> Issue #106 candidate supersedes the iframe runtime and its HTML asset contract.
+> Use [the #106 architecture, blockers and acceptance runbook](google-tag-106.md).
+> Current shared-entry builds contain JS/CSS/manifest only; old frame hashes below
+> are historical rollback evidence, not required new-build assets. No release is
+> approved until the #106 privacy and real Google acceptance gates pass.
+
 本候選未上傳、未部署、未修改正式 WordPress／routing／Worker。已核准參數固定為 Cookie v2／180 天、browser touch 180 天、raw Click ID 90 天及 First／Last Tagged／History。完整契約、受控啟用 marker、GAS／bundle hash、migration 交接見 [#79](submission-attribution-79.md)。政策選項不再待定；實際公開政策、處理依據、第三方與發布授權證據仍須 #67 留存。
 
 ## 本地產生同一份 JS／CSS

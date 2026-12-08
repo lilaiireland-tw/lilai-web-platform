@@ -1,5 +1,11 @@
 # Consult／Signup GA4 驗收
 
+> Issue #106 candidate supersedes the iframe runtime and its HTML asset contract.
+> Use [the #106 architecture, blockers and acceptance runbook](../google-tag-106.md).
+> Current shared-entry builds contain JS/CSS/manifest only; old frame hashes below
+> are historical rollback evidence, not required new-build assets. No release is
+> approved until the #106 privacy and real Google acceptance gates pass.
+
 最新規格、目的矩陣、成功識別碼與 Google 後台操作見 [#80 runbook](../google-basic-consent-80.md)，取代先前單一 AW loader／v1 Google consent／原生完整 URL-referrer 敘述。
 
 既有 consult_form_start、consult_step_view、consult_step_complete、consult_validation_error、consult_submit_attempt、consult_submit_success 保留。step_number 限 1–5，各階段 view／complete 不重複；attempt 允許明確重試。GA4 只在 analytics v2 送出，Ads 只在 advertising v2 送出。

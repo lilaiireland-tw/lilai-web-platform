@@ -1,5 +1,11 @@
 # Cookie v2／Google Basic Consent Mode
 
+> Issue #106 candidate supersedes the iframe runtime and its HTML asset contract.
+> Use [the #106 architecture, blockers and acceptance runbook](../google-tag-106.md).
+> Current shared-entry builds contain JS/CSS/manifest only; old frame hashes below
+> are historical rollback evidence, not required new-build assets. No release is
+> approved until the #106 privacy and real Google acceptance gates pass.
+
 目前候選行為與完整授權矩陣以 [#80 runbook](../google-basic-consent-80.md) 為準；取代先前 Advanced Consent Mode、v1 Google 自動恢復及政策待核准敘述。
 
 - Cookie v2／180 天已核准；v1 不升級新用途。

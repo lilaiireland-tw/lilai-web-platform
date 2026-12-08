@@ -17,7 +17,7 @@ for (const analytics of [false, true]) for (const advertising of [false, true]) 
   browser.document.cookie = "lilai_consent_v1=v1.111";
   assert.equal(sendGoogleEvent("analytics", "test", {}, browser), false);
 }
-for (const path of ["/api/consult/unsubscribe?token=secret", "/wp-json/wp/v2/posts", "/my-account", "/students/jane-smith", "/private-token", "/checkout/order", "/consult/%40private.example"]) {
+for (const path of ["/?s=private", "/?p=123", "/?page_id=123", "/consult?preview=true", "/?rest_route=/private", "/api/consult/unsubscribe?token=secret", "/wp-json/wp/v2/posts", "/my-account", "/students/jane-smith", "/private-token", "/checkout/order", "/consult/%40private.example"]) {
   assert.equal(googlePageContext(`https://lilaiireland.com${path}`), null, path);
 }
 for (const path of ["/consult?email=private%40example.test&utm_source=google", "/consult#secret", "/consult?utm_campaign=private%40example.test", "/consult?unknown=secret", "/2026/12/公開文章/?fbclid=unknown"]) {
