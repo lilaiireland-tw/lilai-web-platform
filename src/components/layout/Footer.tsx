@@ -1,5 +1,7 @@
 import { contactNavigation, footerNavigation, policyNavigation, serviceNavigation } from "@/config/navigation";
 import { Brand } from "./Brand";
+import { CookieSettingsButton } from "@/components/analytics/CookieSettingsButton";
+import { isProductionDeployment } from "@/lib/deployment";
 import { Navigation } from "./Navigation";
 import styles from "./layout.module.css";
 
@@ -15,6 +17,7 @@ export function Footer() {
       <div className={`ds-container ds-container--wide ${styles.footerBottom}`}>
         <small>© {new Date().getFullYear()} 哩來愛爾蘭 Lilai Ireland</small>
         <Navigation links={policyNavigation} label="相關政策" />
+        {isProductionDeployment() ? <CookieSettingsButton className={styles.cookieSettings} /> : null}
       </div>
     </footer>
   );

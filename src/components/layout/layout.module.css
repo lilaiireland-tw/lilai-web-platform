@@ -45,6 +45,9 @@
 .footer p { margin: 12px 0 0; }
 .footer a:hover { color: var(--color-white); }
 .footer a:focus-visible { outline-color: var(--color-focus); }
+.cookieSettings { padding: 6px 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.cookieSettings:hover { color: var(--color-white); }
+.cookieSettings:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-small); }
 .inverse { color: var(--color-white); }
 .inverse .logo { filter: brightness(0) invert(1); }
 .inverse small { color: var(--color-text-inverse-muted); }
