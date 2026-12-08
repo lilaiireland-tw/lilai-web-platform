@@ -82,7 +82,7 @@ async function main() {
       });
 
       // v1 migration/CMP behavior is verified separately with the real shared entry.
-      await context.addCookies([{ name: "lilai_consent_v1", value: "v2.111", url: baseURL }]);
+      await context.addCookies([{ name: "lilai_consent_v1", value: "v2.111", url: baseURL }, {name:"lilai_google_consent",value:"v3.111",url:baseURL}]);
       await page.goto(baseURL + "/ireland-25-plus-8/?utm_source=google&gclid=local-test");
       await expect(page).toHaveURL(/ireland-25-plus-8\?utm_source=google&gclid=local-test$/);
       await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lilai_attribution_v1") ?? "null")?.touches?.length)).toBe(1);

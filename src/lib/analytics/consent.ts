@@ -9,7 +9,7 @@ export const NEW_CONSENT_VERSION = "v2";
 // v2 purposes and 180-day consent are approved; old v1 is never auto-migrated.
 export const ACTIVE_CONSENT_VERSION: "v1" | "v2" = "v2";
 export const CONSENT_MAX_AGE_SECONDS = 15552000;
-export const ATTRIBUTION_NOTICE = "依隱私權政策 V2.1，Cookie 授權與瀏覽器來源歷史各保存 180 天。經你同意相應用途後，我們保存有效窗口內的首次接觸、最近標記接觸及接觸歷史，並可與成功提交及內部服務紀錄關聯。每筆接觸獨立到期；原始廣告 Click ID 最長保存 90 天，合法的非原始來源摘要仍可保留。拒絕或撤回不影響必要服務及完整報告，也不等於 Email 行銷同意。";
+export const ATTRIBUTION_NOTICE = "Cookie 授權與瀏覽器來源歷史各保存 180 天。經你同意相應用途後，我們保存有效窗口內的首次接觸、最近標記接觸及接觸歷史，並可與成功提交及內部服務紀錄關聯。每筆接觸獨立到期；原始廣告 Click ID 最長保存 90 天，合法的非原始來源摘要仍可保留。拒絕或撤回不影響必要服務及完整報告，也不等於 Email 行銷同意。";
 export type ConsentPreferences = {
   analytics: boolean;
   advertising: boolean;

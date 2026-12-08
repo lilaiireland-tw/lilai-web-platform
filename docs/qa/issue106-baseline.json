@@ -1,0 +1,59 @@
+{
+    "pages":  [
+                  {
+                      "path":  "/",
+                      "deniedDefaults":  true,
+                      "status":  200,
+                      "serverRenderedGtag":  false
+                  },
+                  {
+                      "path":  "/consult",
+                      "deniedDefaults":  true,
+                      "status":  200,
+                      "serverRenderedGtag":  false
+                  },
+                  {
+                      "path":  "/ireland-25-plus-8",
+                      "deniedDefaults":  true,
+                      "status":  200,
+                      "serverRenderedGtag":  false
+                  },
+                  {
+                      "path":  "/language-school-signup/",
+                      "deniedDefaults":  true,
+                      "status":  200,
+                      "serverRenderedGtag":  false
+                  }
+              ],
+    "method":  "Read-only HTML and JS GET; no scripts executed, collection or submissions",
+    "checkedAt":  "2026-12-08T16:06:49.9840267Z",
+    "runtimeAssets":  [
+                          {
+                              "path":  "/_next/static/chunks/2-114e0031c622656c.js",
+                              "measurementIframe":  true,
+                              "adsId":  true,
+                              "releaseMarker":  true,
+                              "ga4Id":  true,
+                              "sha256":  "17c1431a91b4fac8b0a113ab41443b9c5899e7a3da2691d0ae78d5a6e0eb5bcb",
+                              "bytes":  14313
+                          },
+                          {
+                              "path":  "/_next/static/chunks/app/consult/page-d4beeb6adcea14d5.js",
+                              "measurementIframe":  false,
+                              "adsId":  true,
+                              "releaseMarker":  true,
+                              "ga4Id":  true,
+                              "sha256":  "ba14a3d368a1110bf22086e1148097e3a057eba5ba129d3c4157ec0a0abc9f0c",
+                              "bytes":  68474
+                          },
+                          {
+                              "path":  "/_next/static/chunks/app/language-school-signup/page-25d3e9d9b3d1a672.js",
+                              "measurementIframe":  false,
+                              "adsId":  true,
+                              "releaseMarker":  false,
+                              "ga4Id":  false,
+                              "sha256":  "3aa976159c9551411738e060644cff43088a3b89f21241be7ee98ab67d5cbd72",
+                              "bytes":  107832
+                          }
+                      ]
+}

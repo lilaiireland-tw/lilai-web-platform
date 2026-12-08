@@ -57,7 +57,7 @@ const COMPACT_CONSULTATION_CTA_LABEL = "預約一對一諮詢";
 const googleReviewUrl = BRAND_LINKS.googleReviews;
 const accommodationFeeHint = `由哩來學長姐依城市、入住期間、房型與當期房況提供合作報價；住宿安排服務費 ${formatTwd(ACCOMMODATION_TERMS.arrangementFeeTwd)}（原價 ${formatTwd(ACCOMMODATION_TERMS.arrangementFeeOriginalTwd)}）`;
 const uncertainOptionValues = new Set(["尚未確定", "尚未確定／希望諮詢", "尚未確認"]);
-type SuccessfulConversion = { serviceType: ServiceType; applicationId: string };
+type SuccessfulConversion = { serviceType: ServiceType; applicationId: string; email: string; phone: string };
 
 const initialForm: DirectApplicationFormData = {
   serviceType: "direct_application",
@@ -309,6 +309,7 @@ export function MultiStepApplicationForm() {
   const [submitted, setSubmitted] = useState(false);
   const [successfulConversion, setSuccessfulConversion] = useState<SuccessfulConversion | null>(null);
   const submissionInFlightRef = useRef(false);
+  const acceptedSubmissionRef = useRef(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const handleTurnstileToken = useCallback((token: string) => {
@@ -321,6 +322,7 @@ export function MultiStepApplicationForm() {
   const isicOfferIncluded = form.serviceType === "direct_application";
   const schoolOptions = getSchoolOptionsForCity(form.preferredCity);
   const chooseServiceType = (intent: DirectApplicationFormData["serviceType"]) => {
+    acceptedSubmissionRef.current = false;
     setSubmitted(false);
     setSuccessfulConversion(null);
     setStep(1);
@@ -371,6 +373,7 @@ export function MultiStepApplicationForm() {
     setForm((current) => ({ ...current, serviceType: initialIntent, decisionStage: initialIntent === "consultation" ? "我需要一對一語校諮詢" : current.decisionStage }));
     const handleIntent = (event: Event) => chooseServiceType((event as CustomEvent<{ intent: DirectApplicationFormData["serviceType"] }>).detail.intent);
     const handleAccommodationIntent = () => {
+      acceptedSubmissionRef.current = false;
       setSubmitted(false);
       setSuccessfulConversion(null);
       setStep(1);
@@ -393,8 +396,8 @@ export function MultiStepApplicationForm() {
   useEffect(() => { setForm((current) => ({ ...current, isicInitiallyEligible: isicOfferIncluded })); }, [isicOfferIncluded]);
   useEffect(() => {
     if (!submitted || !successfulConversion) return;
-    trackGoogleAdsConversion(successfulConversion.serviceType, successfulConversion.applicationId);
-    trackSignupSuccess(successfulConversion.serviceType, successfulConversion.applicationId);
+    trackGoogleAdsConversion(successfulConversion.serviceType, successfulConversion.applicationId, successfulConversion);
+    trackSignupSuccess(successfulConversion.serviceType, successfulConversion.applicationId, successfulConversion);
   }, [submitted, successfulConversion]);
   useEffect(() => {
     if (isConsultation || !form.preferredSchool || getSchoolOptionsForCity(form.preferredCity).includes(form.preferredSchool)) return;
@@ -433,7 +436,7 @@ export function MultiStepApplicationForm() {
   const submit = async (event: FormEvent) => {
     event.preventDefault(); if (!validate(3)) return;
     if (!turnstileToken) { setErrors((current) => ({ ...current, turnstile: "請先完成安全驗證。" })); return; }
-    if (submissionInFlightRef.current) return;
+    if (submissionInFlightRef.current || acceptedSubmissionRef.current) return;
     submissionInFlightRef.current = true;
     setSubmitting(true); setErrors((current) => ({ ...current, submit: "", turnstile: "" }));
     try {
@@ -448,7 +451,10 @@ export function MultiStepApplicationForm() {
       attribution.current = getAttributionTracker().snapshot(attribution.current);
       previousAttempt.current ??= { fingerprint, id: crypto.randomUUID(), payload: answers };
       const payload = { ...previousAttempt.current.payload, ...legacySignupAttribution(attribution.current) };
-      const result = await submitDirectApplication(payload, turnstileToken, previousAttempt.current.id); setSuccessfulConversion({ serviceType: payload.serviceType, applicationId: result.submissionId }); setSubmitted(true); }
+      const result = await submitDirectApplication(payload, turnstileToken, previousAttempt.current.id);
+      // Latch the valid ACK before React can unmount the old form handler.
+      acceptedSubmissionRef.current = true;
+      setSuccessfulConversion({ serviceType: payload.serviceType, applicationId: result.submissionId, email: payload.email, phone: payload.phone }); setSubmitted(true); }
     catch (error) { setErrors((current) => ({ ...current, submit: error instanceof Error ? error.message : "報名資料送出失敗，請稍後再試。" })); setTurnstileResetKey((current) => current + 1); }
     finally { submissionInFlightRef.current = false; setSubmitting(false); }
   };

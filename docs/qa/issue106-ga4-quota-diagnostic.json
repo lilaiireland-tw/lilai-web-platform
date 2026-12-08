@@ -1,0 +1,313 @@
+{
+  "recordedAtUtc": "2026-12-08T22:23:46.456Z",
+  "baseCommit": "fb21fa2d96c3e2e698d8f484b417089060177118",
+  "method": "CDP breakpoint immediately after original vendor gU rate check; no vendor source edits; synthetic ACKs and all collection aborted",
+  "fixtureProvenance": "issue106-google-post-account-fixtures.json",
+  "quota": [
+    {
+      "event": "gtag.config",
+      "quota": {
+        "Mp": 4999,
+        "Bp": 19
+      },
+      "aborted": false
+    },
+    {
+      "event": "page_view",
+      "quota": {
+        "Mp": 4998,
+        "Bp": 18.15
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_step_view",
+      "quota": {
+        "Mp": 4997,
+        "Bp": 17.209999999999997
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_validation_error",
+      "quota": {
+        "Mp": 4996,
+        "Bp": 17.619999999999997
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_form_start",
+      "quota": {
+        "Mp": 4995,
+        "Bp": 16.824999999999996
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_start",
+      "quota": {
+        "Mp": 4994,
+        "Bp": 15.914999999999996
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_step_complete",
+      "quota": {
+        "Mp": 4993,
+        "Bp": 17.104999999999997
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_step_view",
+      "quota": {
+        "Mp": 4992,
+        "Bp": 16.154999999999998
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_step_complete",
+      "quota": {
+        "Mp": 4991,
+        "Bp": 19
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_step_view",
+      "quota": {
+        "Mp": 4990,
+        "Bp": 18.055
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_step_complete",
+      "quota": {
+        "Mp": 4989,
+        "Bp": 19
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_step_view",
+      "quota": {
+        "Mp": 4988,
+        "Bp": 18.05
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_step_complete",
+      "quota": {
+        "Mp": 4987,
+        "Bp": 19
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_step_view",
+      "quota": {
+        "Mp": 4986,
+        "Bp": 18.055
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_submit_attempt",
+      "quota": {
+        "Mp": 4985,
+        "Bp": 19
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_step_complete",
+      "quota": {
+        "Mp": 4984,
+        "Bp": 18.08
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4983,
+        "Bp": 17.139999999999997
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4982,
+        "Bp": 16.205
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_submit_attempt",
+      "quota": {
+        "Mp": 4981,
+        "Bp": 15.36
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4980,
+        "Bp": 14.42
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4979,
+        "Bp": 13.48
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_submit_attempt",
+      "quota": {
+        "Mp": 4978,
+        "Bp": 12.66
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4977,
+        "Bp": 11.715
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4976,
+        "Bp": 10.78
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_submit_attempt",
+      "quota": {
+        "Mp": 4975,
+        "Bp": 9.899999999999999
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4974,
+        "Bp": 8.954999999999998
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4973,
+        "Bp": 8.009999999999998
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_submit_attempt",
+      "quota": {
+        "Mp": 4972,
+        "Bp": 7.134999999999998
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4971,
+        "Bp": 6.189999999999998
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4970,
+        "Bp": 5.254999999999998
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_submit_attempt",
+      "quota": {
+        "Mp": 4969,
+        "Bp": 4.379999999999998
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4968,
+        "Bp": 3.429999999999998
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4967,
+        "Bp": 2.489999999999998
+      },
+      "aborted": false
+    },
+    {
+      "event": "consult_submit_attempt",
+      "quota": {
+        "Mp": 4966,
+        "Bp": 1.659999999999998
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4965,
+        "Bp": 0.709999999999998
+      },
+      "aborted": false
+    },
+    {
+      "event": "form_submit",
+      "quota": {
+        "Mp": 4965,
+        "Bp": 0.769999999999998
+      },
+      "aborted": true
+    },
+    {
+      "event": "consult_submit_success",
+      "quota": {
+        "Mp": 4965,
+        "Bp": 0.824999999999998
+      },
+      "aborted": true
+    },
+    {
+      "event": "user_engagement",
+      "quota": {
+        "Mp": 4964,
+        "Bp": 19
+      },
+      "aborted": false
+    }
+  ],
+  "interpretation": "Seven rapid double-click submissions additionally dispatch fourteen vendor automatic form_submit events. The last auto event and ACK success are aborted by official GA4 limiter before transport. Application success remains exactly once in dataLayer; consent remains valid. Waiting, parser changes, local 204 responses and pagehide cannot restore a vendor-aborted event. Isolate each ACK outcome in a fresh document rather than manufacture a rapid event flood."
+}

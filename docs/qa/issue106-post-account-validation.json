@@ -1,0 +1,353 @@
+{
+  "recordedAtUtc": "2026-12-08T21:43:49.366Z",
+  "implementationCommit": "47c1dc4b2e0cd1e6b13f05f6a42c7e0fef095f09",
+  "scope": "Post-account-update original JS; final test changes and docs committed in PR #107. No production/account/backend changes.",
+  "externalCollection": "All browser requests intercepted; external collection aborted. ACKs are fixtures; no Google receipt or real conversions.",
+  "fixtureProvenance": "issue106-google-post-account-fixtures.json",
+  "fixtureHashesVerified": true,
+  "checks": {
+    "productionBuild": "PASS; isolated google.v3/agreement-reference.v2.1/GA4 build",
+    "typecheck": "PASS before install and after clean install, explicit exit 0",
+    "sharedLayout": "PASS",
+    "designSystem": "PASS",
+    "consentSelfCheck": "PASS",
+    "consultAnalyticsSelfCheck": "PASS",
+    "units": {
+      "passed": 46,
+      "failed": 0,
+      "skipped": 0
+    },
+    "googleBasicConsent": {
+      "startTime": "2026-12-08T21:36:31.383Z",
+      "duration": 205845.006,
+      "expected": 73,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0,
+      "tests": [
+        {
+          "name": "old v2.111 does not become expanded v3 consent",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "old v2.000 does not become expanded v3 consent",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Basic purpose loading / withdrawal unset",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v1.111",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.000",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.100",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.010",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.110",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.111",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.001",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "success IDs / three labels / per-purpose permission / dedup / reload",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "sensitive URL blocks Google: /api/consult/unsubscribe?token=private",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "sensitive URL blocks Google: /students/jane-smith",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "sensitive URL blocks Google: /private-token",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "sensitive URL blocks Google: /my-account",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "sensitive URL blocks Google: /checkout/order",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "unknown and sensitive query values do not suppress valid public page measurement",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "natural search keeps only safe referrer origin",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "ads-only measures an ordinary public referrer without enabling analytics",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official JS keeps campaign, GA client/session and Ads click across public pages to consult",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official JS measures WordPress article through Signup with separate intent IDs",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "actual vendor network (all collection aborted): v2.100",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "actual vendor network (all collection aborted): v2.010",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "actual vendor network (all collection aborted): v2.110",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "actual vendor network (all collection aborted): v2.111",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "single main-document owner across remount and SPA navigation; safe URL before Google",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "loader failure drops pending events and never automatically retries conversions",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "delayed loader holds only authorized events; withdrawal drops pending events without losing form",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official JS withdrawal via storage, regrant waits for full navigation",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official JS withdrawal via expiry, regrant waits for full navigation",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "private original document referrer blocks Google: /private?token=secret&email=private@example.test",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "private original document referrer blocks Google: /private/customer-record",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official automatic events after withdrawal to v2.000",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official automatic events after withdrawal to v2.100",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official automatic events after withdrawal to v2.010",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official partial-to-both grant resumes immediately from v2.100",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official partial-to-both grant resumes immediately from v2.010",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Ads-only accepts public referrer https://lilaiireland.com/ireland-25-plus-8",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Ads-only accepts public referrer https://referral.example.test/public-article/",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Ads-only accepts public referrer https://referral.example.test/article.html?utm_id=123456789012&gad_campaignid=123456789012",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official Enhanced Conversions and matching permission v2.100",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official Enhanced Conversions and matching permission v2.010",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official Enhanced Conversions and matching permission v2.110",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official Enhanced Conversions and matching permission v2.111",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official history events do not duplicate manually owned page views",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official code-only matching does not collect DOM contact before ACK",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "legacy v2 is never silently upgraded to expanded Google purposes",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "official Enhanced Conversions reference snippet control",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "loaded official runtime stops on a failed consent save without losing the form",
+          "status": "expected",
+          "errors": []
+        }
+      ]
+    },
+    "productionAck": {
+      "startTime": "2026-12-08T21:41:41.568Z",
+      "duration": 56610.447,
+      "expected": 6,
+      "skipped": 0,
+      "unexpected": 1,
+      "flaky": 0,
+      "tests": [
+        {
+          "name": "UTM landing: step 2 view without completion, no replay on back, consented missing-gtag queue",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "full funnel preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "unexpected",
+          "errors": [
+            {
+              "line": 146,
+              "message": "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: true\nReceived: false\n\nCall Log:\n- Timeout 15000ms exceeded while waiting on the predicate"
+            }
+          ]
+        },
+        {
+          "name": "no pre-consent collection; granting analytics records current view; withdrawal stops events",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "actual Next Route Handlers fail closed without server endpoint and reject cross-origin",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "head remains denied; only renewed v3 with the v2 CRM projection starts its purpose",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Signup direct_application: valid ACK IDs, invalid ACK, retries and both purposes",
+          "status": "expected",
+          "errors": []
+        },
+        {
+          "name": "Signup consultation: valid ACK IDs, invalid ACK, retries and both purposes",
+          "status": "expected",
+          "errors": []
+        }
+      ]
+    },
+    "lint": "Not run: existing removed next lint under Next 16",
+    "npmCi": "npm ci --no-audit --no-fund: explicit NPM_CI_EXIT=0 and npm debug logs confirm success; 640 packages installed, lockfile unchanged. PowerShell stderr wrapper reported an error for npm warnings. Existing allow-scripts policy left five lifecycle scripts unapproved; no approvals/config changes made.",
+    "diffCheck": "PASS"
+  },
+  "enhancedConversions": {
+    "outgoingExpectedSha256Observed": true,
+    "officialReferenceControl": "PASS",
+    "encoding": "Original vendor em contains Base64URL SHA256 bytes, not hexadecimal text. Tests compute SHA256 from the same synthetic contacts; no vendor patch or custom sender.",
+    "backendReceiptAccepted": false,
+    "causality": "New official scripts/config now emit em; previous fixtures did not. Hex-only assertion was an additional test defect. Account settings are not proven to be the sole cause."
+  },
+  "automaticAndDuplicates": {
+    "history": "PASS: exactly two GA4 page_view hits for initial page plus one SPA navigation, despite duplicate context notifications",
+    "dom": "PASS: no DOM-canary or preexisting private input raw values/hashes and no Ads conversion before ACK in isolated all-consent form fixture",
+    "actions": "All three ACK Ads labels/transaction IDs, expected EC hashes, exactly one canonical /pagead/conversion transport per action verified. Two Signup GA4 successes exactly once; assessment GA4 success remains intermittent.",
+    "transport": "Native /pagead/conversion and /pagead/1p-conversion are complementary transports for one logical action; do not sum them as separate conversions.",
+    "accountGoals": "No live goal/import/config inspection; no claim that account reporting has no duplicate imports."
+  },
+  "remainingBlockers": [
+    "Intermittent assessment GA4 success request missing despite ACK and Ads EC; final retained failure after 15s polling. One diagnostic run did observe it; no unique cause proven.",
+    "Alex saved/effective auto-detection OFF and GA4 History OFF verification; tracking parameters audit",
+    "V3 notice/consent approval and pending account capabilities",
+    "Missing Google marker build wiring/parity check; existing production remains old build",
+    "WP direct sender/shared entry migration and manual browser acceptance",
+    "Real Tag Assistant, successful collection HTTP and GA4/Ads/EC diagnostics; live conversion tests need separate Alex approval"
+  ],
+  "invalidatedAttempt": "Initial concurrent build deleted local suite artifacts; stopped and discarded. Sequential production build and complete fresh runs above supersede it.",
+  "release": "DRAFT / BLOCKED; #106 remains OPEN; no merge/deployment."
+}

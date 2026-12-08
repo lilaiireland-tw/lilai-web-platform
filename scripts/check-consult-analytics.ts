@@ -4,7 +4,7 @@ import { trackConsultationConversion, CONSULTATION_CONVERSION_SEND_TO } from "..
 import type { GoogleAdsWindow } from "../src/lib/analytics/google-ads";
 const calls: unknown[][] = [];
 const browser = { location: { hostname: "lilaiireland.com", href: "https://lilaiireland.com/consult" },
-  document: { cookie: "lilai_consent_v1=v2.110" },
+  document: { cookie: "lilai_consent_v1=v2.110; lilai_google_consent=v3.110" },
   __lilaiGoogleSend: (...args: unknown[]) => { calls.push(args); return true; } } as unknown as GoogleAdsWindow;
 const runtime = { productionDeployment: true, measurementId: "G-06M3GS0WS0", browserWindow: browser };
 const track = createConsultAnalytics(runtime);
@@ -22,14 +22,14 @@ assert.equal(calls.length, 15);
 const guard = { sent: false };
 assert.equal(trackConsultationConversion(guard, runtime, id), true);
 assert.equal(trackConsultationConversion(guard, runtime, id), false);
-assert.deepEqual(calls.at(-1), ["advertising", "conversion", { send_to: CONSULTATION_CONVERSION_SEND_TO, transaction_id: id }]);
+assert.deepEqual(calls.at(-1), ["advertising", "conversion", { send_to: CONSULTATION_CONVERSION_SEND_TO, transaction_id: id }, undefined]);
 for (const cookie of ["", "lilai_consent_v1=v1.111", "lilai_consent_v1=v2.000"]) {
   browser.document.cookie = cookie;
   createConsultAnalytics(runtime)("consult_submit_attempt");
   assert.equal(trackConsultationConversion({sent:false}, runtime, id), false);
 }
 assert.equal(calls.length, 16);
-browser.document.cookie = "lilai_consent_v1=v2.110";
+browser.document.cookie = "lilai_consent_v1=v2.110; lilai_google_consent=v3.110";
 createConsultAnalytics({...runtime, productionDeployment:false})("consult_submit_attempt");
 assert.equal(calls.length, 16);
 console.log("PASS six funnel events, bounded steps, success ID allowlist, current v2 consent, independent Ads and deduplication");

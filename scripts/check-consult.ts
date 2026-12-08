@@ -93,7 +93,7 @@ async function checkSubmissionLifecycle() {
   const submissionId = "11111111-1111-4111-8111-111111111111";
   const eventCalls: unknown[][] = [];
   const eventWindow = { location: { hostname: "lilaiireland.com", href: "https://lilaiireland.com/consult" },
-    document: { cookie: "lilai_consent_v1=v2.110" },
+    document: { cookie: "lilai_consent_v1=v2.110; lilai_google_consent=v3.110" },
     __lilaiGoogleSend: (_purpose: unknown, event: unknown, parameters: unknown) => { eventCalls.push(["event", event, parameters]); return true; },
   } as unknown as GoogleAdsWindow;
   const conversionGuard = { sent: false };

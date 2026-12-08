@@ -1,0 +1,42 @@
+{
+  "downloadDate": "2026-12-08",
+  "note": "Official unmodified loader bytes, local only. Every collection in tests aborted. Not Google receipt evidence.",
+  "files": [
+    {
+      "file": "ads-destination.js",
+      "source": "https://www.googletagmanager.com/gtag/destination?id=AW-17610996814",
+      "bytes": 576463,
+      "sha256": "0eb1ffd74cae32684a285c254029ca7af78d0dfabb1baaab1e303e4ab28ffe88"
+    },
+    {
+      "file": "ads-linked.js",
+      "source": "https://www.googletagmanager.com/gtag/js?id=AW-17610996814&cx=c&gtm=4e6c41",
+      "bytes": 576465,
+      "sha256": "e5c83dd6aa94f82d10a1ebe0b8f7b1cd75611a519a35e8b1f6afefc90665cb05"
+    },
+    {
+      "file": "ads.js",
+      "source": "https://www.googletagmanager.com/gtag/js?id=AW-17610996814",
+      "bytes": 576474,
+      "sha256": "197cd375c9fae9a894cf7ba962f0e54595fa15429f7f3a3204d2a8186b59283a"
+    },
+    {
+      "file": "ga-destination.js",
+      "source": "https://www.googletagmanager.com/gtag/destination?id=G-06M3GS0WS0&cx=c&gtm=4e6c41",
+      "bytes": 576465,
+      "sha256": "fe5b661c62bdfc2329ddc37c53ddcc0494abaf2f684c2912b2a7dc1fe1b4c098"
+    },
+    {
+      "file": "ga-linked.js",
+      "source": "https://www.googletagmanager.com/gtag/js?id=G-06M3GS0WS0&cx=c&gtm=4e6c41",
+      "bytes": 436510,
+      "sha256": "743e5ee173f6972733ec3a88d5e8b0005de86e185fe50ec1b69e17e4562ed215"
+    },
+    {
+      "file": "ga.js",
+      "source": "https://www.googletagmanager.com/gtag/js?id=G-06M3GS0WS0",
+      "bytes": 436519,
+      "sha256": "b4a2453bbd56a23b42782a4e13fcd48bc160ac92f4c3fd1a8203765858dae2ef"
+    }
+  ]
+}

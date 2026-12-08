@@ -1,0 +1,543 @@
+{
+  "recordedAtUtc": "2026-12-08T22:39:35.523Z",
+  "baseCommit": "fb21fa2d96c3e2e698d8f484b417089060177118",
+  "scope": "Final PR #107 follow-up; no Google runtime/IDs/events/labels or backend business changes. No merge/deploy/WP/account mutation.",
+  "safety": "Synthetic loopback ACKs; all external collection intercepted and aborted. Not Google receipt.",
+  "fixtureProvenance": "issue106-google-post-account-fixtures.json",
+  "fixtureHashesVerified": true,
+  "diagnosis": "issue106-final-diagnosis.md",
+  "vendorRateEvidence": "issue106-ga4-quota-diagnostic.json",
+  "checks": {
+    "assessmentIsolated10": {
+      "startTime": "2026-12-08T22:25:38.975Z",
+      "duration": 123327.029,
+      "expected": 10,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0,
+      "cases": [
+        {
+          "name": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        }
+      ],
+      "retries": 0
+    },
+    "googleBasicConsent": {
+      "startTime": "2026-12-08T22:32:46.165Z",
+      "duration": 206532.887,
+      "expected": 73,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0,
+      "cases": [
+        {
+          "name": "old v2.111 does not become expanded v3 consent",
+          "status": "expected"
+        },
+        {
+          "name": "old v2.000 does not become expanded v3 consent",
+          "status": "expected"
+        },
+        {
+          "name": "WP: 接受全部, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "WP: 拒絕非必要, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "WP: 自訂, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "Next/Signup: 接受全部, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "Next/Signup: 拒絕非必要, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "Next/Signup: 自訂, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "existing v2.111: initial render and reload",
+          "status": "expected"
+        },
+        {
+          "name": "existing v2.000: initial render and reload",
+          "status": "expected"
+        },
+        {
+          "name": "existing v1.111: initial render and reload",
+          "status": "expected"
+        },
+        {
+          "name": "existing invalid: initial render and reload",
+          "status": "expected"
+        },
+        {
+          "name": "existing expired: initial render and reload",
+          "status": "expected"
+        },
+        {
+          "name": "blocked writes keep panel; reopen reads current cookie",
+          "status": "expected"
+        },
+        {
+          "name": "WP: 接受全部, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "WP: 拒絕非必要, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "WP: 自訂, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "Next/Signup: 接受全部, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "Next/Signup: 拒絕非必要, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "Next/Signup: 自訂, reload, cross-page, keyboard reopen and revoke",
+          "status": "expected"
+        },
+        {
+          "name": "existing v2.111: initial render and reload",
+          "status": "expected"
+        },
+        {
+          "name": "existing v2.000: initial render and reload",
+          "status": "expected"
+        },
+        {
+          "name": "existing v1.111: initial render and reload",
+          "status": "expected"
+        },
+        {
+          "name": "existing invalid: initial render and reload",
+          "status": "expected"
+        },
+        {
+          "name": "existing expired: initial render and reload",
+          "status": "expected"
+        },
+        {
+          "name": "blocked writes keep panel; reopen reads current cookie",
+          "status": "expected"
+        },
+        {
+          "name": "Basic purpose loading / withdrawal unset",
+          "status": "expected"
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v1.111",
+          "status": "expected"
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.000",
+          "status": "expected"
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.100",
+          "status": "expected"
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.010",
+          "status": "expected"
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.110",
+          "status": "expected"
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.111",
+          "status": "expected"
+        },
+        {
+          "name": "Basic purpose loading / withdrawal v2.001",
+          "status": "expected"
+        },
+        {
+          "name": "success IDs / three labels / per-purpose permission / dedup / reload",
+          "status": "expected"
+        },
+        {
+          "name": "sensitive URL blocks Google: /api/consult/unsubscribe?token=private",
+          "status": "expected"
+        },
+        {
+          "name": "sensitive URL blocks Google: /students/jane-smith",
+          "status": "expected"
+        },
+        {
+          "name": "sensitive URL blocks Google: /private-token",
+          "status": "expected"
+        },
+        {
+          "name": "sensitive URL blocks Google: /my-account",
+          "status": "expected"
+        },
+        {
+          "name": "sensitive URL blocks Google: /checkout/order",
+          "status": "expected"
+        },
+        {
+          "name": "unknown and sensitive query values do not suppress valid public page measurement",
+          "status": "expected"
+        },
+        {
+          "name": "natural search keeps only safe referrer origin",
+          "status": "expected"
+        },
+        {
+          "name": "ads-only measures an ordinary public referrer without enabling analytics",
+          "status": "expected"
+        },
+        {
+          "name": "official JS keeps campaign, GA client/session and Ads click across public pages to consult",
+          "status": "expected"
+        },
+        {
+          "name": "official JS measures WordPress article through Signup with separate intent IDs",
+          "status": "expected"
+        },
+        {
+          "name": "actual vendor network (all collection aborted): v2.100",
+          "status": "expected"
+        },
+        {
+          "name": "actual vendor network (all collection aborted): v2.010",
+          "status": "expected"
+        },
+        {
+          "name": "actual vendor network (all collection aborted): v2.110",
+          "status": "expected"
+        },
+        {
+          "name": "actual vendor network (all collection aborted): v2.111",
+          "status": "expected"
+        },
+        {
+          "name": "single main-document owner across remount and SPA navigation; safe URL before Google",
+          "status": "expected"
+        },
+        {
+          "name": "loader failure drops pending events and never automatically retries conversions",
+          "status": "expected"
+        },
+        {
+          "name": "delayed loader holds only authorized events; withdrawal drops pending events without losing form",
+          "status": "expected"
+        },
+        {
+          "name": "official JS withdrawal via storage, regrant waits for full navigation",
+          "status": "expected"
+        },
+        {
+          "name": "official JS withdrawal via expiry, regrant waits for full navigation",
+          "status": "expected"
+        },
+        {
+          "name": "private original document referrer blocks Google: /private?token=secret&email=private@example.test",
+          "status": "expected"
+        },
+        {
+          "name": "private original document referrer blocks Google: /private/customer-record",
+          "status": "expected"
+        },
+        {
+          "name": "official automatic events after withdrawal to v2.000",
+          "status": "expected"
+        },
+        {
+          "name": "official automatic events after withdrawal to v2.100",
+          "status": "expected"
+        },
+        {
+          "name": "official automatic events after withdrawal to v2.010",
+          "status": "expected"
+        },
+        {
+          "name": "official partial-to-both grant resumes immediately from v2.100",
+          "status": "expected"
+        },
+        {
+          "name": "official partial-to-both grant resumes immediately from v2.010",
+          "status": "expected"
+        },
+        {
+          "name": "Ads-only accepts public referrer https://lilaiireland.com/ireland-25-plus-8",
+          "status": "expected"
+        },
+        {
+          "name": "Ads-only accepts public referrer https://referral.example.test/public-article/",
+          "status": "expected"
+        },
+        {
+          "name": "Ads-only accepts public referrer https://referral.example.test/article.html?utm_id=123456789012&gad_campaignid=123456789012",
+          "status": "expected"
+        },
+        {
+          "name": "official Enhanced Conversions and matching permission v2.100",
+          "status": "expected"
+        },
+        {
+          "name": "official Enhanced Conversions and matching permission v2.010",
+          "status": "expected"
+        },
+        {
+          "name": "official Enhanced Conversions and matching permission v2.110",
+          "status": "expected"
+        },
+        {
+          "name": "official Enhanced Conversions and matching permission v2.111",
+          "status": "expected"
+        },
+        {
+          "name": "official history events do not duplicate manually owned page views",
+          "status": "expected"
+        },
+        {
+          "name": "official code-only matching does not collect DOM contact before ACK",
+          "status": "expected"
+        },
+        {
+          "name": "legacy v2 is never silently upgraded to expanded Google purposes",
+          "status": "expected"
+        },
+        {
+          "name": "official Enhanced Conversions reference snippet control",
+          "status": "expected"
+        },
+        {
+          "name": "loaded official runtime stops on a failed consent save without losing the form",
+          "status": "expected"
+        }
+      ],
+      "retries": 0
+    },
+    "fullAck": {
+      "startTime": "2026-12-08T22:37:10.671Z",
+      "duration": 112359.216,
+      "expected": 13,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0,
+      "cases": [
+        {
+          "name": "UTM landing: step 2 view without completion, no replay on back, consented missing-gtag queue",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel error ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel HTML ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel missing ID ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel rejected ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel in-flight ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "full funnel timeout ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+          "status": "expected"
+        },
+        {
+          "name": "no pre-consent collection; granting analytics records current view; withdrawal stops events",
+          "status": "expected"
+        },
+        {
+          "name": "actual Next Route Handlers fail closed without server endpoint and reject cross-origin",
+          "status": "expected"
+        },
+        {
+          "name": "head remains denied; only renewed v3 with the v2 CRM projection starts its purpose",
+          "status": "expected"
+        },
+        {
+          "name": "Signup direct_application: valid ACK IDs, invalid ACK, retries and both purposes",
+          "status": "expected"
+        },
+        {
+          "name": "Signup consultation: valid ACK IDs, invalid ACK, retries and both purposes",
+          "status": "expected"
+        }
+      ],
+      "retries": 0
+    },
+    "units": {
+      "passed": 47,
+      "failed": 0,
+      "skipped": 0
+    },
+    "productionReleaseTests": {
+      "passed": 21,
+      "failed": 0,
+      "skipped": 0
+    },
+    "npmCi": "PASS explicit exit 0; existing lifecycle/deprecation warnings; lockfile unchanged",
+    "nextProductionBuild": "PASS explicit exit 0; local google.v3/agreement-reference.v2.1/GA4 production-mode build",
+    "typecheck": "PASS",
+    "sharedLayout": "PASS",
+    "designSystem": "PASS",
+    "consentSelfCheck": "PASS",
+    "consultAnalyticsSelfCheck": "PASS",
+    "releaseStrategy": "PASS",
+    "diffCheck": "PASS",
+    "googleBuildPreflight": "PASS on actual compiled local Next/Signup HTML, same Next Build ID and WP JS/CSS hashes; absent/disabled/stale cases fail in units and release orchestration fixtures",
+    "forwardServedMarkerCheck": "Implemented and unit-tested using GET fixtures; NOT executed against production",
+    "lint": "Not run: existing removed next lint under Next 16"
+  },
+  "localBuildManifest": {
+    "nextBuildId": "6CFbze72ciqHDmzj9oZSI",
+    "release": "agreement-reference.v2.1",
+    "googleConsentRelease": "google.v3",
+    "files": [
+      {
+        "path": ".next/attribution-entry/attribution-entry.js",
+        "bytes": 207829,
+        "sha256": "d9ff062f6697df9d01ade0537e10eb3416b5f17a3faccdbb34fed1060bfae61c"
+      },
+      {
+        "path": ".next/attribution-entry/attribution-entry.css",
+        "bytes": 4063,
+        "sha256": "a663d8a6b2cecc32fa69b83df4ab18a98ee5f1135d247c3bf5774055fc838971"
+      }
+    ]
+  },
+  "observedAssessmentSuccessTransports": [
+    {
+      "case": "full funnel valid ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+      "method": "POST",
+      "host": "region1.analytics.google.com",
+      "path": "/g/collect",
+      "queryEvent": "consult_submit_success",
+      "submissionId": "7103b282-874e-4607-9381-f8f23bae2045",
+      "bodyBytes": 0
+    },
+    {
+      "case": "full funnel error ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+      "method": "POST",
+      "host": "region1.analytics.google.com",
+      "path": "/g/collect",
+      "queryEvent": "consult_submit_success",
+      "submissionId": "fae21615-ecc2-4cfa-9598-11e725689f76",
+      "bodyBytes": 0
+    },
+    {
+      "case": "full funnel HTML ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+      "method": "POST",
+      "host": "region1.analytics.google.com",
+      "path": "/g/collect",
+      "queryEvent": "consult_submit_success",
+      "submissionId": "ebb15a5b-d081-4a44-b9a9-7d35759787c8",
+      "bodyBytes": 0
+    },
+    {
+      "case": "full funnel missing ID ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+      "method": "POST",
+      "host": "region1.analytics.google.com",
+      "path": "/g/collect",
+      "queryEvent": "consult_submit_success",
+      "submissionId": "8b1a31df-b53d-48c5-8a5b-5d941376dfde",
+      "bodyBytes": 0
+    },
+    {
+      "case": "full funnel rejected ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+      "method": "POST",
+      "host": "region1.analytics.google.com",
+      "path": "/g/collect",
+      "queryEvent": "consult_submit_success",
+      "submissionId": "6fd7ba8f-824b-4021-a087-034bd77efdfa",
+      "bodyBytes": 0
+    },
+    {
+      "case": "full funnel in-flight ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+      "method": "POST",
+      "host": "region1.analytics.google.com",
+      "path": "/g/collect",
+      "queryEvent": "consult_submit_success",
+      "submissionId": "3569f6c3-03e8-4267-8b8b-f23f7ebca9a2",
+      "bodyBytes": 0
+    },
+    {
+      "case": "full funnel timeout ACK: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK",
+      "method": "POST",
+      "host": "region1.analytics.google.com",
+      "path": "/g/collect",
+      "queryEvent": "consult_submit_success",
+      "submissionId": "904ce150-f5b7-4a0f-a1c0-f84118225c57",
+      "bodyBytes": 0
+    }
+  ],
+  "enhancedConversions": "All three original Ads labels/transaction IDs, canonical transport counts, expected Base64URL SHA256 and raw/private-data guards passed; no production receipt claim.",
+  "discardedRuns": "Early diagnostic controls intentionally retained failures. One production unit invocation overlapped npm ci and was discarded, then rerun sequentially with 21/21 pass. No failing run was retried until green; isolated assessment batch was fixed 10 with retries=0.",
+  "remaining": [
+    "Alex approval of v3 notices/account/paired rollout",
+    "WP admin hidden sender and full third-party inventory, same-build installation and cache acceptance",
+    "Actual Google contracting recipients/transfers and final policy effective date confirmation",
+    "Exact-head GitHub CI recorded in PR after push",
+    "Production build/served marker and real Tag Assistant -> HTTP -> GA4/Ads/EC receipt after separately authorized rollout/tests"
+  ],
+  "release": "DRAFT; marker remains disabled in defaults/GitHub untouched; Issue #106 OPEN"
+}
