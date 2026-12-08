@@ -1,5 +1,17 @@
 # #67 正式發布與協調回復手冊（未執行）
 
+> Latest #106 operating decision: Google scope v3 requires renewed consent and
+> reviewed `NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE=google.v3` in addition to the
+> unchanged CRM v2.1 marker. See [the policy/migration review packet](google-consent-v3-review.md).
+> Earlier v2/iframe/off-by-default feature instructions below are historical and
+> do not authorize the expanded Google purposes. Do not deploy from them alone.
+
+> Issue #106 candidate supersedes the iframe runtime and its HTML asset contract.
+> Use [the #106 architecture, blockers and acceptance runbook](google-tag-106.md).
+> Current shared-entry builds contain JS/CSS/manifest only; old frame hashes below
+> are historical rollback evidence, not required new-build assets. No release is
+> approved until the #106 privacy and real Google acceptance gates pass.
+
 2026-12-07 Phase B 補充：實際盤點、精確唯讀命令、Router／secrets／baseline 缺口及**單一發布順序**以 [Phase B 操作準備](release-67-phase-b.md) 為準。本文件保留原 S／A 操作卡供對照；不得略過 Phase B 的停收決策與 candidate secrets 停止點直接執行 S09–S12。
 
 本手冊沿用 [#84](production-infrastructure-84.md) 及 [既有雙Worker發布器](unified-production-release.md)。最新定案與 [#67需求矩陣](release-67-final-acceptance.md) 優先於舊文件：不要求重建整套隔離Google資源；沿用現有資源的受控測試仍須Alex逐階段批准，確認測試收件者及副作用。本輪沒有任何正式資源操作，也沒有可無條件執行所有步驟的腳本。

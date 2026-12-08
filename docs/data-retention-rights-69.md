@@ -1,5 +1,11 @@
 # #69：人工保存與個資權利操作手冊
 
+> Issue #106 candidate supersedes the iframe runtime and its HTML asset contract.
+> Use [the #106 architecture, blockers and acceptance runbook](google-tag-106.md).
+> Current shared-entry builds contain JS/CSS/manifest only; old frame hashes below
+> are historical rollback evidence, not required new-build assets. No release is
+> approved until the #106 privacy and real Google acceptance gates pass.
+
 盤點：2026-12-06，基準 origin/develop `211d0e7`（PR #87 已合併，head `1360656`）。依 [#69 最新定案](https://github.com/lilaiireland-tw/lilai-web-platform/issues/69)；歷史文件衝突時採最新 Issue。本文是待 Alex 審核的操作交付，沒有執行正式清理、設定 Google／WordPress 或證明法律合規。
 
 Arsha 從第 3 節的到期清單開始；收到個資請求直接依第 6 節。Alex 審核分類、例外、正式操作與公開文字；各 Google／CRM／D1 owner 負責其儲存點的實際處置。角色安排與例行週期是提案，Alex 核定實際人員、代理人及權限後才能啟用。

@@ -1,5 +1,17 @@
 # WordPress／Signup：統一發布接入
 
+> Latest #106 operating decision: Google scope v3 requires renewed consent and
+> reviewed `NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE=google.v3` in addition to the
+> unchanged CRM v2.1 marker. See [the policy/migration review packet](google-consent-v3-review.md).
+> Earlier v2/iframe/off-by-default feature instructions below are historical and
+> do not authorize the expanded Google purposes. Do not deploy from them alone.
+
+> Issue #106 candidate supersedes the iframe runtime and its HTML asset contract.
+> Use [the #106 architecture, blockers and acceptance runbook](google-tag-106.md).
+> Current shared-entry builds contain JS/CSS/manifest only; old frame hashes below
+> are historical rollback evidence, not required new-build assets. No release is
+> approved until the #106 privacy and real Google acceptance gates pass.
+
 本候選未上傳、未部署、未修改正式 WordPress／routing／Worker。已核准參數固定為 Cookie v2／180 天、browser touch 180 天、raw Click ID 90 天及 First／Last Tagged／History。完整契約、受控啟用 marker、GAS／bundle hash、migration 交接見 [#79](submission-attribution-79.md)。政策選項不再待定；實際公開政策、處理依據、第三方與發布授權證據仍須 #67 留存。
 
 ## 本地產生同一份 JS／CSS

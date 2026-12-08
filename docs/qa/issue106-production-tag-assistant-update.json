@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-08",
+  "source": "Alex user-reported production Tag Assistant screenshot observations",
+  "independentlyInspectedByCodex": false,
+  "screenshotFilesInCheckout": false,
+  "connection": "connected",
+  "tagsFound": [
+    "G-06M3GS0WS0",
+    "AW-17610996814"
+  ],
+  "adsTagDestinations": [
+    "G-06M3GS0WS0",
+    "AW-17610996814"
+  ],
+  "blockedResources": [
+    {
+      "directive": "img-src",
+      "url": "https://www.googletagmanager.com/td"
+    },
+    {
+      "directive": "img-src",
+      "url": "https://www.googletagmanager.com/a"
+    },
+    {
+      "directive": "connect-src",
+      "url": "https://ad.doubleclick.net/ccm/s/collect"
+    }
+  ],
+  "interpretation": "Supersedes historical zero-tag observation. Normal Google endpoints blocked by CSP. Does not prove collection success, backend receipt or candidate acceptance.",
+  "officialCspGuide": "https://developers.google.com/tag-platform/security/guides/csp"
+}

@@ -1,0 +1,48 @@
+{
+    "recordedAtUtc":  "2026-12-08T21:26:49.0479025Z",
+    "note":  "Fresh unchanged official JS following Alex-reported 2026-12-08 account update. Only script URLs fetched; collection is aborted in tests. Account settings not independently inspected.",
+    "files":  [
+                  {
+                      "file":  "ads-destination.js",
+                      "source":  "https://www.googletagmanager.com/gtag/destination?id=AW-17610996814",
+                      "downloadedAtUtc":  "2026-12-08T21:26:41.0676366Z",
+                      "bytes":  612320,
+                      "sha256":  "fa2c8a44014d9b8e16f6d0dda8465cec14f9787f07fcc444e550086ecefb3434"
+                  },
+                  {
+                      "file":  "ads-linked.js",
+                      "source":  "https://www.googletagmanager.com/gtag/js?id=AW-17610996814\u0026cx=c\u0026gtm=4e6c41",
+                      "downloadedAtUtc":  "2026-12-08T21:26:42.8353131Z",
+                      "bytes":  612302,
+                      "sha256":  "89d5a38ed15045b1189acf7c7dc4054df7c28d3c90eb43bb19afc5208dd01eb9"
+                  },
+                  {
+                      "file":  "ads.js",
+                      "source":  "https://www.googletagmanager.com/gtag/js?id=AW-17610996814",
+                      "downloadedAtUtc":  "2026-12-08T21:26:44.5440544Z",
+                      "bytes":  612291,
+                      "sha256":  "ca5b8dbb8cf46c0405bbeae5d619f36802a3fa865a7868fbc51521c60c991e4c"
+                  },
+                  {
+                      "file":  "ga-destination.js",
+                      "source":  "https://www.googletagmanager.com/gtag/destination?id=G-06M3GS0WS0\u0026cx=c\u0026gtm=4e6c41",
+                      "downloadedAtUtc":  "2026-12-08T21:26:46.2648906Z",
+                      "bytes":  612302,
+                      "sha256":  "c7029e89bcc92e766898c8fe831757e7935ba824a2cf2bd82d17c8e107fa0f78"
+                  },
+                  {
+                      "file":  "ga-linked.js",
+                      "source":  "https://www.googletagmanager.com/gtag/js?id=G-06M3GS0WS0\u0026cx=c\u0026gtm=4e6c41",
+                      "downloadedAtUtc":  "2026-12-08T21:26:47.5818979Z",
+                      "bytes":  437364,
+                      "sha256":  "acc54746c405adb37c95441b4477a45257817a4998991479ee6210bac4a13955"
+                  },
+                  {
+                      "file":  "ga.js",
+                      "source":  "https://www.googletagmanager.com/gtag/js?id=G-06M3GS0WS0",
+                      "downloadedAtUtc":  "2026-12-08T21:26:48.7984315Z",
+                      "bytes":  437333,
+                      "sha256":  "48737697c7b8f95191b05dfcf7f7231ae881ce0581ee37b4331e50e080485983"
+                  }
+              ]
+}

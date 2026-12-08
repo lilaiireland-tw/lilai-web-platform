@@ -1,5 +1,11 @@
 # #84：發布候選與 #67 操作交接
 
+> Issue #106 candidate supersedes the iframe runtime and its HTML asset contract.
+> Use [the #106 architecture, blockers and acceptance runbook](google-tag-106.md).
+> Current shared-entry builds contain JS/CSS/manifest only; old frame hashes below
+> are historical rollback evidence, not required new-build assets. No release is
+> approved until the #106 privacy and real Google acceptance gates pass.
+
 本票只修發布工具、診斷與設定傳遞；沒有正式部署、遠端 migration、Google／WP／GAS 操作或 Support 開單。基底為 PR88 合併後 develop `75a6f3b544a22b664d02e8bac31fdf42c9253871`。本地及 CI PASS 不能證明 Cloudflare persistent 10013 已解除；只有 #67 人工核准後正式切流與 post-deploy smoke 才能確認。
 
 ## 已重新核對的失敗證據

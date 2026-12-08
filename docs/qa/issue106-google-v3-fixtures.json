@@ -1,0 +1,68 @@
+{
+  "recordedAtUtc": "2026-12-08T17:37:55.357985+00:00",
+  "note": "Fresh unchanged official JS downloaded for v3. No collection fetched. All browser collection requests aborted. No account setting inspected or changed.",
+  "files": [
+    {
+      "file": "ads-destination.js",
+      "source": "https://www.googletagmanager.com/gtag/destination?id=AW-17610996814",
+      "bytes": 576463,
+      "sha256": "f8a6097b48c9b1f46def34f8533131132a1cc10252bd81b704f5a749a0dea0ee"
+    },
+    {
+      "file": "ads-linked.js",
+      "source": "https://www.googletagmanager.com/gtag/js?id=AW-17610996814&cx=c&gtm=4e6c41",
+      "bytes": 578161,
+      "sha256": "73245afe27a002ba14fb83959eb26ce2b18f2eb513a0110703e2bd284eabfbae"
+    },
+    {
+      "file": "ads.js",
+      "source": "https://www.googletagmanager.com/gtag/js?id=AW-17610996814",
+      "bytes": 578150,
+      "sha256": "2da372c34b0bc27a2c9155d57f0cf3972e8a353684ca4e1700daabb7e2896c0f"
+    },
+    {
+      "file": "ga-destination.js",
+      "source": "https://www.googletagmanager.com/gtag/destination?id=G-06M3GS0WS0&cx=c&gtm=4e6c41",
+      "bytes": 576465,
+      "sha256": "fe5b661c62bdfc2329ddc37c53ddcc0494abaf2f684c2912b2a7dc1fe1b4c098"
+    },
+    {
+      "file": "ga-linked.js",
+      "source": "https://www.googletagmanager.com/gtag/js?id=G-06M3GS0WS0&cx=c&gtm=4e6c41",
+      "bytes": 437344,
+      "sha256": "34c71eabb8a00a3557837b16c51ed28290154cb3de16dbd0287685aa35eb7915"
+    },
+    {
+      "file": "ga.js",
+      "source": "https://www.googletagmanager.com/gtag/js?id=G-06M3GS0WS0",
+      "bytes": 436519,
+      "sha256": "3fddaf434f23696df472553eac337820f51440a5af8f781201d9a2dd92acbfd7"
+    }
+  ],
+  "enhancedConversions": {
+    "expectedContactHashObserved": false,
+    "officialGlobalUserDataControlHashObserved": false,
+    "accountEligibilityTermsAndSettings": "not independently verified; cause not determined",
+    "release": "blocked; positive matching assertions retained",
+    "additionalControls": [
+      {
+        "mode": "global-after-load",
+        "conversionRequests": 2,
+        "emParameterObserved": false,
+        "rawEmailObserved": false
+      },
+      {
+        "mode": "config-enhanced",
+        "conversionRequests": 2,
+        "emParameterObserved": false,
+        "rawEmailObserved": false
+      },
+      {
+        "mode": "gmail-contact",
+        "conversionRequests": 2,
+        "emParameterObserved": false,
+        "rawEmailObserved": false
+      }
+    ]
+  }
+}

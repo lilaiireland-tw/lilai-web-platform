@@ -1,5 +1,17 @@
 # #80：Google Basic Consent Mode 與逐筆成功量測
 
+> Latest #106 operating decision: Google scope v3 requires renewed consent and
+> reviewed `NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE=google.v3` in addition to the
+> unchanged CRM v2.1 marker. See [the policy/migration review packet](google-consent-v3-review.md).
+> Earlier v2/iframe/off-by-default feature instructions below are historical and
+> do not authorize the expanded Google purposes. Do not deploy from them alone.
+
+> Issue #106 candidate supersedes the iframe runtime and its HTML asset contract.
+> Use [the #106 architecture, blockers and acceptance runbook](google-tag-106.md).
+> Current shared-entry builds contain JS/CSS/manifest only; old frame hashes below
+> are historical rollback evidence, not required new-build assets. No release is
+> approved until the #106 privacy and real Google acceptance gates pass.
+
 > **Current #67 GAS handoff (PR #86, commit 6b027af):** `backups/issue80-gas/GAS.issue80.latest-candidate.gs.txt`; SHA-256 `b05778b018ded1dbb0f5fb3c4802c33fb0d20e62d18303f6ecc66608248e13be`; **197,223 bytes**. This exact local candidate passed the complete private GAS regression **40/40** (no skips). Its #79 original backup, helper-only diff, and manifest remain under ignored `backups/issue80-gas/`. Use this candidate for #67; older paths and test counts below are historical. No deployment or online Apps Script change.
 > Final shared entry JS: 203499 bytes, SHA-256 `add01916ccf79fc580bd158f4371e8f8beb039499516cb2b3acc1691532615cc`; CSS: 4235 bytes, SHA-256 `5e9c19d3f29af7d20226bda2e06a45e0595153fbeb76e916a3dc955e8adf6008`. Original Google JS browser regression: **24/24**.
 

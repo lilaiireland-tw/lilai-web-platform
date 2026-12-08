@@ -1,5 +1,17 @@
 # #67 Phase B：正式盤點與逐步發布準備
 
+> Latest #106 operating decision: Google scope v3 requires renewed consent and
+> reviewed `NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE=google.v3` in addition to the
+> unchanged CRM v2.1 marker. See [the policy/migration review packet](google-consent-v3-review.md).
+> Earlier v2/iframe/off-by-default feature instructions below are historical and
+> do not authorize the expanded Google purposes. Do not deploy from them alone.
+
+> Issue #106 candidate supersedes the iframe runtime and its HTML asset contract.
+> Use [the #106 architecture, blockers and acceptance runbook](google-tag-106.md).
+> Current shared-entry builds contain JS/CSS/manifest only; old frame hashes below
+> are historical rollback evidence, not required new-build assets. No release is
+> approved until the #106 privacy and real Google acceptance gates pass.
+
 ## 2026-12-08 已批准執行結果：最終 Baseline 證據
 
 本節為最新實際結果，優先於下方保留的 12/07 歷史提案及 NOT QUERIED 狀態。Alex 已分別批准 D1 備份／migration、Router upload、Router activation 及本次 baseline PR；未批准 Platform／Signup 發布或 main 合併。#67 保持 open。
