@@ -51,10 +51,12 @@ for(const intent of ["direct_application","consultation"] as const) test(`Signup
     await page.waitForTimeout(6500);
     expect(google.some(hit=>hit.includes("en="+(intent==="consultation"?"consultation_request_submit":"direct_application_submit")) && hit.includes("ep.submission_id=ST-888001"))).toBe(true);
     expect(google.some(hit=>hit.includes("label="+(intent==="consultation"?"b4bzCNrO-u0cEM74yc1B":"MeKhCKz2-e0cEM74yc1B")) && hit.includes("oid="+encodeURIComponent(intent+":ST-888001")))).toBe(true);
+    expect(google.filter(hit=>hit.includes("en="+(intent==="consultation"?"consultation_request_submit":"direct_application_submit")))).toHaveLength(1);
+    expect(google.filter(hit=>hit.includes("/pagead/conversion/") && hit.includes("label="+(intent==="consultation"?"b4bzCNrO-u0cEM74yc1B":"MeKhCKz2-e0cEM74yc1B")))).toHaveLength(1);
     expect(google.join(" ")).not.toMatch(/private%40|private@example|Synthetic%20Private|0900000000|attributionHistory/);
-    expect.soft(google.filter(hit=>hit.includes("/pagead/")).join(" ")).toContain(createHash("sha256").update("private@example.test").digest("hex"));
-    expect.soft(google.filter(hit=>hit.includes("/pagead/")).join(" ")).toContain(createHash("sha256").update("+886912345678").digest("hex"));
+    expect.soft(google.filter(hit=>hit.includes("/pagead/")).join(" ")).toContain(createHash("sha256").update("private@example.test").digest("base64url"));
+    expect.soft(google.filter(hit=>hit.includes("/pagead/")).join(" ")).toContain(createHash("sha256").update("+886912345678").digest("base64url"));
   }
   expect(writes).toHaveLength(2);expect(writes[1].key).toBe(writes[0].key);
-  expect(JSON.stringify(recorded.map(([command,event,{user_data,...parameters}])=>[command,event,parameters]))).not.toMatch(/private@example|Synthetic Private|0900000000|consultationGoal|decisionStage/);
+  expect(JSON.stringify(recorded.map(([command,event,{user_data,...parameters} = {}])=>[command,event,parameters]))).not.toMatch(/private@example|Synthetic Private|0900000000|consultationGoal|decisionStage/);
 });

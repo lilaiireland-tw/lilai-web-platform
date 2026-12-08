@@ -14,6 +14,17 @@ compliance determination.
 
 ## Production evidence and current blocker
 
+**2026-12-08 evening account update:** Alex reports Ads terms accepted, EC and
+user-provided-data capabilities enabled, code-only integration selected and
+Google Tag Version 3 published at 21:16 (source timezone unspecified). GA4 link,
+personalization, enhanced measurement, email redaction and 14-month/reset-off
+retention are reported confirmed. History OFF and automatic detection OFF still
+need saved/effective verification. See the [complete attributed account record,
+production marker inventory and shortest release path](qa/issue106-account-update-20261208.md).
+The [post-account fixtures](qa/issue106-google-post-account-fixtures.json)
+supersede the older v3 fixtures for current testing. Account publication does
+not publish the website or establish matching, consent isolation or receipt.
+
 Alex's latest reported real production Tag Assistant screenshots show connected,
 `G-06M3GS0WS0` and `AW-17610996814`, with both destinations on the Ads tag.
 They identify img-src blocks for `www.googletagmanager.com/td` and `/a`, and a
@@ -25,7 +36,8 @@ production SHA and historical observations remain in
 Detection, a successful collection HTTP response and Google backend receipt are
 three separate acceptance layers.
 
-New unmodified official JS was downloaded for this follow-up; URLs/hashes are in
+Historical pre-account-update result (superseded by the evening follow-up record):
+unmodified official JS was downloaded; URLs/hashes are in
 [the v3 fixture record](qa/issue106-google-v3-fixtures.json). The original vendor
 suite currently constructs all normal conversion requests, but its positive
 Enhanced Conversions assertions do not find the expected contact hashes in `em`.

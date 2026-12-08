@@ -139,10 +139,12 @@ test("full funnel preserves GA4 destination, private values, UTM and exactly one
   expect(recorded.filter(c=>c[1]!=="consult_submit_success").every(c=>JSON.stringify(c[2].user_data)==="{}")).toBe(true);
   if (process.env.GOOGLE_TAG_FIXTURE_DIR) {
     await page.waitForTimeout(6500);
-    expect(google.some(hit => hit.includes("en=consult_submit_success") && hit.includes("ep.submission_id="+JSON.parse(gas[0]).submissionId))).toBe(true);
+    expect(google.filter(hit => hit.includes("/pagead/conversion/") && hit.includes("label=Ynp6CPHkhe4cEM74yc1B"))).toHaveLength(1);
     expect(google.some(hit => hit.includes("label=Ynp6CPHkhe4cEM74yc1B") && hit.includes("oid="+JSON.parse(gas[0]).submissionId))).toBe(true);
     expect(google.join(" ")).not.toMatch(/synthetic%40|synthetic@example|private_line|private_ig|Private%20free|attributionHistory/);
-    expect.soft(google.filter(hit=>hit.includes("/pagead/")).join(" ")).toContain(createHash("sha256").update("synthetic@example.test").digest("hex"));
+    expect.soft(google.filter(hit=>hit.includes("/pagead/")).join(" ")).toContain(createHash("sha256").update("synthetic@example.test").digest("base64url"));
+    await expect.poll(() => google.some(hit => hit.includes("en=consult_submit_success") && hit.includes("ep.submission_id="+JSON.parse(gas[0]).submissionId)), { timeout: 15_000 }).toBe(true);
+    expect(google.filter(hit => hit.includes("en=consult_submit_success"))).toHaveLength(1);
   }
 });
 

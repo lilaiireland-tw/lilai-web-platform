@@ -1,0 +1,132 @@
+{
+  "checkedAtUtc": "2026-12-08T21:30:24.138Z",
+  "method": "Read-only HTML and same-origin script GET; no JavaScript execution, collection or form submission. No WP admin or Google account inspection.",
+  "pages": [
+    {
+      "path": "/",
+      "status": 200,
+      "url": "https://lilaiireland.com/",
+      "csp": null,
+      "scriptUrls": [
+        "https://lilaiireland.com/_next/static/chunks/2-114e0031c622656c.js"
+      ]
+    },
+    {
+      "path": "/consult",
+      "status": 200,
+      "url": "https://lilaiireland.com/consult",
+      "csp": null,
+      "scriptUrls": [
+        "https://lilaiireland.com/_next/static/chunks/2-114e0031c622656c.js",
+        "https://lilaiireland.com/_next/static/chunks/app/consult/page-d4beeb6adcea14d5.js"
+      ]
+    },
+    {
+      "path": "/ireland-25-plus-8",
+      "status": 200,
+      "url": "https://lilaiireland.com/ireland-25-plus-8",
+      "csp": null,
+      "scriptUrls": [
+        "https://lilaiireland.com/_next/static/chunks/2-114e0031c622656c.js"
+      ]
+    },
+    {
+      "path": "/language-school-signup/",
+      "status": 200,
+      "url": "https://lilaiireland.com/language-school-signup/",
+      "csp": null,
+      "scriptUrls": [
+        "https://lilaiireland.com/_next/static/chunks/2-114e0031c622656c.js",
+        "https://lilaiireland.com/_next/static/chunks/app/language-school-signup/page-25d3e9d9b3d1a672.js"
+      ]
+    },
+    {
+      "path": "/about/",
+      "status": 200,
+      "url": "https://lilaiireland.com/about/",
+      "csp": null,
+      "scriptUrls": [
+        "https://lilaiireland.com/wp-content/plugins/gtm-kit/assets/integration/woocommerce.js?ver=2.25.0",
+        "https://lilaiireland.com/wp-content/plugins/gtm-kit/assets/frontend/engagement-events.js?ver=2.25.0",
+        "https://www.googletagmanager.com/gtag/js?id=AW-17610996814"
+      ]
+    },
+    {
+      "path": "/category/ireland-study-abroad-info/",
+      "status": 200,
+      "url": "https://lilaiireland.com/category/ireland-study-abroad-info/",
+      "csp": null,
+      "scriptUrls": [
+        "https://lilaiireland.com/wp-content/plugins/gtm-kit/assets/integration/woocommerce.js?ver=2.25.0",
+        "https://lilaiireland.com/wp-content/plugins/gtm-kit/assets/frontend/engagement-events.js?ver=2.25.0",
+        "https://www.googletagmanager.com/gtag/js?id=AW-17610996814"
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "url": "https://lilaiireland.com/_next/static/chunks/2-114e0031c622656c.js",
+      "status": 200,
+      "bytes": 13902,
+      "sha256": "6829f471712d98fbc22dd9d767dd30d38b683a79dcf9a00104f03f96013e19d1",
+      "googleV3": false,
+      "iframe": true,
+      "v21": true,
+      "adsId": true,
+      "ga4Id": true
+    },
+    {
+      "url": "https://lilaiireland.com/_next/static/chunks/app/consult/page-d4beeb6adcea14d5.js",
+      "status": 200,
+      "bytes": 50339,
+      "sha256": "1d61962e00d8eff5348d38cf8745905d9ad924fbfbdaf8dab8d4dc62d1519a4f",
+      "googleV3": false,
+      "iframe": false,
+      "v21": true,
+      "adsId": true,
+      "ga4Id": true
+    },
+    {
+      "url": "https://lilaiireland.com/_next/static/chunks/app/language-school-signup/page-25d3e9d9b3d1a672.js",
+      "status": 200,
+      "bytes": 83670,
+      "sha256": "653f362a1fe975bfbe844a6069a5910933d77cfc022a771d1f313c20df939fc9",
+      "googleV3": false,
+      "iframe": false,
+      "v21": false,
+      "adsId": true,
+      "ga4Id": false
+    }
+  ],
+  "wordpress": [
+    {
+      "path": "/about/",
+      "googleV3": false,
+      "sharedEntry": false,
+      "serverRenderedAdsLoader": true,
+      "googleConsentCookie": false,
+      "legacyConsentCookie": false,
+      "gtmKit": true,
+      "inlineGoogleCommands": [
+        "gtag(){dataLayer.push(arguments)",
+        "gtag('js', new Date())",
+        "gtag('config', 'AW-17610996814')"
+      ]
+    },
+    {
+      "path": "/category/ireland-study-abroad-info/",
+      "googleV3": false,
+      "sharedEntry": false,
+      "serverRenderedAdsLoader": true,
+      "googleConsentCookie": false,
+      "legacyConsentCookie": false,
+      "gtmKit": true,
+      "inlineGoogleCommands": [
+        "gtag(){dataLayer.push(arguments)",
+        "gtag('js', new Date())",
+        "gtag('config', 'AW-17610996814')"
+      ]
+    }
+  ],
+  "scannedSameOriginAssetCount": 31
+}

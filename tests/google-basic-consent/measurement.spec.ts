@@ -359,8 +359,9 @@ for(const consent of ["v2.100","v2.010","v2.110","v2.111"]) test(`official Enhan
   },id);
   await page.waitForTimeout(6500);
   const recorded=await commands(page),events=recorded.filter(c=>c[0]==="event");
-  const emailHash=createHash("sha256").update("customer@example.test").digest("hex");
-  const phoneHash=createHash("sha256").update("+886912345678").digest("hex");
+  // The original vendor serializes SHA-256 bytes as Base64URL in its em field.
+  const emailHash=createHash("sha256").update("customer@example.test").digest("base64url");
+  const phoneHash=createHash("sha256").update("+886912345678").digest("base64url");
   expect(JSON.stringify(requests)).not.toMatch(/customer@example|customer%40example|Customer%40Example|886912345678/);
   expect(requests.some(r=>isGa(r.url) && (r.url+r.body).includes("ep.user_data"))).toBe(false);
   if(consent==="v2.100") {
@@ -375,6 +376,42 @@ for(const consent of ["v2.100","v2.010","v2.110","v2.111"]) test(`official Enhan
   expect(flags.allow_enhanced_conversions).toBe(consent!=="v2.100");
   expect(flags.allow_google_signals).toBe(consent==="v2.111");
   expect(flags.allow_ad_personalization_signals).toBe(consent==="v2.111");
+});
+
+test("official history events do not duplicate manually owned page views", async ({page}) => {
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR, "Requires original Google JS fixtures");
+  const requests = await install(page, "v2.111", "/consult", true);
+  await page.waitForTimeout(2000);
+  await page.evaluate(() => {
+    history.pushState({}, "", "/ireland-25-plus-8");
+    dispatchEvent(new Event("lilai:google-context-change"));
+    dispatchEvent(new Event("lilai:google-context-change"));
+  });
+  await page.waitForTimeout(2500);
+  const pageViews = requests.filter(r => isGa(r.url)).flatMap(r =>
+    (r.body || "").split("\n").map(line => new URLSearchParams(new URL(r.url).search + "&" + line))
+  ).filter(params => params.get("en") === "page_view");
+  expect(pageViews).toHaveLength(2);
+});
+
+test("official code-only matching does not collect DOM contact before ACK", async ({page}) => {
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR, "Requires original Google JS fixtures");
+  const requests = await install(page, "v2.111", "/consult", true);
+  await page.evaluate(() => {
+    const form = document.createElement("form");
+    form.innerHTML = '<input type="email" name="email" value="dom-canary@example.test"><button>Submit</button>';
+    form.onsubmit = event => event.preventDefault();
+    document.body.append(form);
+  });
+  await page.waitForTimeout(1500);
+  await page.getByRole("button", {name: "Submit"}).click();
+  await page.waitForTimeout(2500);
+  const outgoing = JSON.stringify(requests);
+  expect(outgoing).not.toMatch(/dom-canary|private@example|private%40example/);
+  for (const email of ["dom-canary@example.test", "private@example.test"]) {
+    expect(outgoing).not.toContain(createHash("sha256").update(email).digest("base64url"));
+  }
+  expect(requests.some(r => /[?&]label=/.test(r.url))).toBe(false);
 });
 
 test("legacy v2 is never silently upgraded to expanded Google purposes",async({page})=>{
@@ -410,7 +447,7 @@ test("official Enhanced Conversions reference snippet control",async({page})=>{
   await page.waitForTimeout(7000);
   expect(requests.some(r=>r.includes("label=Ynp6CPHkhe4cEM74yc1B"))).toBe(true);
   expect(requests.join(" ")).not.toMatch(/customer@example|customer%40example|886912345678/);
-  expect(requests.join(" ")).toContain(createHash("sha256").update("customer@example.test").digest("hex"));
+  expect(requests.join(" ")).toContain(createHash("sha256").update("customer@example.test").digest("base64url"));
 });
 
 test("loaded official runtime stops on a failed consent save without losing the form",async({page})=>{
