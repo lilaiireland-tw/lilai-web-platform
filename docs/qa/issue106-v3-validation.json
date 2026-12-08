@@ -1,0 +1,69 @@
+{
+  "recordedAtUtc": "2026-12-08T18:00:12.161228+00:00",
+  "candidate": "PR #107 v3 working tree; final commit and exact-head CI recorded in PR",
+  "baseCommit": "1a8428234173b74c4622fa3009f118f2b3e43d8b",
+  "productionChanged": false,
+  "googleAccountsChanged": false,
+  "externalCollection": "all intercepted and aborted; requests constructed, not Google receipt",
+  "checks": {
+    "npmCi": "pass; lockfile unchanged",
+    "typecheck": "pass",
+    "sharedLayout": "pass",
+    "designSystem": "pass; self-hosted fonts cover updated text",
+    "consentChecks": "pass",
+    "consultAnalyticsChecks": "pass",
+    "unitTests": {
+      "passed": 43,
+      "failed": 0,
+      "skipped": 0
+    },
+    "googleBasicConsentFull": {
+      "passed": 65,
+      "failed": 4,
+      "skipped": 0,
+      "secondsApprox": 192,
+      "failures": "Ads-only, both and accept-all expected Enhanced Conversion hashes missing; independent official global user_data control also missing hashes"
+    },
+    "finalPublicReferrerAndPrivateBoundarySubset": {
+      "passed": 5,
+      "failed": 0,
+      "seconds": 10.1
+    },
+    "finalUiMigrationAndLoadedRuntimeStorageFailureSubset": {
+      "passed": 27,
+      "failed": 0,
+      "seconds": 18.6
+    },
+    "productionBuild": "pass; 19 static pages; isolated google.v3/V2.1/GA4 markers",
+    "productionAckSuite": {
+      "passed": 4,
+      "failed": 3,
+      "skipped": 0,
+      "seconds": 43.0,
+      "failures": "Only positive Enhanced Conversion matching assertions in all three complete ACK flows. IDs/labels, retry/invalid ACK and raw/private-data checks execute and pass before/around retained soft assertions."
+    },
+    "precutoverAttribution": {
+      "passed": 4,
+      "failed": 0,
+      "seconds": 5.6,
+      "widths": [
+        390,
+        1440
+      ]
+    },
+    "checkSignup": "pass; 375/768/1024/1440px; isolated local Worker/D1 8 applications and 24 jobs. Existing local canceled-request socket messages observed; exit 0. No backend code change.",
+    "bannerPreview": {
+      "source": "local shared-entry fixture, not production",
+      "viewports": [
+        "390x844",
+        "1440x900"
+      ],
+      "allFirstLayerActionsVisible": true,
+      "horizontalOverflow": false,
+      "pageErrors": []
+    },
+    "lint": "not run; existing next lint invalid under Next 16",
+    "diffCheck": "pass"
+  },
+  "release": "blocked pending complete policy/account review, EC positive validation and real Tag Assistant/HTTP/backend acceptance; marker defaults disabled"
+}

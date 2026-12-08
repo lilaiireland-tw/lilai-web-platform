@@ -1,407 +1,229 @@
-# Issue #106: main-document Google tag candidate and acceptance runbook
+# Issue #106 / PR #107: consented Google measurement expansion
 
-Status: **NOT approved for release. Issue #106 stays OPEN.** This replaces the
-#80 iframe architecture, not its privacy, consent, attribution or ACK requirements.
-Account settings, notice review and production acceptance require resolution in #106;
-do not split them into a research ticket. #99/#100 and #103–105 remain paused.
+Status: **DRAFT / RELEASE BLOCKED**. The latest operating decision supersedes the
+previous blanket disabling of Enhanced Conversions, Google Signals, automatic
+user-provided-data capabilities and personalization. Basic Mode, one official
+main-document gtag.js runtime, the existing destinations, valid ACKs and all
+three conversion identities remain. No account/WP changes, merge or deployment.
 
-## Evidence and diagnosis
+The complete Chinese Banner/policy draft, purpose matrix, migration and
+manual-versus-automatic matching decision are in
+[the v3 review packet](google-consent-v3-review.md). Alex must review the complete
+copy and migration before activation. Technical implementation is not a legal
+compliance determination.
 
-### Latest production evidence reported by Alex (2026-12-08)
+## Production evidence and current blocker
 
-Alex reports actual production Tag Assistant screenshots showing **connected**,
-with `G-06M3GS0WS0` and `AW-17610996814`; the Ads tag contains both destinations.
-This supersedes the earlier zero-tags observation as the latest reported state.
-The screenshots also confirm CSP blocks on `img-src` for
-`https://www.googletagmanager.com/td` and `/a`, and `connect-src` for
-`https://ad.doubleclick.net/ccm/s/collect`. These are normal Google resources,
-not evidence of an unauthorized destination. See [the structured evidence record](qa/issue106-production-tag-assistant-update.json).
-The screenshot files were not attached to this checkout; this is attributed user
-reported evidence, not a new inspection by Codex or candidate acceptance.
-Do not confuse connected tags with successful collection/backend receipt.
+Alex's latest reported real production Tag Assistant screenshots show connected,
+`G-06M3GS0WS0` and `AW-17610996814`, with both destinations on the Ads tag.
+They identify img-src blocks for `www.googletagmanager.com/td` and `/a`, and a
+connect-src block for `ad.doubleclick.net/ccm/s/collect`. This supersedes the older
+zero-tag observation. [The attributed evidence record](qa/issue106-production-tag-assistant-update.json)
+does not claim Codex inspected newly supplied screenshot files. Earlier hashes,
+production SHA and historical observations remain in
+[baseline](qa/issue106-baseline.json) and [Tag Assistant history](qa/issue106-tag-assistant.json).
+Detection, a successful collection HTTP response and Google backend receipt are
+three separate acceptance layers.
 
-### Earlier baseline (historical)
+New unmodified official JS was downloaded for this follow-up; URLs/hashes are in
+[the v3 fixture record](qa/issue106-google-v3-fixtures.json). The original vendor
+suite currently constructs all normal conversion requests, but its positive
+Enhanced Conversions assertions do not find the expected contact hashes in `em`.
+The independent **official global user_data snippet control also fails that
+positive assertion**. This rules out claiming that event/dataLayer presence alone
+proves matching. Account eligibility, accepted terms, product/action settings and
+any required official response processing remain unverified; the experiment
+alone does not prove which is responsible. Additional after-load/global, explicit
+config-enable and Gmail-shaped synthetic-contact controls each constructed two
+conversion requests with no em field and no raw email. All collection is aborted in local
+QA. Do not fetch a live conversion response or change account terms to make this
+test pass. Do not delete the positive assertions, fake vendor JS, or claim EC
+acceptance. Keep the release marker disabled until resolved and retested.
 
-Baseline inspected on 2026-12-08:
+## Restrictions reviewed and resulting implementation
 
-- Latest develop: `c1b4bd1373b7f6ec4a4541dc06241a6fe5da88cc`.
-- Main: `b14ceb4b9019301da728beec182dfec2652da9b9`. The GitHub API confirms
-  [Production Deploy #7](https://github.com/lilaiireland-tw/lilai-web-platform/actions/runs/47978138447)
-  completed/success for that SHA. This is not a new 10013 incident.
-- Read-only GETs of `/`, `/consult`, `/ireland-25-plus-8` and
-  `/language-school-signup/` returned 200, with the local denied-default script
-  and no server-rendered main-document gtag loader. No CSP or revision marker
-  was present in those HTTP headers. Served JS fingerprints and IDs/marker/iframe
-  dependency are recorded in [the baseline evidence](qa/issue106-baseline.json). HTML alone does not establish active runtime
-  versions or successful collection; match the production-verified artifact and
-  served JS hashes before release.
-- The old shared runtime creates two hidden same-origin documents with separate
-  `dataLayer`/gtag functions; the parent has denied defaults only. Its child URL
-  does not carry Tag Assistant's debug signal. This explains a discoverability
-  mismatch; iframe placement alone is not proof of total data loss. Official
-  Tag Assistant supports iframe inspection with its extension.
-- **A reproducible collection defect:** current, unmodified official Google JS
-  sends GA4 hits to `region1.analytics.google.com/g/collect` when both purposes
-  are granted. The previous frame CSP permits `*.google-analytics.com` and the
-  exact `analytics.google.com`, excluding this regional hostname. A minimal
-  official-snippet control produced this request; this follow-up removes the
-  normal-use allowlist so authorized regional endpoints are not filtered. Tests check both
-  official endpoint families rather than silently ignoring regional hits.
-- The downloaded official Ads/destination configuration includes both
-  `G-06M3GS0WS0` and `AW-17610996814` and `__ogt_1p_data_v2` with automatic
-  email/phone/address detection enabled. Automatic history/form/event detection
-  is enabled too. This is evidence of delivered tag configuration, **not proof
-  that real customer PII was sent**, nor a substitute for account screenshots.
-- The previous candidate incorrectly treated every Ads-only referrer as an
-  analytics leak, then stopped authorized Ads for all nonempty referrers. This
-  follow-up removes that restriction. Ordinary public referrer/page context is
-  also used by Google's advertising measurement; purpose is not determined by
-  a field name alone. Query-bearing/private original referrers still fail closed.
-- Removing every network stop was tested with unmodified Google JS: an already
-  buffered automatic `scroll` hit reached the network about five seconds after
-  analytics withdrawal, retaining the earlier granted state, despite consent
-  update and `ga-disable`. This failed both all-denied and Ads-only withdrawal
-  checks. The final implementation therefore retains a **withdrawal-only stop**,
-  not a purpose-specific CSP during normal measurement. Safety assertions remain.
-- After Alex restored Chrome, native inspection of the real authenticated
-  `tagassistant.google.com` session showed `/consult/` disconnected, zero tags,
-  a connection timeout and a destination-link debugging warning. Retrying opened
-  `/consult?gtm_debug=...`; Chrome then showed the Tag Assistant tab title as
-  connected. No form was filled or submitted and no account setting was changed.
-  This is baseline evidence, not candidate acceptance: destination IDs, consent,
-  hits and Google receipt were not inspected. Automatic approval review twice
-  rejected switching back to the diagnostic tab because it considered the tab
-  index uncertain and potentially a production form control. UI actions stopped.
-  No unsanitized screenshots containing account details are published.
-  See [sanitized native UI observations](qa/issue106-tag-assistant.json).
-
-## Candidate implementation and limits
-
-One document-lifetime owner in `google-measurement.ts` serves Next, Signup and
-the WordPress shared entry. It uses standard `window.dataLayer`, `window.gtag`,
-denied default, current explicit v2 update, and an asynchronous official
-`gtag/js?id=...` script appended to the main head only after authorization.
-Google may load its own destination JS; that is not another application sender.
-Each authorized destination is configured once, all application events have an
-explicit `send_to`, and SPA page views are emitted once per changed public URL.
-React effect remounts reuse the document owner. No GTM container is added.
-
-The v2 cookie, V2.1 release gate, 180/90-day retention, footer preferences, three
-Ads labels, six existing assessment funnel event names, Signup events, backend
-ACK validation and existing guards remain. No GAS/D1/Queue/PDF/Email/Router,
-account, conversion-action, price or policy changes are included.
-
-The former `networkCeiling` and its per-purpose Google endpoint lists are removed.
-**No measurement CSP is inserted during normal authorized use**, including
-partial consent and grants added later. One runtime, standard consent updates,
-explicit destination `config`/`send_to`, `ga-disable` for denied analytics,
-`ads_data_redaction`, disabled URL passthrough/Google signals/personalization
-signals/enhanced conversions control normal use. Accept-all grants GA4 and Ads
-in the same synchronous update before loading. A partial-to-both grant configures
-only the newly authorized destination without a reload or second application
-loader. Combined destinations alone do not prove a leak: original-vendor tests
-must demonstrate the actual partial-consent network boundary. Do not unlink the
-existing destinations or GA4/Ads product link just to simplify the code.
-
-On an actual reduction of consent (including personalization), loss of a safe
-page context or loader failure, a single irreversible stop policy blocks Google
-script/connect/image/frame requests **before** the denied update can flush
-buffered events. It clears revoked pending events and controllable Google cookies,
-sets the official Analytics disable flag, and suppresses further custom sends.
-It preserves current form values in memory, without reload or persisted PII draft.
-The stop allows same-origin app assets/API, Turnstile, current CMS/YouTube images
-and YouTube embeds. It is not a general site security policy or Google destination
-router. Remaining and regranted Google purposes resume after the next full
-navigation; they remain stopped in the current document. This conservative
-withdrawal limit needs review, particularly on real WP templates with additional
-third-party hosts. Do not use this policy during ordinary authorized tracking.
-
-Same-tab changes signal immediately; other tabs get a non-PII localStorage wakeup.
-Visibility/pageshow/storage listeners and a one-second cookie check detect external
-withdrawal/expiry. Detection is bounded by browser scheduling; background tab
-throttling remains a limitation. Custom sends recheck consent on each call.
-
-If a separate hosting/template CSP is present, inspect **all** enforcing header
-and meta policies: a second policy cannot loosen an existing one. Follow
-[Google's CSP guide](https://developers.google.com/tag-platform/security/guides/csp)
-for the enabled products and preview features. In particular allow
-`www.googletagmanager.com` in image/script/connect/frame directives as applicable,
-`ad.doubleclick.net` in connect, the documented Google Ads/Analytics endpoints,
-regional Analytics hosts observed in tests, and the actual Google country hosts
-(e.g. `www.google.ie`). Tag Assistant preview additionally needs its documented
-script/style/image/font resources. Do not add blanket `https:` or `*`, copy an
-incomplete path list, or treat a blocked normal endpoint as a privacy control.
-No hosting, routing or production CSP settings were changed here. On deliberate
-withdrawal, blocked Google requests are expected; reconnect after a fresh
-navigation with consent. The normal authorized page must have no CSP errors.
-
-Before loading Google, the candidate captures consented attribution using the
-existing tracker, then removes untrusted query/hash values from browser history
-without an HTTP redirect or canonical change. It retains validated, authorized
-UTM/click fields, Signup intent, validated existing DOM anchors, official debug signals
-and bounded `_gl`. Documents with a query-bearing/unsafe original referrer also
-fail closed; the outgoing no-referrer policy prevents private same-origin URLs
-from propagating to subsequent documents. Search/query-routed WP pages (`s`, `p`, `page_id`, `preview`,
-`rest_route`) are excluded instead of rewriting their functional query. Unknown
-parameters do not block ordinary public pages. This needs routing/anchor QA on
-real WP pages. It is not a guarantee against vendor observation of DOM, original
-document referrer or transient URLs during SPA transitions. **Account automatic
-collection must be disabled and sensitive navigation/PII network tests must pass
-before release.** Page-location overrides alone are insufficient.
-
-`sendGoogleEvent` returning true means accepted for dispatch, not delivery.
-Existing caller guards deduplicate accepted pending events; loader error clears
-the queue and locks dispatch for that document, with no automatic retry/replay.
-An ambiguous network result cannot provide exactly-once Google receipt. Existing
-transaction IDs remain the Ads deduplication key. Reload never reconstructs a
-success event without its original valid ACK. Do not add a retry button that
-recreates conversions or treat callbacks as backend receipt.
-
-## Google account review required from Alex (no changes performed)
-
-Save sanitized before/after screenshots, property/account/tag IDs, UTC time and
-the approving person. These are proposed minimum changes for review, not blanket
-permission to change production settings:
-
-1. GA4 Admin → Data streams → Web → Google tag / Configure tag settings →
-   Manage Google tag / destinations. Also inspect Ads → Data manager → Google tag
-   → Manage. Record both tag IDs/aliases and destinations. The downloaded GA
-   bootstrap identifies `GT-KDZT6TGF`; Ads identifies `GT-NNSL9V7T`. Confirm the
-   actual relationship. Inspect combined destinations and account-driven loads
-   with analytics-only and ads-only. Keep existing combined destinations and the
-   product link while original-vendor network tests pass. If changed account
-   configuration sends signals for a denied purpose, block release and propose
-   the smallest official destination-setting correction for approval. Do not
-   silently unlink tags or add a client purpose-isolation architecture.
-2. Google tag settings → Show all → Allow user-provided data capabilities:
-   propose OFF, including automatic detection, CSS/variable and manual collection.
-   GA4 Admin → Data collection → User-provided data collection: verify OFF.
-   Ads → Goals → Conversions → Settings and each action → Enhanced conversions:
-   verify OFF. Hashed email/phone is still customer data. Code flags alone do
-   not prove account automatic collection is disabled.
-3. Google tag → Manage automatic event detection and GA4 Web stream → Enhanced
-   measurement: disable auto form interactions, history page views, site-search,
-   outbound-link/download/video events that could inspect private values or
-   duplicate existing events. Preserve the existing manual funnel/success events.
-   Record before/after settings and affected measurement; approve before saving.
-4. GA4 Data collection → Google signals and ads personalization; Ads audience /
-   remarketing settings: record actual values. Candidate disables Google signals
-   and personalization signals in code. Do not enable remarketing or expand data
-   collection to resolve diagnostics. Public referrer support does not enable
-   personalization, Enhanced Conversions or user-provided data collection.
-5. GA4 Admin → Product links → Google Ads links: verify the existing intended
-   account remains linked. Google tag → Configure domains: inventory linker
-   domains and unwanted referrals; keep public URLs on `lilaiireland.com` and
-   do not add `cms.lilaiireland.com`. Ads Account settings → Auto-tagging:
-   inspect current state; propose enabling only if required and approved. Do not
-   click own ads, synthesize live click IDs, alter bids or conversion goals.
-6. Ads → Goals → Conversions → Summary: inspect each existing action's label,
-   counting settings, primary/secondary status, attribution window, diagnostics,
-   last ping and Enhanced conversions. Preserve all existing goals/actions.
-   Also identify any GA4 import that could double-count the native Ads action.
-   Do not switch primary/secondary or create replacement actions as a shortcut.
-
-### Notice / authorization review (no policy change made)
-
-The existing advertising choice mentions Click IDs, advertising signal summaries
-and conversion identifiers; it does not explicitly name public page URLs/referrers
-or browser/device signals. Google's
-[consent behavior documentation](https://developers.google.com/tag-platform/security/concepts/consent-mode)
-includes referrer and browser context among normal measurement signals. This is
-technical scope evidence, **not a legal determination or permission to expand
-processing**. The candidate permits only explicit advertising consent and safe
-public original referrers; raw CRM history, customer fields, private URLs, unknown
-query values and enhanced/user-provided data remain excluded.
-
-Before release, Alex/privacy reviewer should confirm whether V2.1 already covers
-these normal Google Ads signals. If clarification is needed, proposed advertising
-choice wording for review is: "????????????????????????????????????Click ID?gclid?gbraid?wbraid??? 90 ?????????????????????"
-This is a proposal only; neither CMP copy nor `/agreement/` nor consent version/
-retention was changed. Do not treat this PR as approving that notice or claiming
-legal compliance. Any wider data use needs its own approval within #106.
-
-Official references:
-[Basic Consent Mode](https://developers.google.com/tag-platform/security/guides/consent?consentmode=basic),
-[destination routing](https://developers.google.com/tag-platform/gtagjs/routing),
-[privacy controls](https://developers.google.com/tag-platform/security/guides/privacy),
-[Google tag automatic data settings](https://support.google.com/google-ads/answer/12131703?hl=en),
-[GA4 configuration](https://developers.google.com/analytics/devguides/collection/ga4/reference/config).
-
-## Three-layer production acceptance (Alex-operated)
-
-Do not perform a live submission until Alex approves a specific test identity,
-number of submissions, time window and accounting impact. First inspect GA4
-Admin → Data filters for the real developer/internal traffic configuration and
-DebugView availability. Debug mode does not guarantee Ads exclusion. Secondary
-status does not exclude All conversions. Prefer Google's official action
-troubleshooting arrangement. If full isolation cannot be established, explain
-that the controlled submission may count and obtain approval for one submission
-per action. No paid-ad click, fake gclid or mass resubmission.
-
-For each page `/`, `/consult`, `/ireland-25-plus-8`, Signup with each intent,
-and the actual public WP landing/article/category selected by Alex:
-
-1. Record released main SHA, production-verified run/artifact, served asset hashes,
-   V2.1 marker, GA4 ID, browser/version, viewport and consent choice. Use Chrome
-   desktop 1440px and mobile 390px, then actual mobile/Safari/LINE as applicable.
-   Check overflow, keyboard footer/focus-visible, form state, console/hydration,
-   Turnstile and normal YouTube playback. Clean-profile unset/v1/invalid/expired/
-   blocked-cookie/rejected choices must send no unauthorized Google requests.
-2. Visit **https://tagassistant.google.com/** → Add domain → enter the real public
-   page → Connect. Install/enable the official Chrome extension. Accept the
-   intended purpose in the site UI, then Retry/Reconnect if Basic mode initially
-   reported zero tags. Repeat debug signal enabled and disabled; disable optional
-   blockers only in the controlled test profile. Never bypass consent for debug.
-   Inspect Summary → main page (not a frame), tags/destinations and Consent:
-   denied default precedes update/config; confirm granted/denied purposes and
-   actual hits, even if Google displays both connected destination IDs. Save a sanitized screenshot/session export. Zero denied tags is
-   expected. A script element/dataLayer entry is not this evidence.
-3. DevTools → Network → Preserve log; inspect gtag/destination and actual GA
-   `/g/collect` (including regional hostnames), Ads `/ccm/collect`,
-   `/pagead/conversion/` and `/pagead/1p-conversion/`, `ad.doubleclick.net/ccm/s/collect`
-   and Tag Assistant `/td` / `/a` requests. Record request method,
-   status, consent state, destination and Initiator/main-document association.
-   Reject CSP/blocked/failed requests, unexpected destinations, duplicate page
-   views or unauthorized cookieless pings. Inspect decoded query and POST body
-   for full URL/referrer/unknown parameters, raw and hashed PII, free text,
-   internal IDs and attributionHistory. Sanitize HAR before sharing; do not
-   commit cookies, click IDs, customer data or authentication headers.
-4. For analytics-only / ads-only / both / personalization, exercise real navigation,
-   SPA/back/forward, full reload, WP → Next → Signup, consent withdrawal in the
-   active tab and another tab, expiration, and regrant. Form values must survive
-   withdrawal; no persisted draft. Check `_ga` cid/sid continuity under analytics
-   authorization and consented linker/attribution continuity; debug parameters
-   must never enter CRM. After withdrawal no corresponding collection may escape.
-   Verify partial-to-both grants resume immediately on an unstopped document.
-   After any withdrawal, verify the documented stop until full navigation, then
-   verify remaining/regranted purposes resume; never reload an unsent form.
-5. Only under the approved test plan, submit once and retain the minimum real ACK
-   and opaque ID. Validation failure, CTA, timeout, rejected/invalid ACK, retry,
-   double-click and reload must not produce an extra success. Match:
-
-   | Flow | GA4 event / submission_id | Ads label / transaction_id |
-   | --- | --- | --- |
-   | Assessment | `consult_submit_success` / ACK UUID | `Ynp6CPHkhe4cEM74yc1B` / same UUID |
-   | Direct application | `direct_application_submit` / ACK ST ID | `MeKhCKz2-e0cEM74yc1B` / `direct_application:ST-…` |
-   | School consultation | `consultation_request_submit` / ACK ST ID | `b4bzCNrO-u0cEM74yc1B` / `consultation:ST-…` |
-
-   Destinations stay `G-06M3GS0WS0` and `AW-17610996814/<label>`.
-6. In Tag Assistant inspect each success event, actual `send_to`, transaction ID,
-   consent state and delivery details. Network must show successful real HTTP
-   collection without blocked errors. These establish layers 1 and 2, not layer 3.
-7. GA4 → Admin → DebugView and Reports → Realtime: find the approved session and
-   event/opaque ID, checking filters and timezone. Ads → Goals → Conversions →
-   relevant tracking status → Troubleshoot → Continue opens official Tag Assistant;
-   finish that session, refresh the action and record Diagnostics / last ping /
-   verification outcome. Google notes verification status can take about 30
-   minutes. If pending, record when and what to recheck; do not repeatedly submit.
-   Attribution reporting requires a legitimate ad interaction and processing time;
-   successful validation does not promise an attributed conversion in a report.
-
-Maintain a row per page/consent/action with separate **Tag Assistant detection**,
-**actual collection HTTP**, and **GA4/Ads receipt/diagnostics** evidence links,
-timestamp, SHA and pass/fail/pending. Keep #106, #67 and #80 open until their
-required real evidence is complete. Refusal, blockers and browser/Google limits
-mean no promise of 100% tracking.
-
-Official operation guides:
-[Tag Assistant connection](https://support.google.com/tagassistant/answer/10039345),
-[Consent debugging](https://developers.google.com/tag-platform/security/guides/consent-debugging),
-[Ads action troubleshooting](https://support.google.com/google-ads/answer/10989978).
-
-## WordPress packaging, release and rollback
-
-The entry manifest now contains only same-build `attribution-entry.js` and
-`attribution-entry.css`, their bytes and SHA256, plus the unchanged release marker.
-No measurement HTML is built, copied, routed or referenced. The builder asserts
-the two-output contract. Deliver the manifest with these files from the exact
-reviewed production build; do not mix local candidate and release assets.
-
-After blockers resolve and Alex separately authorizes WP changes: back up the
-current snippet/asset versions and hashes, inventory/disable duplicate old CMP,
-GTM and Google senders, install the same-build CSS in head and module entry once
-at body end, retain the functional footer preference button and verify served
-hashes/cache. Verify all real WP templates against the withdrawal-only stop policy and
-URL behavior before enabling. **No production WP changes were made here.** The new Next build stops shipping the frame asset; cached old scripts requesting
-it fail closed without Google collection until a fresh navigation (forms continue).
-On WP, retain any already-installed old static frame only for the existing cache/
-rollback window; the new entry never requests it. Remove that old WP file after
-its cache TTL and rollback compatibility are confirmed. A rollback restores the
-old asset from the previous paired build. Do not change routing for retirement.
-
-This PR is review-only and uses `Part of #106`. Do not merge/deploy while the
-account/notice/PII/production acceptance blockers remain. After
-review, use normal develop → main release and wait for exact-main CI completed /
-success. Use existing Production Deploy **mode=release**, required reviewers,
-preflight and paired validation. Never first-cutover or manual versions deploy.
-See [unified release and paired rollback](unified-production-release.md).
-
-Before release, save the latest production-verified paired Platform/Signup IDs,
-the current safe WP entry/snippet and account before-state. The baseline above
-is #7; if another release occurs, use its latest verified artifact. If consent,
-PII, destinations, collection or forms fail, stop the test and follow the existing
-Production Rollback workflow using that paired artifact; restore the corresponding
-approved WP entry/snippet/cache separately. Do not revert only one Worker or
-restore an unconditional pre-consent tag. An iframe baseline rollback restores
-the earlier known tracking limitation; it is containment, not a successful fix.
-Do not touch routing, secrets, migrations or conversion action IDs. Preserve
-sanitized failure evidence and keep #106 open rather than blindly redeploying.
-
-## Test evidence
-
-Follow-up validation on Windows / Chromium, 2026-12-08 (all external collection
-aborted; original official JS, all six hashes checked against the existing fixture
-provenance):
-
-| Check | Follow-up result |
+| Previous restriction | Candidate behavior / reason |
 | --- | --- |
-| `npm ci --no-audit --no-fund` | PASS; no lockfile/package changes |
-| `npx tsc --noEmit --incremental false` | PASS |
-| `npx tsx scripts/check-shared-layout.ts` | PASS |
-| `npx tsx scripts/check-design-system.ts` | PASS |
-| `npx tsx scripts/check-consent.ts` | PASS |
-| `npx tsx scripts/check-consult-analytics.ts` | PASS |
-| `node --import tsx --test tests/attribution/*.test.ts tests/signup/business-logic.test.ts` | 32 passed, 0 skipped |
-| Production `npm run build` with production/V2.1/GA4 markers | PASS; 19 static pages generated |
-| Shared-entry JS/CSS-only build | PASS through browser suite setup; no frame output |
-| `playwright.google-basic-consent.config.ts`, original Google JS | 60 passed, 0 failed, 0 skipped (2.4m) |
-| Final real-JS accept-all / four-state consent matrix | 4 passed, 0 skipped (37.2s); includes new v2.111 and strengthened consent-state assertions |
-| Final strengthened automatic-withdrawal/public-referrer subset | 5 passed, 0 skipped (29.0s) |
-| `playwright.consult-analytics.config.ts`, production build and original Google JS | 7 passed, 0 skipped (43.1s); all three complete ACK flows and Network labels/events, raw/hashed email checks |
-| Chromium precutover attribution suite | 4 passed, 0 skipped (390/1440px); 5.7s |
-| `git diff --check` | PASS |
-| `npm run lint` | Not run: existing removed `next lint` command under Next 16 |
+| Main document could not own measurement | One head gtag.js, one dataLayer/gtag, standard Consent V2 default denied then current explicit update; no frame/GTM container |
+| Normal-use networkCeiling / incomplete endpoint lists | Removed; no Google endpoint filtering during normal authorized use or Tag Assistant |
+| All nonempty Ads-only referrers blocked | Removed; safe public same/external-origin paths and harmless public query context work |
+| All queries on original referrers blocked | Allow bounded public marketing/query values; retain blocking for credentials, private paths, tokens, contact fields and unsafe original referrers that vendor JS can inspect |
+| Public path grammar rejected .html/.php and short numeric public IDs | Accept normal public file paths and public IDs; keep private route families, contact-like path segments and long private identifiers blocked |
+| page_location/referrer reduced to path/origin; all no-referrer | Keep validated marketing URL, public referrer and campaign context; use strict-origin-when-cross-origin on normal pages/loader, no-referrer only for unsafe outgoing context |
+| UTM stripped for Ads-only; additional Google marketing parameters discarded | Preserve valid UTM/extended campaign fields when either purpose is authorized, authorized Google click IDs, incoming _gl, intent/debug and safe public WP query routing |
+| Unknown URL values stopped a whole public page | Remove unknown/unsafe current-page parameters before Google; do not change canonical/routing; exclude preview/private endpoints rather than rewriting their functional private URLs |
+| allow_google_signals always false | Dynamically true only with analytics + advertising + personalization under renewed v3 consent |
+| allow_ad_personalization_signals always false | Dynamically follows advertising + personalization; no hidden personalization from analysis/matching alone |
+| allow_enhanced_conversions always false | Dynamically follows advertising; selected contact data enters official user_data only at valid ACK success |
+| ads_data_redaction always true / url_passthrough always false | Redaction remains true when Ads denied, false when granted; passthrough enabled only with authorized Ads, not a way to send denied pings |
+| No official customer matching path | Explicit email and valid international phone on the existing three success events/conversions; official user_data, Google hashing, no CRM upload or custom collect protocol |
+| Automatic events broadly disabled in account recommendations | Retain normal Enhanced Measurement/automatic events; disable only duplicate history pageviews for the manual page_view owner; automatic form_submit is an attempt, not an ACK success/conversion |
+| Existing v2 silently gaining broader purposes | Never; v3 scope receipt + matching v2 CRM projection + reviewed release marker required |
 
-The 60-test suite covers both partial-consent paths, both grant upgrades, normal
-internal/external referrers, all three original event/label/opaque-ID paths,
-loader failure and original delayed loader, sensitive URL/referrer blocking,
-withdrawal/expiry/storage wakeup, buffered automatic events and form retention.
-The final subset starts network counting before consent changes/navigation,
-including immediate requests rather than only delayed ones. No-stop experimental
-failures are documented above; that unsafe candidate was discarded. The older
-PR's 51-pass/1-fail referrer result is superseded. The older full 64-test
-precutover assessment/attribution run was not repeated; the affected attribution
-suite and production ACK browser suite were rerun instead.
+Current query support includes the five legacy UTM fields plus utm_id,
+utm_source_platform, utm_creative_format, utm_marketing_tactic, srsltid; Ads gclid,
+gbraid, wbraid, dclid, gclsrc, gad_source, gad_campaignid; bounded official _gl,
+Tag Assistant debug and Signup intent; safe existing WP p/page_id/search values.
+Unknown current-page fields are removed from history without redirecting. Valid
+existing DOM anchors remain. This is URL data validation, not a Google endpoint
+allowlist. Google extra parameters do not change the existing CRM wire contract:
+its original five UTM/three Click ID fields, field limits, first/last/history and
+180/90-day rules remain. Google product limits still apply; no unbounded-source
+or arbitrary-param preservation is claimed.
 
-Initial sandboxed esbuild execution could not read parent directories. The same
-isolated browser tests were rerun with reviewed execution permissions; this was
-a local setup restriction, not a Google failure. All browser requests use fixtures/
-loopback, original Google loader bytes replayed unchanged, and aborted external
-collection. Backend responses are isolated ACK fixtures; no production form,
-database, mail, Google account change or conversion was created. These tests are
-payload/privacy regressions, never Google backend receipt evidence. No main CI,
-release or production acceptance is claimed for this candidate.
+GA client/session cookies stay apex/path=/ with the existing secure attributes.
+All site owners use the same public origin; do not expose/add the CMS origin as a
+new measured domain. Incoming official linker support is preserved; configure
+actual cross-domain owners in Google's UI only if needed. No invented domains.
 
-Reproduce on Windows with `npm ci`, the production env markers and
-`NEXT_PUBLIC_ATTRIBUTION_RELEASE=agreement-reference.v2.1`,
-`NEXT_PUBLIC_GA4_MEASUREMENT_ID=G-06M3GS0WS0`; use `npm.cmd` / `npx.cmd` if the
-machine blocks PowerShell wrapper scripts. Set `GOOGLE_TAG_FIXTURE_DIR` to a
-read-only directory containing the unmodified official responses for both IDs:
-`ga.js` / `ads.js` from `/gtag/js?id=<ID>`, `ga-linked.js` / `ads-linked.js` from
-`/gtag/js?id=<ID>&cx=c&gtm=4e6c41`, and `ga-destination.js` /
-`ads-destination.js` from `/gtag/destination?id=<ID>` (GA destination uses the
-observed `&cx=c&gtm=4e6c41` suffix). Exact downloaded URLs and hashes are in
-[the fixture provenance](qa/issue106-google-fixtures.json).
-Record URL/time/hash; Google can change account config and loader bytes. Never
-edit the downloaded JS to pass a test. Missing fixtures cause explicit vendor
-test skips, so a no-fixture green suite is not adequate release evidence.
+A loaded Google runtime has no proven no-ping teardown in this app: an earlier
+original-JS experiment sent a buffered scroll hit after consent update/ga-disable.
+Therefore the existing **withdrawal-only stop** remains, before denied update,
+with pending-event/cookie cleanup and no form reload/draft persistence. It has no
+Google endpoint list and is absent on normal authorized pages. Remaining or
+regranted purposes resume after full navigation. It can affect additional WP
+third-party hosts on withdrawal, and cookie expiry/cross-tab detection is bounded
+by browser scheduling. Review those limits; never use normal authorized Google
+CSP errors as a privacy feature.
+
+## Google account actions proposed for Alex (no actions performed)
+
+Save before/after screenshots, selected property/account/tag IDs, UTC, settings
+and approver. UI labels can differ by account; use the linked current official
+instructions, not a guessed old screenshot. Change settings only in the approved
+paired rollout after v3 notices/owners are ready.
+
+| Capability / operation path | Proposed setting and acceptance |
+| --- | --- |
+| GA4 Admin > Data streams > Web > Google tag / Configure tag settings > Manage Google tag; Ads > Data manager > Google tag | Preserve G-06M3GS0WS0 / AW-17610996814 and existing destinations. Both displayed IDs are not consent for both purposes. Partial-consent network checks must pass. Do not unlink or create replacement tags. |
+| Ads > Goals > Settings > Enhanced conversions | Turn on for eligible uses, review/accept Customer Data terms by the authorized owner, choose Google tag/code. Since April 2026 web/lead EC settings are unified. Check each of the three native actions and eligibility. Do not replace labels/goals or change primary/secondary/counting/bids. |
+| Google tag > Configure tag settings > Allow user-provided data capabilities | Allow the capability; choose explicit code for these three ACK forms. Do not combine uncontrolled full-page detection with the code flow. This is an accuracy/ACK boundary, not a permanent ban on automatic collection elsewhere. |
+| GA4 Admin > Data collection and modification > Data collection > User-provided data collection | Enable after reviewing applicable terms and eligibility; retain the Google Ads link. Use code fields; the optional automatic checkbox is not needed for this controlled method. Feature/policy acknowledgement may have permanent implications; no acceptance here. |
+| GA4 Admin > Data collection > Google signals data collection / regional controls | Enable in legally approved/eligible regions; ensure region/account settings do not unexpectedly override authorized v3 Signals. App permits Signals only with analytics + Ads + personalization. Google user settings still govern. |
+| GA4 Data collection > advanced ads personalization settings; existing Ads audience / Audience manager settings | Enable eligible personalization/remarketing uses under the v3 personalization choice. Review region exclusions and audience settings. No raw CRM/Customer Match import; no sensitive or prohibited audiences. Verify denied personalization yields npa=1, accepted permits npa=0. |
+| GA4 Admin > Data streams > Web > Enhanced measurement gear | Retain scroll, outbound, downloads, video, safe site search and form interactions as appropriate. Under Page views advanced settings, disable Page changes based on browser history events for this manually owned SPA page_view path. send_page_view:false alone does not disable history hits. Verify one logical GA page_view per navigation. |
+| Google tag > Configure tag settings > Manage automatic event detection | Retain useful supported automatic events. Check account-specific overlap with GA4 enhanced history setting. Never mark automatic form_submit/click/CTA/validation events as successful submissions or Ads conversions. Keep the existing ACK events/actions as success. |
+| GA4 Web stream > Data redaction | Enable email redaction and configure private token/contact query parameter exclusions as a second layer. Keep code URL sanitization/private-page exclusion; do not rely on redaction to make arbitrary DOM/URLs safe. |
+| Ads > Admin > Account settings > Auto-tagging | Enable Tag the URL that people click through from my ad, if eligible/approved. Verify genuine campaign URLs without clicking own paid ads or inventing live Click IDs. |
+| Google tag / GA4 Web stream > Configure your domains; existing linker settings | Preserve official incoming _gl and configured legitimate domains. Same-origin WP > Next > Signup shares cookies and needs no new cross-domain service or separate Conversion Linker tag when Google tag handles linking. Never add cms.lilaiireland.com. |
+| GA4 Admin > Product links > Google Ads links | Retain the intended existing account, review personalization/export settings against v3 consent and confirm import/native goals are not double-counted. No new GA4 success-event import duplicating the three native actions. |
+| GA4 Admin > Data retention; existing Ads action settings | Verify the existing approved target (GA4 14 months/reset off and action-supported Ads window); document actual values. Do not change internal 180/90-day source rules or invent Google matching-data retention. |
+
+Official operation references:
+[Ads EC](https://support.google.com/google-ads/answer/13258081?hl=en),
+[GA4 UPD](https://support.google.com/analytics/answer/14077171?hl=en),
+[gtag user_data](https://support.google.com/analytics/answer/14171598),
+[Signals](https://support.google.com/analytics/answer/9445345/ga4-activate-google-signals-for-google-analytics-4-properties?hl=en),
+[pageview/history](https://developers.google.com/analytics/devguides/collection/ga4/views),
+[auto-tagging](https://support.google.com/google-ads/answer/7688384?hl=en),
+[linker](https://developers.google.com/tag-platform/devguides/cross-domain),
+[privacy](https://developers.google.com/tag-platform/security/guides/privacy),
+[CSP](https://developers.google.com/tag-platform/security/guides/csp).
+
+## ACK, matching and conversion identity
+
+The frontend passes selected contact fields from the actual submitted payload
+only after the existing valid ACK. Google user_data is event-scoped, not general
+GA parameters or a global persisted contact variable. Email is required for our
+matching object; phone accepts explicit international E.164 after removing only
+formatting punctuation. Local/ambiguous phone is omitted, never assigned a
+country from location guesses. No names/address/passport/answers/CRM history.
+The Google library owns normalization/hashing and transmission. DataLayer is an
+in-memory vendor queue and can contain the official selected fields; no raw data
+may appear in outgoing ordinary parameters/URLs/UTMs or logs. No new PII storage.
+
+| Existing success | GA4 | Ads label / transaction_id |
+| --- | --- | --- |
+| Free assessment | consult_submit_success / UUID | Ynp6CPHkhe4cEM74yc1B / UUID |
+| Direct application | direct_application_submit / ST ID | MeKhCKz2-e0cEM74yc1B / direct_application:ST-... |
+| School consultation | consultation_request_submit / ST ID | b4bzCNrO-u0cEM74yc1B / consultation:ST-... |
+
+All GA uses G-06M3GS0WS0; native Ads uses AW-17610996814/<label>. The existing
+six assessment funnel events and Signup funnels stay. Retry/invalid ACK/timeout/
+CTA is not success. Signup now latches a valid ACK before React unmount, preventing
+an old handler's extra submit in the previously failing CI race; choosing another
+service resets that latch. Session/event guards and IDs remain. Accepted queue
+entry is not Google receipt; no exactly-once remote-delivery promise or automatic
+conversion replay after ambiguous loader failure/regrant.
+
+## Local verification and reproduction
+
+Use npm.cmd/npx.cmd on Windows where PowerShell wrappers are blocked. Run the
+repository's default npm ci, typecheck, shared-layout, design-system, build and
+diff checks, consent/consult analytics self-checks, attribution/Signup tests,
+Google Basic Consent and production-build consult analytics suites. New code's
+review marker must be explicitly supplied **only to isolated candidate builds**:
+NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE=google.v3, alongside the unchanged
+NEXT_PUBLIC_ATTRIBUTION_RELEASE=agreement-reference.v2.1 and GA4 ID.
+
+GOOGLE_TAG_FIXTURE_DIR contains the six unchanged official responses whose
+exact URLs/hashes are in the v3 record: ga.js/ads.js (gtag/js IDs), linked
+variants and destination variants. Tests must abort every external collection;
+fixtures/loopback handle all ACKs. Missing fixtures are explicit skips and do not
+satisfy real-vendor acceptance. Do not publish raw synthetic queues as real Google
+receipt or use fabricated Click IDs on a live site. Final exact counts are in [the follow-up validation record](qa/issue106-v3-validation.json);
+exact-head GitHub CI links are recorded in the PR.
+
+## Production acceptance (Alex-operated, not performed here)
+
+1. Review the Chinese policy/Banner packet, actual legal receiver/roles, data
+   retention/transfers, minors/sensitive-category eligibility and v3 migration.
+   Do not assume a broad purpose choice authorizes prohibited Google uses.
+2. Inventory all Next/Signup/WP senders, paired artifacts, old caches/CMPs and
+   enforcing CSP headers/metas. Normal consented pages must allow official Google
+   resources, including /td, /a, ad.doubleclick.net/ccm/s/collect and regional GA
+   hosts. A new meta cannot loosen another CSP. Keep withdrawal stop distinct.
+3. Chrome 1440px/390px and applicable actual Safari/LINE: /, /consult,
+   /ireland-25-plus-8, Signup both intents, and the real WP landing/article/category
+   selected by Alex. Check overflow, footer keyboard/focus-visible, form state,
+   console/hydration, normal YouTube/Turnstile, SPA/full navigation/back/refresh.
+4. Exercise unset/v1/v2-only/v3-invalid/blocked storage/expired/reject, analytics
+   only, Ads only, both, personalization, purpose upgrades, same/cross-tab revoke
+   and expiry. Confirm no unauthorized Google requests or denied cookieless pings;
+   v2 cannot become v3 on read. Verify remaining/regranted purposes after full
+   navigation without reloading unsent forms. Record scheduling limits.
+5. Natural search/referral/social/UTM and genuine authorized Ads entrances through
+   WP > Next > Signup must preserve campaign, cid/sid, Click IDs and existing CRM
+   first/last/history. Compare real Network logical page_views, not duplicate
+   transport formats, and ensure debug values never enter CRM. Unknown URL data
+   must not disable unrelated normal page traffic; private data must not escape.
+6. Use real https://tagassistant.google.com, connect/retry after consent, inspect
+   main-document destination/Consent/event details and save sanitized screenshots/
+   session. Both destination IDs may display; that does not authorize denied hits.
+   In Network confirm successful HTTP, destination, consent, label, transaction ID,
+   official hashed contact fields and no raw/extra customer data. DataLayer alone
+   does not verify EC. For partial consent no denied purpose may receive matching.
+7. Live action testing requires Alex's specific test identities, submission count,
+   time window and accounting/isolation approval. Review actual GA4 filters and
+   Ads troubleshooting first; debug mode/secondary status does not guarantee
+   exclusion from conversion reporting. Never click own ads, synthesize live
+   clicks, change bidding/goals or repeatedly submit. One approved submission per
+   action, retaining minimum ACK/ID correspondence, is the proposed upper bound.
+8. Check GA4 DebugView/Realtime and Ads action Diagnostics/last ping plus Enhanced
+   Conversions diagnostics. Google documents EC diagnostics may take about 72h
+   and reporting impact longer. Record pending checks instead of resubmitting.
+   Matching rate/attribution requires real eligible Google interactions; no
+   guaranteed 100% matching or immediate attributed conversions.
+
+Record each page/consent/action with UTC, exact released main SHA, served asset
+hash, separate Tag Assistant / HTTP / Google receipt links and pass/fail/pending.
+Keep #106 open until real acceptance. #67/#80 share its evidence; no new parallel
+research issue. #99/#100 and #103-105 remain paused.
+
+## WP packaging, release and rollback
+
+Shared entry stays JS/CSS/manifest only; manifest now records both the unchanged
+CRM release and Google scope release markers. No measurement HTML output/iframe.
+Prepare the same-build JS/CSS/manifest; do not install WP or mix candidate/release
+assets here. Old frame assets are historical rollback/cache artifacts, not new
+runtime dependencies. Retirement must respect the existing cache/rollback window.
+
+After all draft/account/EC/real acceptance gates pass, use the normal reviewed
+develop -> main release, exact-main CI success and existing mode=release workflow.
+No first-cutover/manual versions deploy/self-merge. Save the verified paired
+Platform/Signup artifacts plus WP snippet/assets and account/policy before-state.
+If acceptance fails, stop and use the existing paired rollback; coordinate policy,
+account capabilities, scope cookies and WP separately so expanded settings cannot
+run behind old notices. Do not restore an unconditional pre-consent tag or change
+routing, secrets, migrations or conversion identities. See
+[the unified release/rollback runbook](unified-production-release.md).

@@ -9,7 +9,7 @@ for(const intent of ["direct_application","consultation"] as const) test(`Signup
   const google:string[]=[];
   const writes:{body:any;key:string}[]=[];
   let valid=false;
-  await page.context().addCookies([{name:"lilai_consent_v1",value:"v2.110",url:origin}]);
+  await page.context().addCookies([{name:"lilai_consent_v1",value:"v2.110",url:origin},{name:"lilai_google_consent",value:"v3.110",url:origin}]);
   await page.route("**/*",async route=>{
     const request=route.request(),url=new URL(request.url());
     if(url.hostname==="lilaiireland.com" && url.pathname==="/language-school-signup/api/turnstile-config") await route.fulfill({json:{siteKey:"fixture-site-key"}});
@@ -27,7 +27,7 @@ for(const intent of ["direct_application","consultation"] as const) test(`Signup
   });
   await page.goto(`${origin}/language-school-signup/?intent=${intent}#direct-application-form`);
   await page.locator("#chineseName").fill("Synthetic Private Name");
-  await page.locator("#email").fill("private@example.test");await page.locator("#phone").fill("0900000000");
+  await page.locator("#email").fill("private@example.test");await page.locator("#phone").fill("+886912345678");
   await page.locator("#currentLocation").selectOption({label:"台灣"});await page.getByRole("button",{name:/下一步/}).click();
   await page.locator("#preferredCity").selectOption({label:intent==="consultation"?"尚未確定":"Dublin"});
   if(intent==="direct_application") await page.locator("#preferredSchool").selectOption({label:"ISI Dublin"});
@@ -51,9 +51,10 @@ for(const intent of ["direct_application","consultation"] as const) test(`Signup
     await page.waitForTimeout(6500);
     expect(google.some(hit=>hit.includes("en="+(intent==="consultation"?"consultation_request_submit":"direct_application_submit")) && hit.includes("ep.submission_id=ST-888001"))).toBe(true);
     expect(google.some(hit=>hit.includes("label="+(intent==="consultation"?"b4bzCNrO-u0cEM74yc1B":"MeKhCKz2-e0cEM74yc1B")) && hit.includes("oid="+encodeURIComponent(intent+":ST-888001")))).toBe(true);
-    expect(google.join(" ")).not.toMatch(/private%40|private@example|Synthetic%20Private|0900000000|attributionHistory|user_data|em=tv/);
-    expect(google.join(" ")).not.toContain(createHash("sha256").update("private@example.test").digest("hex"));
+    expect(google.join(" ")).not.toMatch(/private%40|private@example|Synthetic%20Private|0900000000|attributionHistory/);
+    expect.soft(google.filter(hit=>hit.includes("/pagead/")).join(" ")).toContain(createHash("sha256").update("private@example.test").digest("hex"));
+    expect.soft(google.filter(hit=>hit.includes("/pagead/")).join(" ")).toContain(createHash("sha256").update("+886912345678").digest("hex"));
   }
   expect(writes).toHaveLength(2);expect(writes[1].key).toBe(writes[0].key);
-  expect(JSON.stringify(recorded)).not.toMatch(/private@example|Synthetic Private|0900000000|consultationGoal|decisionStage/);
+  expect(JSON.stringify(recorded.map(([command,event,{user_data,...parameters}])=>[command,event,parameters]))).not.toMatch(/private@example|Synthetic Private|0900000000|consultationGoal|decisionStage/);
 });

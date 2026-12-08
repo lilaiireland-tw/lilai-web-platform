@@ -38,7 +38,7 @@ async function events(page: Page) {
   return (await commands(page)).filter(command => command[0] === "event" && command[1].startsWith("consult_"));
 }
 async function consent(page: Page, value = "v2.100") {
-  await page.context().addCookies([{ name: "lilai_consent_v1", value, domain: "lilaiireland.com", path: "/", secure: true }]);
+  await page.context().addCookies([{ name: "lilai_consent_v1", value, domain: "lilaiireland.com", path: "/", secure: true }, {name:"lilai_google_consent",value:value.replace("v2.","v3."),url:"https://lilaiireland.com"}]);
 }
 async function choose(page: Page, field: string) {
   await page.locator(`input[name="${field}"]`).first().evaluate((input: HTMLInputElement) => input.click());
@@ -61,7 +61,7 @@ test("UTM landing: step 2 view without completion, no replay on back, consented 
   await consent(page);
   await page.goto(landing);
   await expect.poll(async () => (await events(page)).length).toBe(1);
-  expect((await events(page))[0].slice(1)).toEqual(["consult_step_view", { send_to: destination, form_id: "consult-assessment", step_number: 1, page_location: "https://lilaiireland.com/consult", page_referrer: "", page_title: "/consult" }]);
+  expect((await events(page))[0].slice(1)).toEqual(["consult_step_view", { send_to: destination, form_id: "consult-assessment", step_number: 1, page_location: landing, page_referrer: "", page_title: await page.title(), user_data: {} }]);
   await page.locator("#name").focus();
   await page.locator("#name").fill("   ");
   expect((await events(page)).filter(e => e[1] === "consult_form_start")).toHaveLength(0);
@@ -127,20 +127,22 @@ test("full funnel preserves GA4 destination, private values, UTM and exactly one
   expect(recorded.filter(e => e[1] === "consult_validation_error").map(e => e[2].step_number)).toEqual([1]);
   for (const [, , params] of recorded) {
     expect(params.send_to).toBe(destination);
-    expect(Object.keys(params).every(key => ["send_to", "form_id", "step_number", "submission_id", "page_location", "page_referrer", "page_title"].includes(key))).toBe(true);
+    expect(Object.keys(params).every(key => ["send_to", "form_id", "step_number", "submission_id", "page_location", "page_referrer", "page_title", "user_data"].includes(key))).toBe(true);
   }
-  expect(JSON.stringify(recorded)).not.toMatch(/Synthetic|synthetic@|private_ig|private_line|Private free text|Private discovery|contactConsent|marketingConsent|submissionId|utm_/);
+  expect(JSON.stringify(recorded.map(([command,event,{user_data,...parameters}])=>[command,event,parameters]))).not.toMatch(/Synthetic|synthetic@|private_ig|private_line|Private free text|Private discovery|contactConsent|marketingConsent|submissionId/);
   const conversions = (await commands(page)).filter(c => c[1] === "conversion");
   expect(conversions).toHaveLength(1);
   expect(conversions[0][2]).toMatchObject({ send_to: "AW-17610996814/Ynp6CPHkhe4cEM74yc1B", transaction_id: JSON.parse(gas[0]).submissionId });
   expect((recorded.find(c=>c[1]==="consult_submit_success")![2]).submission_id).toBe(JSON.parse(gas[0]).submissionId);
   expect(page.url()).toBe(landing);
+  expect(recorded.find(c=>c[1]==="consult_submit_success")![2].user_data).toEqual({email:"synthetic@example.test"});
+  expect(recorded.filter(c=>c[1]!=="consult_submit_success").every(c=>JSON.stringify(c[2].user_data)==="{}")).toBe(true);
   if (process.env.GOOGLE_TAG_FIXTURE_DIR) {
     await page.waitForTimeout(6500);
     expect(google.some(hit => hit.includes("en=consult_submit_success") && hit.includes("ep.submission_id="+JSON.parse(gas[0]).submissionId))).toBe(true);
     expect(google.some(hit => hit.includes("label=Ynp6CPHkhe4cEM74yc1B") && hit.includes("oid="+JSON.parse(gas[0]).submissionId))).toBe(true);
-    expect(google.join(" ")).not.toMatch(/synthetic%40|synthetic@example|private_line|private_ig|Private%20free|attributionHistory|user_data|em=tv/);
-    expect(google.join(" ")).not.toContain(createHash("sha256").update("synthetic@example.test").digest("hex"));
+    expect(google.join(" ")).not.toMatch(/synthetic%40|synthetic@example|private_line|private_ig|Private%20free|attributionHistory/);
+    expect.soft(google.filter(hit=>hit.includes("/pagead/")).join(" ")).toContain(createHash("sha256").update("synthetic@example.test").digest("hex"));
   }
 });
 
@@ -175,7 +177,7 @@ test("actual Next Route Handlers fail closed without server endpoint and reject 
   }
 });
 
-test("head remains denied; only explicit current v2 starts its purpose", async ({ page, gas }) => {
+test("head remains denied; only renewed v3 with the v2 CRM projection starts its purpose", async ({ page, gas }) => {
   for (const value of ["v1.100", "v2.100", "v3.111"]) {
     await consent(page,value);await page.goto(landing);
     await expect.poll(async()=> (await commands(page)).filter(c=>c[0]==="config").length).toBe(value==="v2.100"?1:0);

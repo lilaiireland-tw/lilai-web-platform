@@ -61,7 +61,7 @@ function installTrackingWindow(gtag?: (...args: unknown[]) => void) {
     value: {
       __lilaiGoogleSend: gtag ? (_purpose: unknown, event: unknown, parameters: unknown) => { gtag("event", event, parameters); return true; } : undefined,
       location: { hostname: "lilaiireland.com", href: "https://lilaiireland.com/language-school-signup/" },
-      document: { cookie: "lilai_consent_v1=v2.110" },
+      document: { cookie: "lilai_consent_v1=v2.110; lilai_google_consent=v3.110" },
       __lilaiGoogleAdsConfigured: true,
       sessionStorage: {
         getItem: (key: string) => storage.get(key) ?? null,

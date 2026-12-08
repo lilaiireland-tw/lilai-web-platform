@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { googleScript } from "./vendor";
 const origin = "https://lilaiireland.com";
@@ -10,12 +11,12 @@ function isGa(url: string) {
 }
 async function install(page: Page, cookie: string, href = "/consult", real = false, referrer = false) {
   const requests: { url: string; body: string; referrer: string }[] = [];
-  await page.context().addCookies([{ name: "lilai_consent_v1", value: cookie, url: origin }]);
+  await page.context().addCookies([{ name: "lilai_consent_v1", value: cookie, url: origin }, { name:"lilai_google_consent", value:cookie.replace("v2.","v3."), url:origin }]);
   await page.route("**/*", async route => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.hostname === "lilaiireland.com") {
-      await route.fulfill({ contentType: "text/html", body: '<!doctype html><meta name="referrer" content="no-referrer"><input id="private" value="private@example.test"><section id="direct-application-form"></section><script>' + readFileSync(".next/issue80/test.js", "utf8") + '</script><script>measurement.startGoogleMeasurement(true)</script>' });
+      await route.fulfill({ contentType: "text/html", body: '<!doctype html><meta name="referrer" content="strict-origin-when-cross-origin"><input id="private" value="private@example.test"><section id="direct-application-form"></section><script>' + readFileSync(".next/issue80/test.js", "utf8") + '</script><script>measurement.startGoogleMeasurement(true)</script>' });
     } else if (url.hostname === "www.googletagmanager.com" && ["/gtag/js", "/gtag/destination"].includes(url.pathname)) {
       requests.push({url:request.url(),body:"",referrer:request.headers().referer ?? ""});
       const body = real ? googleScript(url)! : `setInterval(()=>{fetch('https://${url.searchParams.get("id")!.startsWith("G-") ? "www.google-analytics.com/g/collect" : "www.googleadservices.com/pagead/conversion/17610996814/"}?test=timer')},100);
@@ -33,7 +34,7 @@ const push=dataLayer.push.bind(dataLayer);dataLayer.push=function(command){push(
   return requests;
 }
 async function setConsent(page: Page, value: string) {
-  await page.evaluate(value => { document.cookie = `lilai_consent_v1=${value}; Path=/; Secure`; window.dispatchEvent(new Event("lilai:consent-change")); }, value);
+  await page.evaluate(value => { document.cookie = `lilai_consent_v1=${value}; Path=/; Secure`; document.cookie = `lilai_google_consent=${value.replace("v2.","v3.")}; Path=/; Secure`; window.dispatchEvent(new Event("lilai:consent-change")); }, value);
 }
 async function commands(page: Page) {
   return page.evaluate(() => (window.dataLayer ?? []).map(command => Array.from(command as IArguments)));
@@ -76,7 +77,7 @@ test("success IDs / three labels / per-purpose permission / dedup / reload", asy
   expect(events.filter(c=>c[1]==="consult_submit_success")).toHaveLength(1);
   expect(new Set(events.filter(c=>c[1]==="conversion").map(c=>(c[2] as any).send_to)).size).toBe(3);
   expect((events.find(c=>c[1]==="consult_submit_success")![2] as any).submission_id).toBe(id);
-  expect(JSON.stringify(events)).not.toMatch(/private@example|gclid|utm_source/);
+  expect(JSON.stringify(events)).not.toMatch(/private@example|attributionHistory/);
   if (process.env.GOOGLE_TAG_FIXTURE_DIR) {
     await page.waitForTimeout(6000);
     for (const label of ["Ynp6CPHkhe4cEM74yc1B", "MeKhCKz2-e0cEM74yc1B", "b4bzCNrO-u0cEM74yc1B"]) {
@@ -116,8 +117,8 @@ test("natural search keeps only safe referrer origin",async({page})=>{
   const requests=await install(page,"v2.100","/2026/12/public-article/?email=private%40example.test",true,true);
   await page.waitForTimeout(1200);
   const recorded=await commands(page);
-  expect(recorded.find(c=>c[0]==="config")?.[2]).toMatchObject({page_referrer:"https://www.google.com"});
-  expect(requests.some(r=>isGa(r.url) && new URL(r.url).searchParams.get("dr")==="https://www.google.com")).toBe(true);
+  expect(recorded.find(c=>c[0]==="config")?.[2]).toMatchObject({page_referrer:"https://www.google.com/"});
+  expect(requests.some(r=>isGa(r.url) && new URL(r.url).searchParams.get("dr")==="https://www.google.com/")).toBe(true);
   expect(JSON.stringify(requests)).not.toMatch(/q=private|private%40example.test/);
 });
 test("ads-only measures an ordinary public referrer without enabling analytics",async({page})=>{
@@ -142,7 +143,7 @@ test("official JS keeps campaign, GA client/session and Ads click across public 
   const ga=requests.filter(r=>isGa(r.url)).map(r=>new URL(r.url).searchParams);
   expect(new Set(ga.map(hit=>hit.get("cid"))).size).toBe(1);
   expect(new Set(ga.map(hit=>hit.get("sid"))).size).toBe(1);
-  expect(ga.some(hit=>hit.get("dl")===origin+"/ireland-25-plus-8" && hit.get("cs")==="google" && hit.get("cn")==="25plus8")).toBe(true);
+  expect(ga.some(hit=>new URL(hit.get("dl")!).pathname==="/ireland-25-plus-8" && hit.get("cs")==="google" && hit.get("cn")==="25plus8")).toBe(true);
   expect(requests.some(r=>isGa(r.url) && (r.url+r.body).includes("en=consult_submit_success") && (r.url+r.body).includes("ep.submission_id="+id))).toBe(true);
   const ads=requests.filter(r=>r.url.includes("/pagead/conversion/")).map(r=>new URL(r.url).searchParams);
   expect(ads.some(hit=>hit.get("oid")===id && hit.get("gclaw")==="synthetic")).toBe(true);
@@ -158,7 +159,7 @@ test("official JS measures WordPress article through Signup with separate intent
   const ga=requests.filter(r=>isGa(r.url)).map(r=>new URL(r.url).searchParams);
   expect(new Set(ga.map(hit=>hit.get("cid"))).size).toBe(1);
   expect(new Set(ga.map(hit=>hit.get("sid"))).size).toBe(1);
-  expect(ga.some(hit=>hit.get("dl")===origin+"/2026/12/public-article/" && hit.get("cs")==="referral")).toBe(true);
+  expect(ga.some(hit=>new URL(hit.get("dl")!).pathname==="/2026/12/public-article/" && hit.get("cs")==="referral")).toBe(true);
   expect(requests.some(r=>isGa(r.url) && (r.url+r.body).includes("en=direct_application_submit") && (r.url+r.body).includes("ep.submission_id=ST-123456"))).toBe(true);
   expect(requests.some(r=>isGa(r.url) && (r.url+r.body).includes("en=consultation_request_submit") && (r.url+r.body).includes("ep.submission_id=ST-123457"))).toBe(true);
   const ads=requests.filter(r=>r.url.includes("/pagead/conversion/")).map(r=>new URL(r.url).searchParams);
@@ -185,14 +186,14 @@ for (const cookie of ["v2.100","v2.010","v2.110","v2.111"]) {
     if(cookie!=="v2.010") expect(collection.some(r=>new URL(r.url).searchParams.get("cs")==="google")).toBe(true);
     for (const request of collection.filter(r => isGa(r.url))) {
       const url = new URL(request.url);
-      expect(url.searchParams.get("dl")).toBe("https://lilaiireland.com/consult");
+      expect(new URL(url.searchParams.get("dl")!).pathname).toBe("/consult");
       expect(url.searchParams.has("gclid") || url.searchParams.has("gclaw")).toBe(false);
     }
     if(cookie!=="v2.100") expect(collection.some(r=>r.url.includes("oid="+id))).toBe(true);
     if(cookie==="v2.100") expect(collection.every(r=>isGa(r.url))).toBe(true);
     if(cookie==="v2.010") expect(collection.every(r=>!isGa(r.url))).toBe(true);
     expect(JSON.stringify(requests)).not.toMatch(/private%40|private@example/);
-    expect(requests.every(r=>r.referrer==="")).toBe(true);
+    expect(requests.every(r=>r.referrer==="" || r.referrer===origin+"/")).toBe(true);
     const before=requests.length;
     await setConsent(page,"v2.000");await page.waitForTimeout(1100);expect(requests.length).toBe(before);
   });
@@ -336,7 +337,7 @@ for (const initial of ["v2.100", "v2.010"]) test(`official partial-to-both grant
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(0);
 });
 
-for (const referrer of ["https://lilaiireland.com/ireland-25-plus-8", "https://referral.example.test/public-article/"]) test(`Ads-only accepts public referrer ${referrer}`, async ({page}) => {
+for (const referrer of ["https://lilaiireland.com/ireland-25-plus-8", "https://referral.example.test/public-article/", "https://referral.example.test/article.html?utm_id=123456789012&gad_campaignid=123456789012"]) test(`Ads-only accepts public referrer ${referrer}`, async ({page}) => {
   test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR, "Requires original Google JS fixtures");
   const requests=await install(page,"v2.010","/consult",true);
   const before=requests.length;
@@ -345,4 +346,85 @@ for (const referrer of ["https://lilaiireland.com/ireland-25-plus-8", "https://r
   expect(requests.slice(before).some(r=>r.url.includes("google.com/ccm/collect"))).toBe(true);
   expect(requests.some(r=>isGa(r.url))).toBe(false);
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(0);
+});
+
+for(const consent of ["v2.100","v2.010","v2.110","v2.111"]) test(`official Enhanced Conversions and matching permission ${consent}`, async({page})=>{
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Requires original Google JS fixtures");
+  const requests=await install(page,consent,"/consult",true);
+  await page.waitForTimeout(1500);
+  await page.evaluate(id=>{
+    const m=(window as any).measurement,contact={email:"Customer@Example.test",phone:"+886 (912) 345-678"};
+    m.createConsultAnalytics({productionDeployment:true,measurementId:"G-06M3GS0WS0"})("consult_submit_success",undefined,id,contact);
+    m.trackConsultationConversion({sent:false},{productionDeployment:true},id,contact);
+  },id);
+  await page.waitForTimeout(6500);
+  const recorded=await commands(page),events=recorded.filter(c=>c[0]==="event");
+  const emailHash=createHash("sha256").update("customer@example.test").digest("hex");
+  const phoneHash=createHash("sha256").update("+886912345678").digest("hex");
+  expect(JSON.stringify(requests)).not.toMatch(/customer@example|customer%40example|Customer%40Example|886912345678/);
+  expect(requests.some(r=>isGa(r.url) && (r.url+r.body).includes("ep.user_data"))).toBe(false);
+  if(consent==="v2.100") {
+    expect(JSON.stringify(requests)).not.toContain(emailHash);
+    expect(events.every(c=>JSON.stringify((c[2] as any).user_data ?? {})==="{}")).toBe(true);
+  } else {
+    const ads=requests.filter(r=>r.url.includes("/pagead/")).map(r=>r.url+r.body).join(" ");
+    expect.soft(ads).toContain(emailHash); expect.soft(ads).toContain(phoneHash);
+    expect(events.find(c=>c[1]==="conversion")?.[2]).toMatchObject({user_data:{email:"customer@example.test",phone_number:"+886912345678"}});
+  }
+  const flags=recorded.filter(c=>c[0]==="set" && typeof c[1]==="object").map(c=>c[1] as any).find(c=>"allow_enhanced_conversions" in c)!;
+  expect(flags.allow_enhanced_conversions).toBe(consent!=="v2.100");
+  expect(flags.allow_google_signals).toBe(consent==="v2.111");
+  expect(flags.allow_ad_personalization_signals).toBe(consent==="v2.111");
+});
+
+test("legacy v2 is never silently upgraded to expanded Google purposes",async({page})=>{
+  const requests=await install(page,"v2.000");
+  await page.context().clearCookies({name:"lilai_google_consent"});
+  await page.context().addCookies([{name:"lilai_consent_v1",value:"v2.111",url:origin}]);
+  await page.reload();await page.waitForTimeout(300);
+  expect(requests).toEqual([]);
+  await expect(page.locator("#lilai-google-gtag")).toHaveCount(0);
+  await setConsent(page,"v2.111");
+  await expect(page.locator("#lilai-google-gtag")).toHaveCount(1);
+});
+
+test("official Enhanced Conversions reference snippet control",async({page})=>{
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Requires original Google JS fixtures");
+  const requests:string[]=[];
+  await page.route("**/*",async route=>{
+    const request=route.request(),url=new URL(request.url());
+    if(url.hostname==="lilaiireland.com") await route.fulfill({contentType:"text/html",body:'<!doctype html><title>Official snippet control</title>'});
+    else {const script=googleScript(url);if(script!==undefined)await route.fulfill({contentType:"application/javascript",body:script});
+      else {requests.push(request.url()+(request.postData()??""));await route.abort();}}
+  });
+  await page.goto(origin+"/consult");
+  await page.evaluate(id=>{
+    window.dataLayer=[];window.gtag=function(){window.dataLayer!.push(arguments)};
+    window.gtag("consent","default",{ad_storage:"denied",analytics_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});
+    window.gtag("consent","update",{ad_storage:"granted",analytics_storage:"granted",ad_user_data:"granted",ad_personalization:"granted"});
+    window.gtag("js",new Date());window.gtag("config","AW-17610996814");
+    window.gtag("set","user_data",{email:"customer@example.test",phone_number:"+886912345678"});
+    window.gtag("event","conversion",{send_to:"AW-17610996814/Ynp6CPHkhe4cEM74yc1B",transaction_id:id});
+    const script=document.createElement("script");script.async=true;script.src="https://www.googletagmanager.com/gtag/js?id=AW-17610996814";document.head.append(script);
+  },id);
+  await page.waitForTimeout(7000);
+  expect(requests.some(r=>r.includes("label=Ynp6CPHkhe4cEM74yc1B"))).toBe(true);
+  expect(requests.join(" ")).not.toMatch(/customer@example|customer%40example|886912345678/);
+  expect(requests.join(" ")).toContain(createHash("sha256").update("customer@example.test").digest("hex"));
+});
+
+test("loaded official runtime stops on a failed consent save without losing the form",async({page})=>{
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Requires original Google JS fixtures");
+  const requests=await install(page,"v2.110","/consult",true);
+  await page.waitForTimeout(1600);
+  const before=requests.length;
+  await page.evaluate(()=>{
+    const cookie=document.cookie;
+    Object.defineProperty(document,"cookie",{configurable:true,get:()=>cookie,set:()=>{throw new Error("blocked")}});
+    dispatchEvent(new Event("lilai:consent-storage-error"));
+  });
+  await page.waitForTimeout(6000);
+  expect(requests).toHaveLength(before);
+  expect(await page.locator("#private").inputValue()).toBe("private@example.test");
+  await expect(page.locator("meta[data-google-withdrawal]")).toHaveCount(1);
 });

@@ -8,9 +8,9 @@ import {
   ATTRIBUTION_NOTICE,
   REJECTED_PREFERENCES,
   readCurrentConsentCookie,
-  saveConsentCookie,
   type ConsentPreferences,
 } from "@/lib/analytics/consent";
+import { CONSENT_STORAGE_ERROR_EVENT, readGoogleConsentCookie, saveGoogleConsentCookie } from "@/lib/analytics/google-consent";
 import { startGoogleMeasurement } from "@/lib/analytics/google-measurement";
 import styles from "./cookie-consent.module.css";
 
@@ -25,16 +25,17 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
 
   useEffect(() => {
     const stopGoogle = startGoogleMeasurement(productionDeployment);
-    const saved = readCurrentConsentCookie(document.cookie);
-    if (saved) {
-      setPreferences(saved);
+    const saved = readGoogleConsentCookie(document.cookie);
+    const previous = readCurrentConsentCookie(document.cookie);
+    if (saved || (previous && !previous.analytics && !previous.advertising)) {
+      setPreferences(saved ?? { ...REJECTED_PREFERENCES });
     } else {
       setOpen(true);
     }
     setReady(true);
     const reopen = () => {
       opener.current = document.activeElement as HTMLElement | null;
-      setPreferences(readCurrentConsentCookie(document.cookie) ?? { ...REJECTED_PREFERENCES });
+      setPreferences(readGoogleConsentCookie(document.cookie) ?? { ...REJECTED_PREFERENCES });
       setSaveError(false);
       setOpen(true);
       setCustomize(true);
@@ -53,13 +54,15 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
       personalization: preferencesToSave.advertising && preferencesToSave.personalization,
     };
     try {
-      saveConsentCookie(document, normalized);
-      const saved = readCurrentConsentCookie(document.cookie);
+      saveGoogleConsentCookie(document, normalized);
+      const saved = readGoogleConsentCookie(document.cookie);
       if (!saved || saved.analytics !== normalized.analytics || saved.advertising !== normalized.advertising || saved.personalization !== normalized.personalization) {
+        window.dispatchEvent(new Event(CONSENT_STORAGE_ERROR_EVENT));
         setSaveError(true);
         return;
       }
     } catch {
+      window.dispatchEvent(new Event(CONSENT_STORAGE_ERROR_EVENT));
       setSaveError(true);
       return;
     }
@@ -80,30 +83,32 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
       <section ref={panel} tabIndex={-1} className={styles.panel} aria-labelledby="lilai-cookie-title" aria-describedby="lilai-cookie-description">
         <h2 id="lilai-cookie-title">Cookie 與隱私設定</h2>
         <p id="lilai-cookie-description">
-          我們使用必要的網站功能及經你同意的分析、廣告量測與個人化設定。
-          你可以拒絕非必要項目，或自訂允許的用途。
+          經你同意後，我們會使用 Google 分析網站流量、使用者行為、行銷來源與表單漏斗；
+          衡量廣告轉換，並將你主動提供的 Email／合格電話以雜湊方式交由 Google 進行轉換配對。
+          另經個人化授權，可進行受眾、跨裝置分析、個人化廣告及再行銷。
+          你可以接受全部、自訂或拒絕非必要用途，並隨時從頁尾「Cookie 設定」撤回。
           拒絕或撤回不影響報名、諮詢及完整免費評估報告，也不影響你的獨立 Email 行銷選擇。
           詳情請參閱 <a href="/agreement/" target="_blank" rel="noopener noreferrer">隱私權政策</a>。
         </p>
-        <p className={styles.note}>{ATTRIBUTION_NOTICE}舊版同意不會自動延伸為新版用途授權。</p>
+        <p className={styles.note}>{customize && ATTRIBUTION_NOTICE}舊版同意不會自動延伸為新版用途授權。</p>
         {customize && (
           <fieldset className={styles.preferences}>
             <legend>選擇允許的用途</legend>
             <label>
               <input type="checkbox" checked={preferences.analytics} onChange={event => setPreferences(current => ({ ...current, analytics: event.target.checked }))} />
-              <span>網站分析：經你同意後，保存 UTM、入口安全路徑與接觸歷史，可將來源、成功提交與內部服務紀錄關聯，衡量招生成效。</span>
+              <span>網站分析：使用 Google Analytics 分析流量、瀏覽與互動、表單漏斗及行銷來源；保存 UTM、入口安全路徑與接觸歷史，與成功提交及內部服務紀錄關聯。</span>
             </label>
             <label>
               <input type="checkbox" checked={preferences.advertising} onChange={event => setPreferences(current => ({ ...current, advertising: event.target.checked, personalization: event.target.checked ? current.personalization : false }))} />
-              <span>廣告量測：經你同意後，使用 Click ID（gclid、gbraid、wbraid，最長 90 天）、非原始廣告訊號摘要及轉換識別碼，關聯來源與成功提交。</span>
+              <span>廣告量測：使用公開頁面、來源、瀏覽器與 Click ID（最長 90 天）衡量廣告；成功提交後，將你提供的 Email／合格電話透過 Google 官方 Enhanced Conversions／User-Provided Data 機制雜湊配對。若同時允許分析，也用於 Google Analytics 的轉換配對；不傳送問卷答案或完整 CRM。</span>
             </label>
             <label>
               <input type="checkbox" checked={preferences.personalization} disabled={!preferences.advertising} onChange={event => setPreferences(current => ({ ...current, personalization: event.target.checked }))} />
-              <span>個人化廣告：依相關授權提供更符合興趣的廣告，可與分析、量測分別選擇。</span>
+              <span>個人化廣告：允許 Google 受眾分析、個人化廣告及再行銷；同時允許分析時，也支援 Google Signals 與跨裝置分析。這與獨立的 Email 行銷選擇分開。</span>
             </label>
           </fieldset>
         )}
-        {saveError && <p role="alert">無法儲存 Cookie 偏好，請允許此網站使用 Cookie 後再試。你的選擇尚未成功儲存。</p>}
+        {saveError && <p role="alert">無法儲存 Cookie 偏好，當頁 Google 量測已停止。請允許本站儲存 Cookie 後重試，確保撤回或變更可在後續頁面生效。你的選擇尚未成功儲存。</p>}
         <div className={styles.actions}>
           <button type="button" className={styles.secondary} onClick={() => save({ ...REJECTED_PREFERENCES })}>拒絕非必要</button>
           {customize ? (

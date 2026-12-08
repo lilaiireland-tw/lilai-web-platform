@@ -1,5 +1,11 @@
 # #67 Phase B：正式盤點與逐步發布準備
 
+> Latest #106 operating decision: Google scope v3 requires renewed consent and
+> reviewed `NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE=google.v3` in addition to the
+> unchanged CRM v2.1 marker. See [the policy/migration review packet](google-consent-v3-review.md).
+> Earlier v2/iframe/off-by-default feature instructions below are historical and
+> do not authorize the expanded Google purposes. Do not deploy from them alone.
+
 > Issue #106 candidate supersedes the iframe runtime and its HTML asset contract.
 > Use [the #106 architecture, blockers and acceptance runbook](google-tag-106.md).
 > Current shared-entry builds contain JS/CSS/manifest only; old frame hashes below

@@ -82,7 +82,7 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
 
   for (const value of ["v2.111", "v2.000", "v1.111", "invalid", "expired"]) {
     test(`existing ${value}: initial render and reload`, async ({ page, context }) => {
-      await context.addCookies([{ name: "lilai_consent_v1", value, url: "https://lilaiireland.com", ...(value === "expired" ? { expires: Math.floor(Date.now() / 1000) - 60 } : {}) }]);
+      await context.addCookies([{ name:"lilai_google_consent", value:value.replace("v2.","v3."), url:"https://lilaiireland.com", ...(value === "expired" ? { expires: Math.floor(Date.now() / 1000) - 60 } : {}) }, { name: "lilai_consent_v1", value, url: "https://lilaiireland.com", ...(value === "expired" ? { expires: Math.floor(Date.now() / 1000) - 60 } : {}) }]);
       await installFixture(page);
       await page.addInitScript(() => {
         window.sawPanel = false;
@@ -112,7 +112,7 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
     await installFixture(page);
     await page.goto("https://lilaiireland.com/about/");
     await page.getByRole("button", { name: "拒絕非必要", exact: true }).click();
-    await page.evaluate(() => { document.cookie = "lilai_consent_v1=v2.100; Path=/; Secure"; });
+    await page.evaluate(() => { document.cookie = "lilai_consent_v1=v2.100; Path=/; Secure"; document.cookie = "lilai_google_consent=v3.100; Path=/; Secure"; });
     await settings(page).click();
     await expect(page.getByRole("checkbox", { name: /^網站分析/ })).toBeChecked();
     await page.evaluate(() => { Object.defineProperty(document, "cookie", { configurable: true, get: () => "lilai_consent_v1=v2.100", set: () => {} }); });
@@ -124,4 +124,16 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(panel(page)).toBeVisible();
   });
+});
+
+for(const value of ["v2.111","v2.000"]) test(`old ${value} does not become expanded v3 consent`,async({page,context})=>{
+  await context.addCookies([{name:"lilai_consent_v1",value,url:"https://lilaiireland.com"}]);
+  await installFixture(page);
+  await page.goto("https://lilaiireland.com/about/");
+  if(value==="v2.000") {await noFloatingUi(page);await settings(page).click();}
+  else await page.getByRole("button",{name:"自訂設定",exact:true}).click();
+  await expect(page.getByRole("checkbox",{name:/^網站分析/})).not.toBeChecked();
+  await expect(page.getByRole("checkbox",{name:/^廣告量測/})).not.toBeChecked();
+  await expect(page.locator("#lilai-google-gtag")).toHaveCount(0);
+  expect((await context.cookies()).find(c=>c.name==="lilai_google_consent")).toBeUndefined();
 });

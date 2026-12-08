@@ -313,8 +313,8 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
           acceptedJobId.current = ack.jobId;
           trackConsultationConversion(conversionGuard.current, {
             productionDeployment: googleAdsEnabled,
-          }, payload.submissionId);
-          track("consult_submit_success", undefined, payload.submissionId);
+          }, payload.submissionId, { email: payload.email });
+          track("consult_submit_success", undefined, payload.submissionId, { email: payload.email });
           setResult({ data, stageInfo, stageName, leadQuality });
           setSubmitted(true);
           formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });

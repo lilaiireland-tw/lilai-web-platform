@@ -23,6 +23,7 @@ async function main() {
     target: "es2020",
     jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE": JSON.stringify(process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE ?? ""),
+      "process.env.NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE": JSON.stringify(process.env.NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE ?? ""),
       "process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID": JSON.stringify(process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID ?? "") },
     minify: true,
     metafile: true,
@@ -34,7 +35,7 @@ async function main() {
   assert.ok(Object.keys(result.metafile!.inputs).some(path => path.endsWith("analytics/attribution.ts")));
   assert.ok(Object.keys(result.metafile!.inputs).some(path => path.endsWith("analytics/CookieConsent.tsx")));
   const files = outputs.map(path => ({ path, bytes: readFileSync(path).length, sha256: createHash("sha256").update(readFileSync(path)).digest("hex") }));
-  writeFileSync(".next/attribution-entry/manifest.json", JSON.stringify({ release: process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE ?? "disabled", files }, null, 2) + "\n");
+  writeFileSync(".next/attribution-entry/manifest.json", JSON.stringify({ release: process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE ?? "disabled", googleConsentRelease: process.env.NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE ?? "disabled", files }, null, 2) + "\n");
   console.log("PASS shared WordPress/Signup JS + CSS built locally in .next/attribution-entry (not uploaded)");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
