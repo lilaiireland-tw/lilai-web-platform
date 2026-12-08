@@ -6,6 +6,16 @@ user-provided-data capabilities and personalization. Basic Mode, one official
 main-document gtag.js runtime, the existing destinations, valid ACKs and all
 three conversion identities remain. No account/WP changes, merge or deployment.
 
+Latest follow-up: [assessment GA4 diagnosis](qa/issue106-final-diagnosis.md) proves
+the previous rapid double-click fixture exhausted the official vendor limiter;
+ACK outcomes now run in separate documents with all success/EC/dedup assertions.
+The [release preparation](google-106-release-preparation.md) wires the Google
+marker into both production build workflows, checks compiled Next/Signup/WP
+parity before upload and checks served markers during forward-release verify.
+It also provides the WP replacement/cache/rollback steps and Alex checklist.
+Older missing-marker and EC/assessment failures below are historical evidence,
+not the current local acceptance result. Real Google receipt remains pending.
+
 The complete Chinese Banner/policy draft, purpose matrix, migration and
 manual-versus-automatic matching decision are in
 [the v3 review packet](google-consent-v3-review.md). Alex must review the complete
@@ -230,8 +240,9 @@ Prepare the same-build JS/CSS/manifest; do not install WP or mix candidate/relea
 assets here. Old frame assets are historical rollback/cache artifacts, not new
 runtime dependencies. Retirement must respect the existing cache/rollback window.
 
-After all draft/account/EC/real acceptance gates pass, use the normal reviewed
-develop -> main release, exact-main CI success and existing mode=release workflow.
+After local technical gates and Alex's policy/account/WP rollout approval, use
+the normal reviewed develop -> main release, exact-main CI success and existing
+mode=release workflow; then perform the separately authorized real acceptance.
 No first-cutover/manual versions deploy/self-merge. Save the verified paired
 Platform/Signup artifacts plus WP snippet/assets and account/policy before-state.
 If acceptance fails, stop and use the existing paired rollback; coordinate policy,

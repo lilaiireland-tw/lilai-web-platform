@@ -1,4 +1,8 @@
-# #106／#107 Google 用途擴充：Alex 審核稿
+# #106／#107 Google Cookie／隱私政策：最終中文候選
+
+本輪已完成技術對應文字；仍待 Alex 核准，不是已生效政策。發布操作與最短清單見 [發布操作單](google-106-release-preparation.md)。不得把帳戶設定、網站部署或本地測試當成正式 Google 收件。
+
+2026-12-08 唯讀核對現行 [V2.1 政策](https://lilaiireland.com/agreement/)：營運單位為「築夢愛爾國際留遊學顧問（Dream Éire International）」、統一編號 `00853881`。本次保留該政策的營運主體、既有權利與聯絡窗口，不重寫無關業務段落。Alex 已回報 GA4 14 個月／不重設期限；此為人工回報，未獨立登入帳戶驗證。
 
 狀態：**待審，不可直接發布**。這份新決策取代先前「全面停用 Signals、Enhanced Conversions、個人化及第一方資料配對」的建議。既有 `/agreement/` 的控制者、聯絡窗口、必要服務、契約、權利與其他第三方條款仍須保留。本稿只新增／替換 Google 與 Cookie 相關段落；沒有修改 WordPress 或正式 Google 帳戶，也沒有核定生效日。
 
@@ -51,6 +55,17 @@ Google 是上述資料的接收方，並依各產品適用條款、資料處理�
 Cookie 授權及瀏覽器來源歷史各最長保存 180 天，原始廣告 Click ID 各筆最長 90 天；接觸歷史維持逐筆到期，不因一般回訪、續同意或再次提交而延長舊資料。原本的三種來源歸因資訊、資料容量與 CRM 保存規則不變。第一方配對資料由本站表單當次處理並交給官方標籤，不另建立瀏覽器聯絡資料／CRM 配對名單或私人表單草稿。
 
 Google 產品的 Cookie、事件、使用者、配對及廣告資料有不同的適用期限，與本站來源保存期限分開；應依實際產品條款、帳戶設定、資料類型及使用者操作確認。既有 GA4 事件／使用者資料保存目標仍為 14 個月、關閉以新活動重設期限；原 Ads 歸因窗口依現有 action 支援範圍維持核准目標。**這些是待驗證的設定目標，不是已完成設定，也不代表 Google 的所有資料均保存 14 個月。** 發布前須補齊實際 Cookie 清單及各資料類型保存說明。
+
+本次整合的 Cookie／儲存說明如下；Google 預設期限不等於本站同意期限。到期／撤回後依用途停止追蹤並清除可控制資料，瀏覽器亦可能縮短 Cookie 壽命。
+
+| 名稱／資料 | 提供者與用途 | 期限 |
+| --- | --- | --- |
+| `lilai_consent_v1`、`lilai_google_consent` | 本站；記住必要的用途選擇及版本 | 最長 180 天；不代表全部接受 |
+| 本站已同意的來源接觸歷史 | 本站；來源關聯及三種既有歸因 | 各筆最長 180 天；原始 Click ID 各筆最長 90 天 |
+| `_ga`、`_ga_06M3GS0WS0` | Google Analytics；辨識瀏覽器與工作階段，需分析同意 | Google 預設 2 年，可依產品設定／活動更新或瀏覽器限制改變；不同於 GA4 事件保存 14 個月 |
+| `_gcl_au`、適用時的其他 `_gcl_*` | Google；廣告成效與轉換關聯，需廣告同意 | Google 公布 `_gcl_` Cookie 為 90 天；實際存在種類須於正式驗收記錄 |
+
+依據：[Google GA4 Cookie 說明](https://support.google.com/analytics/answer/11397207?hl=en)、[Google Cookie 用途及期限](https://policies.google.com/technologies/cookies?hl=en)、[GA4 cookie_expires／更新設定](https://developers.google.com/analytics/devguides/collection/ga4/reference/config)。此表不冒充完整 WordPress／第三方 Cookie 掃描；無關服務沿用既有政策，WP 管理者仍須補齊實際外掛與第三方儲存清單。
 
 您可使用首次 Banner 或頁尾「Cookie 設定」拒絕、自訂、接受或撤回授權。本站維持 Basic Consent Mode：未選擇或未允許某用途時，不載入或發送該用途的 Google 量測，不以無 Cookie ping 繞過拒絕。撤回後停止後續追蹤、清除可控制的 Google Cookie、來源資料與待送資料；為保留未送出的表單，本站不強制重新整理，當頁 Google 量測停止，剩餘或重新授權的用途於下一次完整導航恢復。
 

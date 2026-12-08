@@ -5,8 +5,9 @@ import { resolve } from "node:path";
 import { baseline, platformConfig, backendConfig, scriptPath, api, github,
   run, save, read, capture, assertSource, assertInfrastructure, assertCiRun, uploadedVersion,
   assertAttributionRelease, assertVersionBinding } from "./lib.mjs";
-import { preflightSmoke, publicSmoke, bindingSmoke } from "./smoke.mjs";
+import { preflightSmoke, publicSmoke, bindingSmoke, request } from "./smoke.mjs";
 import { withPlatformSecrets, assertPlatformSecrets } from "./platform-secrets.mjs";
+import { assertGoogleRelease, assertGoogleBuild, verifyGooglePages } from "./google-release.mjs";
 
 const directory = ".cloudflare/release";
 const first = process.env.RELEASE_MODE === "first-cutover";
@@ -63,6 +64,7 @@ function samePair(actual, expected) {
   }
 }
 async function preflight() {
+  assertGoogleBuild();
   assertAttributionRelease();
   assert(["first-cutover", "release"].includes(process.env.RELEASE_MODE));
   assert.equal(process.env.COMPATIBILITY_APPROVED, "true", "Review adjacent frontend/backend and Queue payload compatibility");
@@ -86,6 +88,7 @@ async function preflight() {
   console.log("PASS production preflight; snapshot saved; schema unchanged");
 }
 async function deploy(name, config, env = []) {
+  assertGoogleBuild();
   const attributionRelease = assertAttributionRelease();
   assert.equal(read(".next/attribution-entry/manifest.json").release, attributionRelease,
     "Platform/WP shared bundle was not built with the approved release marker");
@@ -135,6 +138,7 @@ async function verify() {
     assert.equal(version.annotations?.["workers/message"], message, "Worker version does not match commit/run");
   }
   snapshot.smoke = await publicSmoke({ previous: before.smoke });
+  snapshot.googleConsentPages = await verifyGooglePages(request);
   const final = await capture();
   assertInfrastructure(final);
   samePair(final, snapshot);
@@ -200,6 +204,7 @@ function summary() {
 }
 const action = process.argv[2];
 if (action === "ci") {
+  assertGoogleRelease();
   assertAttributionRelease();
   assertSource();
   for (const workflow of ["production-private-deploy.yml", "signup-backend.yml"]) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { readFileSync, writeFileSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import ts from "typescript";
 
@@ -35,7 +35,7 @@ async function main() {
   assert.ok(Object.keys(result.metafile!.inputs).some(path => path.endsWith("analytics/attribution.ts")));
   assert.ok(Object.keys(result.metafile!.inputs).some(path => path.endsWith("analytics/CookieConsent.tsx")));
   const files = outputs.map(path => ({ path, bytes: readFileSync(path).length, sha256: createHash("sha256").update(readFileSync(path)).digest("hex") }));
-  writeFileSync(".next/attribution-entry/manifest.json", JSON.stringify({ release: process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE ?? "disabled", googleConsentRelease: process.env.NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE ?? "disabled", files }, null, 2) + "\n");
+  writeFileSync(".next/attribution-entry/manifest.json", JSON.stringify({ nextBuildId: existsSync(".next/BUILD_ID") ? readFileSync(".next/BUILD_ID", "utf8").trim() : null, release: process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE ?? "disabled", googleConsentRelease: process.env.NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE ?? "disabled", files }, null, 2) + "\n");
   console.log("PASS shared WordPress/Signup JS + CSS built locally in .next/attribution-entry (not uploaded)");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

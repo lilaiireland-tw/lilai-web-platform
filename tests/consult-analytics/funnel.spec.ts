@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ga4Events, type GoogleRequest } from "../google-basic-consent/requests";
 import { googleScript } from "../google-basic-consent/vendor";
 import { test as base, expect, type Page } from "@playwright/test";
 
@@ -7,10 +8,11 @@ const destination = "G-06M3GS0WS0";
 // Real production hostname in the browser, but ALL requests are intercepted.
 // App documents/assets come from loopback; optional original Google JS is local.
 // Every collection request is aborted before leaving the browser.
-const test = base.extend<{ gas: string[]; google: string[]; ack: { value: unknown; status: number } }>({
+const test = base.extend<{ gas: string[]; google: string[]; transports: GoogleRequest[]; ack: { value: unknown; status: number } }>({
   ack: async ({}, use) => { await use({ value: { status: "ok", accepted: true, jobId: "11111111-1111-4111-8111-111111111111" }, status: 200 }); },
+  transports: async ({}, use) => { await use([]); },
   google: async ({}, use) => { await use([]); },
-  gas: async ({ page, ack, google }, use) => {
+  gas: async ({ page, ack, google, transports }, use) => {
     const writes: string[] = [];
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
@@ -24,7 +26,7 @@ const test = base.extend<{ gas: string[]; google: string[]; ack: { value: unknow
       } else {
         const script = googleScript(url);
         if (script !== undefined) await route.fulfill({ contentType: "application/javascript", body: script });
-        else { google.push(route.request().url() + (route.request().postData() ?? "")); await route.abort(); }
+        else { transports.push({url:route.request().url(),method:route.request().method(),body:route.request().postData() ?? ""}); google.push(route.request().url() + "&" + (route.request().postData() ?? "")); await route.abort(); }
       }
     });
     await use(writes);
@@ -81,7 +83,17 @@ test("UTM landing: step 2 view without completion, no replay on back, consented 
   expect(calls.filter(c => c[1] === "page_view")).toHaveLength(1);
 });
 
-test("full funnel preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK", async ({ page, gas, ack, google }) => {
+// Each ACK outcome has its own document/vendor budget. Seven rapid double-click
+// submissions exhaust official GA4's limiter through automatic form_submit events.
+for (const scenario of [
+  { name: "valid ACK", invalid: [] },
+  { name: "error ACK", invalid: [{ status: "error" }] },
+  { name: "HTML ACK", invalid: ["<html>error</html>"] },
+  { name: "missing ID ACK", invalid: [{ status: "ok", accepted: true }] },
+  { name: "rejected ACK", invalid: [{ status: "ok", accepted: false }] },
+  { name: "in-flight ACK", invalid: [{ status: "IN_FLIGHT" }] },
+  { name: "timeout ACK", invalid: [{ error: "receipt_unconfirmed" }] },
+]) test(`full funnel ${scenario.name}: preserves GA4 destination, private values, UTM and exactly one existing Ads conversion after valid ACK`, async ({ page, gas, ack, google, transports }, testInfo) => {
   await consent(page, "v2.110");
   await page.goto(landing);
   await expect.poll(async () => (await events(page)).length).toBe(1);
@@ -99,8 +111,7 @@ test("full funnel preserves GA4 destination, private values, UTM and exactly one
   await page.locator("#discoveryOther").fill("Private discovery free text");
   await page.locator('input[name="contactConsent"]').check();
   await page.locator('input[name="marketingConsent"]').check();
-  for (const value of [{ status: "error" }, "<html>error</html>", { status: "ok", accepted: true },
-    { status: "ok", accepted: false }, { status: "IN_FLIGHT" }, { error: "receipt_unconfirmed" }]) {
+  for (const value of scenario.invalid) {
     ack.value = value;
     ack.status = "error" in Object(value) && (value as { error?: string }).error === "receipt_unconfirmed" ? 504 : 200;
     const before = gas.length;
@@ -115,14 +126,14 @@ test("full funnel preserves GA4 destination, private values, UTM and exactly one
   ack.status = 200;
   await page.locator('button[type="submit"]').evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
   await expect(page.getByRole("heading", { name: "你的出發評估來了" })).toBeVisible();
-  expect(gas).toHaveLength(7);
+  expect(gas).toHaveLength(scenario.invalid.length + 1);
   expect(new Set(gas).size).toBe(1); // Manual retries preserve the exact payload and original ID.
   const recorded = await events(page);
   for (const name of ["consult_step_view", "consult_step_complete"]) {
     expect(recorded.filter(e => e[1] === name).map(e => e[2].step_number)).toEqual([1, 2, 3, 4, 5]);
   }
   expect(recorded.filter(e => e[1] === "consult_form_start")).toHaveLength(1);
-  expect(recorded.filter(e => e[1] === "consult_submit_attempt")).toHaveLength(7);
+  expect(recorded.filter(e => e[1] === "consult_submit_attempt")).toHaveLength(scenario.invalid.length + 1);
   expect(recorded.filter(e => e[1] === "consult_submit_success")).toHaveLength(1);
   expect(recorded.filter(e => e[1] === "consult_validation_error").map(e => e[2].step_number)).toEqual([1]);
   for (const [, , params] of recorded) {
@@ -143,8 +154,8 @@ test("full funnel preserves GA4 destination, private values, UTM and exactly one
     expect(google.some(hit => hit.includes("label=Ynp6CPHkhe4cEM74yc1B") && hit.includes("oid="+JSON.parse(gas[0]).submissionId))).toBe(true);
     expect(google.join(" ")).not.toMatch(/synthetic%40|synthetic@example|private_line|private_ig|Private%20free|attributionHistory/);
     expect.soft(google.filter(hit=>hit.includes("/pagead/")).join(" ")).toContain(createHash("sha256").update("synthetic@example.test").digest("base64url"));
-    await expect.poll(() => google.some(hit => hit.includes("en=consult_submit_success") && hit.includes("ep.submission_id="+JSON.parse(gas[0]).submissionId)), { timeout: 15_000 }).toBe(true);
-    expect(google.filter(hit => hit.includes("en=consult_submit_success"))).toHaveLength(1);
+    await expect.poll(() => ga4Events(transports).filter(event => event.get("en") === "consult_submit_success").map(event => event.get("ep.submission_id"))).toEqual([JSON.parse(gas[0]).submissionId]);
+    await testInfo.attach("GA4-success-transport", {body:JSON.stringify(transports.filter(request => ga4Events([request]).some(event => event.get("en") === "consult_submit_success"))),contentType:"application/json"});
   }
 });
 

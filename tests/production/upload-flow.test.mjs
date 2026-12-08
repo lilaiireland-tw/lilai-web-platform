@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync, readFileSy
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
 
 test("actual release orchestration stops before activation/backend on upload failure or commit mismatch", () => {
   const directory = mkdtempSync(join(tmpdir(), "lilai-upload-flow-"));
@@ -16,9 +17,17 @@ test("actual release orchestration stops before activation/backend on upload fai
   }
   mkdirSync(join(directory, ".cloudflare/release"), { recursive: true });
   mkdirSync(join(directory, ".next/attribution-entry"), { recursive: true });
-  writeFileSync(join(directory, ".next/attribution-entry/manifest.json"), JSON.stringify({ release: "agreement-reference.v2.1" }));
+  mkdirSync(join(directory, ".next/server/app"), { recursive: true });
+  writeFileSync(join(directory, ".next/BUILD_ID"), "fixture-build");
+  for (const page of ["index", "consult", "language-school-signup"]) writeFileSync(join(directory, `.next/server/app/${page}.html`), '<meta name="lilai-google-consent-release" content="google.v3"/>');
+  const files = ["js", "css"].map(ext => {
+    const path = `.next/attribution-entry/attribution-entry.${ext}`;
+    writeFileSync(join(directory, path), ext);
+    return { path, sha256: createHash("sha256").update(ext).digest("hex") };
+  });
+  writeFileSync(join(directory, ".next/attribution-entry/manifest.json"), JSON.stringify({ release: "agreement-reference.v2.1", googleConsentRelease: "google.v3", nextBuildId: "fixture-build", files }));
   try {
-    for (const mode of ["failure", "mismatch", "candidate-mismatch", "missing-marker", "wrong-marker", "missing-secret", "invalid-endpoint", "short-credential", "invalid-key", "missing-binding", "duplicate-binding", "plain-binding", "success"]) {
+    for (const mode of ["failure", "mismatch", "candidate-mismatch", "missing-marker", "wrong-marker", "missing-google-marker", "wrong-google-marker", "missing-secret", "invalid-endpoint", "short-credential", "invalid-key", "missing-binding", "duplicate-binding", "plain-binding", "success"]) {
       const platformBindings = ["CONSULT_GAS_ENDPOINT", "CONSULT_GAS_CREDENTIAL", "CONSULT_UNSUBSCRIBE_SECRET"]
         .map(name => ({ name, type: "secret_text", text: "synthetic-secret" }));
       if (mode === "missing-binding") platformBindings.shift();
@@ -70,11 +79,12 @@ test("actual release orchestration stops before activation/backend on upload fai
         registerHooks({resolve(specifier,context,next){
           if(context.parentURL?.startsWith(${JSON.stringify(releaseUrl)})) {
             if(specifier==='./lib.mjs')return {url:'data:text/javascript,'+encodeURIComponent(mockLib),shortCircuit:true};
-            if(specifier==='./smoke.mjs')return {url:'data:text/javascript,export const preflightSmoke=async()=>{};export const publicSmoke=async()=>{};export const bindingSmoke=async()=>{};',shortCircuit:true};
+            if(specifier==='./smoke.mjs')return {url:'data:text/javascript,export const preflightSmoke=async()=>{};export const publicSmoke=async()=>{};export const bindingSmoke=async()=>{};export const request=async()=>{};',shortCircuit:true};
           }
           return next(specifier,context);
         }});
         Object.assign(process.env,{GITHUB_SHA:'synthetic',GITHUB_RUN_ID:'synthetic',GITHUB_RUN_ATTEMPT:'1',RELEASE_MODE:'first-cutover',NEXT_PUBLIC_ATTRIBUTION_RELEASE:${JSON.stringify(mode === "missing-marker" ? undefined : mode === "wrong-marker" ? "agreement-reference.v1" : "agreement-reference.v2.1")}});
+        process.env.NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE=${JSON.stringify(mode === "missing-google-marker" ? "" : mode === "wrong-google-marker" ? "disabled" : "google.v3")};
         Object.assign(process.env,{
           CONSULT_GAS_ENDPOINT:${JSON.stringify(mode==='invalid-endpoint'?'https://script.google.com/macros/s/synthetic/dev':'https://script.google.com/macros/s/synthetic-secret/exec')},
           CONSULT_GAS_CREDENTIAL:${JSON.stringify(mode==='missing-secret'?'':mode==='short-credential'?'short':'synthetic-secret-credential-32-characters-$"\\value')},
@@ -94,7 +104,7 @@ test("actual release orchestration stops before activation/backend on upload fai
       const actual = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
       const expected = mode === "success" ? { failed: false, calls: ["upload:platform", "activation", "upload:backend", "activation"] }
         : mode === "candidate-mismatch" ? { failed: true, calls: ["upload:platform", "activation", "upload:backend"] }
-        : ["missing-marker", "wrong-marker", "missing-secret", "invalid-endpoint", "short-credential", "invalid-key"].includes(mode) ? { failed: true, calls: [] }
+        : ["missing-marker", "wrong-marker", "missing-google-marker", "wrong-google-marker", "missing-secret", "invalid-endpoint", "short-credential", "invalid-key"].includes(mode) ? { failed: true, calls: [] }
         : { failed: true, calls: ["upload:platform"] };
       assert.deepEqual(actual, expected);
       for (const file of readdirSync(join(directory, ".cloudflare/release"))) {

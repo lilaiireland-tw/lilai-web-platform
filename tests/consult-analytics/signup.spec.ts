@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { googleScript } from "../google-basic-consent/vendor";
+import { ga4Events, type GoogleRequest } from "../google-basic-consent/requests";
 import { test, expect, type Page } from "@playwright/test";
 const origin="https://lilaiireland.com";
 async function commands(page:Page) {
@@ -7,6 +8,7 @@ async function commands(page:Page) {
 }
 for(const intent of ["direct_application","consultation"] as const) test(`Signup ${intent}: valid ACK IDs, invalid ACK, retries and both purposes`,async({page})=>{
   const google:string[]=[];
+  const transports:GoogleRequest[]=[];
   const writes:{body:any;key:string}[]=[];
   let valid=false;
   await page.context().addCookies([{name:"lilai_consent_v1",value:"v2.110",url:origin},{name:"lilai_google_consent",value:"v3.110",url:origin}]);
@@ -22,7 +24,7 @@ for(const intent of ["direct_application","consultation"] as const) test(`Signup
     } else {
       const script=googleScript(url);
       if(script!==undefined) await route.fulfill({contentType:"application/javascript",body:script});
-      else {google.push(request.url()+(request.postData()??""));await route.abort();}
+      else {transports.push({url:request.url(),method:request.method(),body:request.postData()??""});google.push(request.url()+"&"+(request.postData()??""));await route.abort();}
     }
   });
   await page.goto(`${origin}/language-school-signup/?intent=${intent}#direct-application-form`);
@@ -49,9 +51,9 @@ for(const intent of ["direct_application","consultation"] as const) test(`Signup
   expect(recorded.find(c=>c[1]==="conversion")![2]).toMatchObject({transaction_id:`${intent}:ST-888001`,send_to:intent==="consultation"?"AW-17610996814/b4bzCNrO-u0cEM74yc1B":"AW-17610996814/MeKhCKz2-e0cEM74yc1B"});
   if(process.env.GOOGLE_TAG_FIXTURE_DIR) {
     await page.waitForTimeout(6500);
-    expect(google.some(hit=>hit.includes("en="+(intent==="consultation"?"consultation_request_submit":"direct_application_submit")) && hit.includes("ep.submission_id=ST-888001"))).toBe(true);
+    const successEvents=ga4Events(transports).filter(event=>event.get("en")===(intent==="consultation"?"consultation_request_submit":"direct_application_submit"));
+    expect(successEvents.map(event=>event.get("ep.submission_id"))).toEqual(["ST-888001"]);
     expect(google.some(hit=>hit.includes("label="+(intent==="consultation"?"b4bzCNrO-u0cEM74yc1B":"MeKhCKz2-e0cEM74yc1B")) && hit.includes("oid="+encodeURIComponent(intent+":ST-888001")))).toBe(true);
-    expect(google.filter(hit=>hit.includes("en="+(intent==="consultation"?"consultation_request_submit":"direct_application_submit")))).toHaveLength(1);
     expect(google.filter(hit=>hit.includes("/pagead/conversion/") && hit.includes("label="+(intent==="consultation"?"b4bzCNrO-u0cEM74yc1B":"MeKhCKz2-e0cEM74yc1B")))).toHaveLength(1);
     expect(google.join(" ")).not.toMatch(/private%40|private@example|Synthetic%20Private|0900000000|attributionHistory/);
     expect.soft(google.filter(hit=>hit.includes("/pagead/")).join(" ")).toContain(createHash("sha256").update("private@example.test").digest("base64url"));
