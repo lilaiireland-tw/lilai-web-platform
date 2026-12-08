@@ -1,0 +1,14 @@
+import { createRoot } from "react-dom/client";
+import { CookieConsent } from "../components/analytics/CookieConsent";
+import { startAttributionCapture } from "../lib/analytics/attribution";
+import { APPROVED_ATTRIBUTION_POLICY } from "../lib/analytics/attribution-schema";
+import "../styles/tokens.css";
+
+// One owner for consent and purpose-gated Google runtimes on the same host.
+if (!document.getElementById("lilai-shared-consent")) {
+  const container = document.createElement("div");
+  container.id = "lilai-shared-consent";
+  document.body.append(container);
+  createRoot(container).render(<CookieConsent productionDeployment={!!APPROVED_ATTRIBUTION_POLICY.enabled} />);
+  startAttributionCapture();
+}

@@ -40,6 +40,7 @@ jobs:
       EVENTS_INCLUDE_DRAFTS: 'false'
       NEXT_TELEMETRY_DISABLED: '1'
       WRANGLER_SEND_METRICS: 'false'
+      NEXT_PUBLIC_ATTRIBUTION_RELEASE: ${{ vars.NEXT_PUBLIC_ATTRIBUTION_RELEASE }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       RELEASE_MODE: ${{ inputs.mode }}
       COMPATIBILITY_APPROVED: ${{ inputs.compatibility_approved }}
@@ -83,6 +84,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONSULT_GAS_ENDPOINT: ${{ secrets.CONSULT_GAS_ENDPOINT }}
+          CONSULT_GAS_CREDENTIAL: ${{ secrets.CONSULT_GAS_CREDENTIAL }}
+          CONSULT_UNSUBSCRIBE_SECRET: ${{ secrets.CONSULT_UNSUBSCRIBE_SECRET }}
       - name: Deploy Signup Backend
         run: node scripts/production/release.mjs backend
         env:
@@ -104,7 +108,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: production-results
-          path: .cloudflare/release/*.json
+          path: |
+            .cloudflare/release/*.json
+            .next/attribution-entry/*
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 90

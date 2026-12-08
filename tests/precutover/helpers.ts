@@ -125,8 +125,8 @@ export async function scrollThroughPage(page: Page) {
 
 export async function expectShell(page: Page) {
   await expect(page.locator('[data-site-top-strip="true"]')).toHaveCount(1);
-  await expect(page.locator("body > header, header")).toHaveCount(1);
-  await expect(page.locator("body > footer, footer")).toHaveCount(1);
+  await expect(page.locator("body > header")).toHaveCount(1);
+  await expect(page.locator("body > footer")).toHaveCount(1);
 }
 
 export async function expectStickyShell(page: Page) {

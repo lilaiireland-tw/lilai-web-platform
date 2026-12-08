@@ -1,3 +1,4 @@
+import { ATTRIBUTION_POLICY_VERSION } from "../../../src/lib/analytics/attribution-history";
 import { submitApplication } from "../services/application-service";
 import { HttpError, errorResponse, jsonResponse, readJson } from "../shared/http";
 import { parseApplicationInput } from "../validation/application-schema";
@@ -9,7 +10,7 @@ export async function handleCreateApplication(request: Request, env: Cloudflare.
     if (!rateLimit.success) return errorResponse(429, "rate_limited", "送出次數過於頻繁，請稍後再試。", undefined, { "Retry-After": "60" });
     const body = await readJson(request) as Record<string, unknown>;
     await verifyTurnstile(request, env, body.turnstileToken);
-    const input = parseApplicationInput(body);
+    const input = parseApplicationInput(body, request.headers.get("cookie") ?? "", env.ATTRIBUTION_RELEASE === ATTRIBUTION_POLICY_VERSION);
     const result = await submitApplication(env.DB, input, request.headers.get("Idempotency-Key") ?? undefined);
     if (!result.duplicate) {
       try {

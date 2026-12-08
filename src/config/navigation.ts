@@ -5,8 +5,8 @@ export interface NavigationLink {
 }
 
 export const topStripLink = {
-  label: "黑五活動優惠進行中！報名語言學校最多折扣30%！",
-  href: "/events/black-friday-2026"
+  label: "馬上填寫免費出發評估！",
+  href: "/consult"
 } as const satisfies NavigationLink;
 
 // Keep the public shell aligned with the current WordPress navigation while

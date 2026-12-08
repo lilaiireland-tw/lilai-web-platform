@@ -14,7 +14,7 @@ function fixture(first = false) {
     ...(!first ? [{ name: "PLATFORM", type: "service", service: baseline.platform }] : []),
   ];
   return { routes: structuredClone(baseline.routes), domains: [], database: { uuid: baseline.database_id, name: baseline.database_name },
-    migrations: structuredClone(baseline.migrations), migrationHashes: migrationHashes(),
+    migrations: structuredClone(baseline.migrations), migrationHashes: structuredClone(baseline.migration_hashes),
     workers: Object.fromEntries([baseline.platform, baseline.backend, baseline.router].map(name => [name, {
       exposure: structuredClone(baseline.exposure[name]), crons: name === baseline.backend ? ["*/10 * * * *"] : [],
       bindings: name === baseline.backend ? bindings : name === baseline.platform ? [{ name: "ASSETS", type: "assets" }] : [{ name: "PLATFORM", type: "service", service: baseline.platform }],
@@ -41,8 +41,18 @@ test("production drift fails closed; cutover and integrated states are distinct"
 });
 test("applied migrations cannot be edited; split deployments stop releases", () => {
   assertConfigs();
-  assertMigrations(baseline.migrations, migrationHashes());
+  assertMigrations(baseline.migrations, baseline.migration_hashes);
+  const hashes = migrationHashes();
+  assert.equal(hashes["0003_add_submission_attribution.sql"], "843b16f5e5cfd0052ee54f034122ef2ca04748e5c4b25825abd60323e2148bea");
+  assert.equal(hashes["0004_add_attribution_history.sql"], "0a3bc35a15f52958e7ab1f447039dad1a635bdadaa5a21a60b301bf2bfb4f4da");
+  assert.deepEqual(hashes, baseline.migration_hashes);
+  assertMigrations(baseline.migrations, hashes);
+  assert.throws(() => assertMigrations(baseline.migrations, { ...hashes, "0004_add_attribution_history.sql": "edited" }), /release cannot apply schema changes/);
+  assert.throws(() => assertMigrations(baseline.migrations, { ...hashes, "0005_unapproved.sql": "new" }), /release cannot apply schema changes/);
   assert.throws(() => assertMigrations(baseline.migrations, {}));
+  assert.throws(() => assertMigrations(baseline.migrations.slice(0, 2), hashes));
+  assert.throws(() => assertMigrations([...baseline.migrations, { id: 5, name: "0005_unapproved.sql", applied_at: "synthetic" }], hashes));
+  assert.throws(() => assertMigrations(baseline.migrations.map(row => ({ ...row, applied_at: "synthetic" })), baseline.migration_hashes));
   assert.equal(activeVersion({ deployments: [{ versions: [{ version_id: "v1", percentage: 100 }] }] }), "v1");
   assert.throws(() => activeVersion({ deployments: [{ versions: [{ percentage: 50 }, { percentage: 50 }] }] }));
 });

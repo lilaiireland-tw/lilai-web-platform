@@ -7,7 +7,7 @@ import {
 const viewports = [
   { name: "mobile", width: 375, height: 812 },
   { name: "desktop", width: 1440, height: 900 },
-  ...(process.env.PRECUTOVER_FULL_MATRIX === "1" ? [{ name: "tablet", width: 768, height: 1024 }] : []),
+  ...(process.env.PRECUTOVER_FULL_MATRIX === "1" ? [{ name: "tablet", width: 768, height: 1024 }, { name: "small-desktop", width: 1024, height: 900 }] : []),
 ] as const;
 
 const pages = [
@@ -15,6 +15,8 @@ const pages = [
   { name: "home-utm", path: "/?utm_source=playwright-qa" },
   { name: "events", path: "/events" },
   { name: "events-slash", path: "/events/" },
+  { name: "25plus8", path: "/ireland-25-plus-8" },
+  { name: "black-friday", path: "/events/black-friday-2026" },
   { name: "daydream", path: "/events/daydream-adventure-2027" },
   { name: "daydream-slash", path: "/events/daydream-adventure-2027/" },
   { name: "consult", path: "/consult" },

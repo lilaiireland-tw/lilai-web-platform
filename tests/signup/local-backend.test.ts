@@ -37,12 +37,13 @@ test("local bridge preserves original API path, body, idempotency, errors and re
       assert.equal(init?.body, payload);
       assert.equal(new Headers(init?.headers).get("Idempotency-Key"), "existing-key");
       assert.equal(new Headers(init?.headers).get("Authorization"), null);
+      assert.equal(new Headers(init?.headers).get("Cookie"), "lilai_consent_v1=v2.100");
       assert.equal(init?.redirect, "manual");
       return Response.json({ error: { message: "rate limited" } }, { status: 429, headers: { "Retry-After": "60" } });
     };
     const response = await forwardLocalSignupRequest(new Request("http://localhost/language-school-signup/api/applications", {
       method: "POST", body: payload,
-      headers: { "Content-Type": "application/json", "Idempotency-Key": "existing-key", Authorization: "must-not-forward" },
+      headers: { "Content-Type": "application/json", "Idempotency-Key": "existing-key", Authorization: "must-not-forward", Cookie: "session=private; lilai_consent_v1=v2.100; token=private" },
     }), "applications");
     assert.equal(response.status, 429);
     assert.equal(response.headers.get("Retry-After"), "60");
@@ -71,10 +72,14 @@ test("frontend retains API contract and validates successful reference codes", a
       assert.equal(input, "/language-school-signup/api/applications");
       assert.match(new Headers(init?.headers).get("Idempotency-Key")!, /^[0-9a-f-]{36}$/);
       assert.deepEqual(JSON.parse(String(init?.body)), { ...form, turnstileToken: "test-token" });
-      return Response.json({ submissionId: "ST-123456" });
+      return Response.json({ ok: true, submissionId: "ST-123456" });
     };
     assert.equal((await submitDirectApplication(form, "test-token")).submissionId, "ST-123456");
-    globalThis.fetch = async () => Response.json({ submissionId: "invalid" });
+    globalThis.fetch = async () => Response.json({ ok: false, submissionId: "ST-123456" });
+    await assert.rejects(submitDirectApplication(form, "test-token"));
+    globalThis.fetch = async () => Response.json({ submissionId: "ST-123456" });
+    await assert.rejects(submitDirectApplication(form, "test-token"));
+    globalThis.fetch = async () => Response.json({ ok: true, submissionId: "invalid" });
     await assert.rejects(submitDirectApplication(form, "test-token"), /申請編號格式不正確/);
     globalThis.fetch = async () => Response.json({ error: { message: "安全驗證失敗" } }, { status: 403 });
     await assert.rejects(submitDirectApplication(form, "test-token"), /安全驗證失敗/);

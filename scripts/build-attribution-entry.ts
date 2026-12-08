@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import ts from "typescript";
+
+async function main() {
+  const gas = "// Generated from src/lib/analytics/attribution-history.ts; run scripts/build-attribution-entry.ts.\n" +
+    ts.transpileModule(readFileSync("src/lib/analytics/attribution-history.ts", "utf8"), {
+      compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext },
+    }).outputText.replace(/^export /gm, "");
+  assert.ok(!/^import |^export /m.test(gas));
+  writeFileSync("scripts/gas/attribution-history.js", gas);
+  // esbuild is already installed by tsx; no new dependency or deployment step.
+  const result = await build({
+    entryPoints: ["src/integrations/attribution-entry.tsx"],
+    outdir: ".next/attribution-entry",
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    target: "es2020",
+    jsx: "automatic",
+    define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE": JSON.stringify(process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE ?? ""),
+      "process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID": JSON.stringify(process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID ?? "") },
+    minify: true,
+    metafile: true,
+  });
+  const outputs = Object.keys(result.metafile!.outputs);
+  const runtimePath = ".next/attribution-entry/google-measurement.html";
+  writeFileSync(runtimePath, readFileSync("public/assets/google-measurement.html", "utf8").replace(/\r\n/g, "\n"));
+  outputs.push(runtimePath);
+  assert.ok(outputs.some(path => path.endsWith("attribution-entry.js")));
+  assert.ok(outputs.some(path => path.endsWith("attribution-entry.css")));
+  assert.ok(Object.keys(result.metafile!.inputs).some(path => path.endsWith("analytics/attribution.ts")));
+  assert.ok(Object.keys(result.metafile!.inputs).some(path => path.endsWith("analytics/CookieConsent.tsx")));
+  const files = outputs.map(path => ({ path, bytes: readFileSync(path).length, sha256: createHash("sha256").update(readFileSync(path)).digest("hex") }));
+  writeFileSync(".next/attribution-entry/manifest.json", JSON.stringify({ release: process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE ?? "disabled", files }, null, 2) + "\n");
+  console.log("PASS shared WordPress/Signup JS + CSS built locally in .next/attribution-entry (not uploaded)");
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

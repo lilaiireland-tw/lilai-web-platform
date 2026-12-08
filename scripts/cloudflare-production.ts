@@ -40,6 +40,7 @@ function run(entry: string, args: string[]) {
 function build() {
   run("node_modules/@opennextjs/cloudflare/dist/cli/index.js", ["build", "--config", configPath]);
   run("node_modules/@opennextjs/cloudflare/dist/cli/index.js", ["populateCache", "local", "--config", configPath]);
+  run("node_modules/tsx/dist/cli.mjs", ["scripts/build-attribution-entry.ts"]);
 }
 
 const action = process.argv[2];

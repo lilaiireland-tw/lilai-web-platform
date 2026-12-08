@@ -59,8 +59,9 @@ function installTrackingWindow(gtag?: (...args: unknown[]) => void) {
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: {
-      gtag,
-      location: { hostname: "lilaiireland.com" },
+      __lilaiGoogleSend: gtag ? (_purpose: unknown, event: unknown, parameters: unknown) => { gtag("event", event, parameters); return true; } : undefined,
+      location: { hostname: "lilaiireland.com", href: "https://lilaiireland.com/language-school-signup/" },
+      document: { cookie: "lilai_consent_v1=v2.110" },
       __lilaiGoogleAdsConfigured: true,
       sessionStorage: {
         getItem: (key: string) => storage.get(key) ?? null,

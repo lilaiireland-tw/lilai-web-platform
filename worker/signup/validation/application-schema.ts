@@ -1,3 +1,6 @@
+import { sanitizeAttribution, attributionLandingPath, APPROVED_ATTRIBUTION_POLICY } from "../../../src/lib/analytics/attribution-schema";
+import { DISCOVERY_CODES } from "../../../src/lib/discovery";
+import { PUBLIC_SITE_URL } from "../../../src/lib/deployment";
 import { HttpError } from "../shared/http.ts";
 import type { AdminApplicationPatch, ApplicationInput, CrmStatus, IsicEligibilityStatus, ServiceType } from "../shared/types.ts";
 
@@ -20,18 +23,7 @@ function stringField(source: UnknownRecord, field: string, options: { required?:
   return normalized;
 }
 
-function safeLandingPageUrl(value: string): string {
-  if (!value) return "";
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return "";
-    return `${url.origin}${url.pathname}`;
-  } catch {
-    return "";
-  }
-}
-
-export function parseApplicationInput(value: unknown): ApplicationInput {
+export function parseApplicationInput(value: unknown, cookie = "", attributionEnabled = APPROVED_ATTRIBUTION_POLICY.enabled): ApplicationInput {
   const source = object(value);
   const serviceType = stringField(source, "serviceType", { required: true }) as ServiceType;
   if (serviceType !== "direct_application" && serviceType !== "consultation") throw new HttpError(422, "validation_failed", "無效的需求類型。");
@@ -44,6 +36,18 @@ export function parseApplicationInput(value: unknown): ApplicationInput {
   if (serviceType === "direct_application" && agreementSource.isic !== true) throw new HttpError(422, "validation_failed", "請確認 ISIC 贈禮與官方審核說明。", { isic: "此欄位為必填" });
   const agreements = Object.fromEntries(agreementEntries.map(([key]) => [key, true])) as Record<string, true>;
 
+  const channels = source.discoveryChannels ?? null;
+  if (channels !== null && (!Array.isArray(channels) || channels.length > DISCOVERY_CODES.length ||
+      new Set(channels).size !== channels.length || channels.some(code => !DISCOVERY_CODES.includes(code)) ||
+      (channels.includes("unknown") && channels.length !== 1))) throw new HttpError(422, "validation_failed", "Invalid discoveryChannels");
+  const discoveryOther = stringField(source, "discoveryOther", { max: 200 });
+  if (discoveryOther && !(channels as string[] | null)?.includes("other")) throw new HttpError(422, "validation_failed", "Invalid discoveryOther");
+  let landingPath: string | null = null;
+  try {
+    const url = new URL(String(source.landingPageUrl));
+    if (url.origin === PUBLIC_SITE_URL && !url.username && !url.password) landingPath = attributionLandingPath(url.pathname);
+  } catch { /* Optional source data must never block the service. */ }
+  const tracking = sanitizeAttribution({ ...source, landingPath }, cookie, { ...APPROVED_ATTRIBUTION_POLICY, enabled: attributionEnabled });
   const input: ApplicationInput = {
     serviceType,
     chineseName: stringField(source, "chineseName", { required: true, max: 120 }), email,
@@ -65,10 +69,13 @@ export function parseApplicationInput(value: unknown): ApplicationInput {
     budgetRange: stringField(source, "budgetRange", { required: true, max: 200 }),
     additionalNotes: stringField(source, "additionalNotes", { max: 4000 }),
     discoverySource: stringField(source, "discoverySource", { max: 200 }), agreements,
-    utmSource: stringField(source, "utmSource", { max: 300 }), utmMedium: stringField(source, "utmMedium", { max: 300 }),
-    utmCampaign: stringField(source, "utmCampaign", { max: 300 }), utmContent: stringField(source, "utmContent", { max: 300 }),
-    utmTerm: stringField(source, "utmTerm", { max: 300 }), gclid: stringField(source, "gclid", { max: 500 }),
-    landingPageUrl: safeLandingPageUrl(stringField(source, "landingPageUrl", { max: 1000 })),
+    discoveryChannels: channels === null ? null : DISCOVERY_CODES.filter(code => (channels as string[]).includes(code)), discoveryOther,
+    utmSource: tracking.utmSource ?? "", utmMedium: tracking.utmMedium ?? "", utmCampaign: tracking.utmCampaign ?? "",
+    utmContent: tracking.utmContent ?? "", utmTerm: tracking.utmTerm ?? "", gclid: tracking.gclid ?? "",
+    gbraid: tracking.gbraid ?? "", wbraid: tracking.wbraid ?? "", sourceCapturedAt: tracking.sourceCapturedAt ?? "",
+    attributionStatus: tracking.attributionStatus,
+    attributionHistory: tracking.attributionHistory,
+    landingPageUrl: tracking.landingPath ? `${PUBLIC_SITE_URL}${tracking.landingPath}` : "",
     // Legacy D1 field name retained for compatibility; this means the direct-application ISIC gift is included,
     // not that the student has passed official ISIC eligibility review.
     isicInitiallyEligible: source.isicInitiallyEligible === true,

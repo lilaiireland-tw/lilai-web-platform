@@ -9,6 +9,7 @@ import { createSignupTestBackend } from "../tests/signup-backend/fixture";
 process.env.SITE_DEPLOYMENT_ENV = "staging";
 process.env.EVENT_DEPLOYMENT_ENV = "preview";
 process.env.SIGNUP_LOCAL_PREVIEW = "1";
+process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE = "agreement-reference.v2.1"; // Local synthetic acceptance only.
 delete process.env.SIGNUP_LOCAL_BACKEND_ORIGIN;
 const baseURL = "http://127.0.0.1:3130";
 const artifactDir = ".next/signup-qa-artifacts";
@@ -42,10 +43,10 @@ async function main() {
     assert.equal(offlineApi.status, 503);
     assert.equal((await fetch(baseURL + "/language-school-signup/api/applications", { method: "POST", body: "{}" })).status, 503);
     console.log("PASS original slash URL, canonical, staging noindex, existing redirects and offline API guard");
-    backend = await createSignupTestBackend();
+    backend = await createSignupTestBackend({ attributionPolicy: {consentVersion:"v2",retentionMs:180*86400000} });
     process.env.SIGNUP_LOCAL_BACKEND_ORIGIN = backend.origin;
 
-    for (const width of [375, 768, 1440]) {
+    for (const width of [375, 768, 1024, 1440]) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: width === 1440 ? "no-preference" : "reduce", serviceWorkers: "block" });
       const page = await context.newPage();
       const errors: string[] = [];
@@ -80,8 +81,19 @@ async function main() {
         else throw new Error("Unexpected external write: " + url.origin);
       });
 
-      await page.goto(baseURL + "/language-school-signup/?utm_source=local-qa&gclid=local-test");
-      await expect(page.locator('input[name="utmSource"]')).toHaveValue("local-qa");
+      // v1 migration/CMP behavior is verified separately with the real shared entry.
+      await context.addCookies([{ name: "lilai_consent_v1", value: "v2.111", url: baseURL }]);
+      await page.goto(baseURL + "/ireland-25-plus-8/?utm_source=google&gclid=local-test");
+      await expect(page).toHaveURL(/ireland-25-plus-8\?utm_source=google&gclid=local-test$/);
+      await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lilai_attribution_v1") ?? "null")?.touches?.length)).toBe(1);
+      for (const [index,source] of ["dcard", "instagram", "line"].entries()) {
+        await page.goto(baseURL + "/?utm_source=" + source);
+        await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lilai_attribution_v1") ?? "null")?.touches?.length)).toBe(index+2);
+      }
+      await page.goto(baseURL + "/language-school-signup/");
+      await expect(page.locator('input[name="utmSource"]')).toHaveValue("");
+      const history = await page.evaluate(() => JSON.parse(localStorage.getItem("lilai_attribution_v1")!));
+      assert.deepEqual(history.touches.map((touch: {utm_source:string}) => touch.utm_source), ["google","dcard","instagram","line"]);
       await expect(page.locator("body > header")).toHaveCount(1);
       await expect(page.locator("body > footer")).toHaveCount(1);
       await expect(page.locator("main")).toHaveCount(1);
@@ -130,12 +142,41 @@ async function main() {
       await page.locator("#courseDuration").selectOption({ index: 1 });
       await page.locator("#accommodationNeeded").selectOption({ label: "不需要" });
       await page.getByRole("button", { name: /下一步/ }).click();
+      const channel = (code: string) => page.locator(`input[name="discoveryChannels"][value="${code}"]`);
+      await expect(page.locator('input[name="discoveryChannels"]:checked')).toHaveCount(0);
+      await expect(page.locator("#dcardExposure, #discoverySource")).toHaveCount(0);
+      await expect(page.getByText("你是透過哪些管道認識哩來愛爾蘭的？（可複選、選填）")).toBeVisible();
+      await channel("other").check();
+      await expect(page.locator("#discoveryOther")).toHaveAttribute("maxlength", "200");
+      await page.locator("#discoveryOther").fill("synthetic other");
+      await channel("other").uncheck();
+      await channel("other").check();
+      await expect(page.locator("#discoveryOther")).toHaveValue("");
+      await channel("unknown").check();
+      await expect(page.locator("#discoveryOther")).toHaveCount(0);
+      await expect(page.locator('input[name="discoveryChannels"]:checked')).toHaveCount(1);
+      for (const code of ["instagram", "dcard", "google_ads", "line_community"]) await channel(code).check();
+      await expect(channel("unknown")).not.toBeChecked();
+      await page.getByRole("button", { name: /上一步/ }).click();
+      await page.getByRole("button", { name: /下一步/ }).click();
+      for (const code of ["instagram", "dcard", "google_ads", "line_community"]) await expect(channel(code)).toBeChecked();
+      await channel("dcard").focus();
+      await expect(channel("dcard")).toBeFocused();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      writeFileSync(`${artifactDir}/signup-dcard-${width}.png`, await page.screenshot());
       await page.locator('input[name="decisionStage"]').first().check();
       await page.locator("#budgetRange").selectOption({ index: 1 });
       for (const checkbox of await page.locator('.agreements input[type="checkbox"]').all()) await checkbox.check();
       const submit = page.getByRole("button", { name: "提交直接報名需求", exact: true });
       await submit.click();
       await expect(page.getByText("安全驗證失敗，請重新驗證後再試。", { exact: true })).toBeVisible();
+      if (width === 375) {
+        await channel("youtube").check();
+        page.once("dialog", dialog => dialog.dismiss());
+        await submit.click();
+        assert.equal(submissions.length, 1, "cancelling changed answers does not send another submission");
+        page.once("dialog", dialog => dialog.accept());
+      }
       await submit.click();
       await page.locator("form.application-form").evaluate(form => {
         form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -145,8 +186,13 @@ async function main() {
       assert.equal(submissions.length, 2);
       assert.equal(submissions[1].body.serviceType, "direct_application");
       assert.equal(submissions[1].body.turnstileToken, "local-fixture-token");
-      assert.equal(submissions[1].body.utmSource, "local-qa");
-      assert.equal(submissions[1].body.gclid, "local-test");
+      assert.equal(submissions[1].body.utmSource, "line");
+      assert.equal(submissions[1].body.discoverySource, "");
+      assert.deepEqual(submissions[1].body.discoveryChannels, ["instagram", "google_ads", "dcard", "line_community", ...(width === 375 ? ["youtube"] : [])]);
+      if (width === 375) assert.notEqual(submissions[1].key, submissions[0].key, "confirmed changed answers receive a new ID");
+      else assert.equal(submissions[1].key, submissions[0].key, "unchanged retry retains the same ID");
+      assert.equal(Object.hasOwn(submissions[1].body, "dcardExposure"), false, "independent exposure collection was cancelled");
+      assert.equal(submissions[1].body.gclid, "");
       assert.match(submissions[1].key!, /^[0-9a-f-]{36}$/);
       assert.equal(submissions[1].body.consultationGoal, "");
 
@@ -160,6 +206,10 @@ async function main() {
       await page.locator("#courseDuration").selectOption({ label: "尚未確定" });
       await page.locator("#accommodationNeeded").selectOption({ label: "不需要" });
       await page.getByRole("button", { name: /下一步/ }).click();
+      for (const code of ["google_website", "google_ads", "line_community"]) await channel(code).check();
+      await expect(page.locator("#dcardExposure, #discoverySource")).toHaveCount(0);
+      await expect(channel("google_website")).toBeChecked();
+      await expect(channel("google_ads")).toBeChecked();
       await page.locator('input[name="consultationGoal"]').first().check();
       await page.locator("#budgetRange").selectOption({ index: 1 });
       for (const checkbox of await page.locator('.agreements input[type="checkbox"]').all()) await checkbox.check();
@@ -177,14 +227,14 @@ async function main() {
       console.log(`PASS ${width}px: shared shell, assets, overflow, school tabs, FAQ keyboard, direct/consultation forms, retry, attribution and success`);
       await context.close();
     }
-    const rows = await backend.db.prepare("SELECT reference_code, service_type, utm_source, gclid FROM applications ORDER BY reference_code").all();
-    assert.equal(rows.results.length, 6, "both browser form modes must reach real local D1 at all widths");
-    assert.deepEqual(rows.results.map((row: { service_type: string }) => row.service_type), ["direct_application", "consultation", "direct_application", "consultation", "direct_application", "consultation"]);
-    assert.deepEqual(rows.results.map((row: { reference_code: string }) => row.reference_code), ["ST-000001", "ST-000002", "ST-000003", "ST-000004", "ST-000005", "ST-000006"]);
-    assert(rows.results.every((row: { utm_source: string; gclid: string }) => row.utm_source === "local-qa" && row.gclid === "local-test"));
-    assert.equal((await backend.db.prepare("SELECT COUNT(*) AS n FROM integration_jobs").first()).n, 18);
+    const rows = await backend.db.prepare("SELECT reference_code, service_type, utm_source, gclid, attribution_history_json FROM applications ORDER BY reference_code").all();
+    assert.equal(rows.results.length, 8, "both browser form modes must reach real local D1 at all widths");
+    assert.deepEqual(rows.results.map((row: { service_type: string }) => row.service_type), ["direct_application", "consultation", "direct_application", "consultation", "direct_application", "consultation", "direct_application", "consultation"]);
+    assert.deepEqual(rows.results.map((row: { reference_code: string }) => row.reference_code), ["ST-000001", "ST-000002", "ST-000003", "ST-000004", "ST-000005", "ST-000006", "ST-000007", "ST-000008"]);
+    assert(rows.results.every((row: { utm_source: string; gclid: string; attribution_history_json:string }) => row.utm_source === "line" && !row.gclid && JSON.parse(row.attribution_history_json).touches.length === 4));
+    assert.equal((await backend.db.prepare("SELECT COUNT(*) AS n FROM integration_jobs").first()).n, 24);
     assert.deepEqual(backend.state.unexpected, []);
-    console.log("PASS browser -> Next API bridge -> migrated Worker -> local D1: 6 applications, 18 jobs, original ST codes and attribution");
+    console.log("PASS browser -> Next API bridge -> migrated Worker -> local D1: 8 applications, 24 jobs, original ST codes and attribution");
   } finally {
     await browser.close();
     server.closeAllConnections();
