@@ -24,7 +24,19 @@ Get-FileHash .next/attribution-entry/attribution-entry.css -Algorithm SHA256
 4. head 使用核准 CSS 的 stylesheet，body 結束前以 type=module 載入核准 JS，一次即可。若已有 CMP，協調單一偏好 UI／版本／cookie writer，避免雙 banner；舊 CMP 同意不可翻成新用途同意。
 5. 確認 CSP／快取沿用既有保護，清除舊資產快取、只載一份程式。頂層 landing、文章、分類及其他 WP 到達頁均須涵蓋。HTTPS／host 與表單一致；不同 origin 的 localStorage 不互通。
 
-entry 掛載 #lilai-shared-consent 與同一 CookieConsent 並呼叫 startAttributionCapture()，已有容器不重複安裝。純安裝不遷移 v1 或產生 v2 同意；常駐設定按鈕可再次管理。需要其他設定入口時呼叫 `window.dispatchEvent(new Event('lilai:consent-open'))`，不另寫 cookie。Google tag/config 由 #80 同一 owner 管理：相應 v2 授權後才載入；不得保留獨立 Google／GTM sender。
+entry 掛載 #lilai-shared-consent 與同一 CookieConsent 並呼叫 startAttributionCapture()，已有容器不重複安裝。純安裝不遷移 v1 或產生 v2 同意；有效偏好存在或成功儲存後，整個浮動 UI（含 positioner）不渲染。重新開啟時讀取現有偏好。頁尾設定入口呼叫 `window.dispatchEvent(new Event('lilai:consent-open'))`，不另寫 cookie。Google tag/config 由 #80 同一 owner 管理：相應 v2 授權後才載入；不得保留獨立 Google／GTM sender。
+
+### #96 頁尾入口（與 #67 同次上線操作）
+
+Next 與整合 Signup 使用共用 Footer 的「Cookie 設定」按鈕；只在同意 runtime 啟用的 production layout 顯示。WordPress 必須在既有頁尾政策區、隱私權政策旁安裝非浮動入口，覆蓋所有載入 entry 的模板。由網站維護者編輯真實頁尾，不猜 live selector、不由本 PR 修改正式 WordPress：
+
+```html
+<button type="button" onclick="window.dispatchEvent(new Event('lilai:consent-open'))">Cookie 設定</button>
+```
+
+沿用頁尾字型／顏色與既有 focus-visible 樣式，保留原生按鈕的 Tab、Enter／Space 操作；不可設成 fixed／sticky 或移除鍵盤外框。開啟後焦點進入共用面板，儲存成功後回到入口。不要另裝 CMP、cookie writer 或 Google sender。儲存若被瀏覽器阻擋，面板會留下並提示未成功儲存。
+
+此入口與本次修改產生的 JS／CSS／google-measurement.html／manifest 必須在 #67 使用**實際發布的同一 build**一起交接、記錄 hash 並清快取。不要沿用 #80 舊候選 hash、混用資產或為本修補先部署第二份 WP entry。新版 entry 移除浮動入口，**未確認新頁尾入口可用不得切換資產**，避免既有用戶失去管理／撤回入口。發布前在 WP landing／文章／分類，以及 Next／Signup，以 1440px、390px 驗證三種儲存、刷新／跨頁／回訪無浮動 UI、頁尾鍵盤重開／讀取／撤回、無 overflow 與 console／hydration 問題；#67 真實環境驗收仍獨立保留。
 
 ## 最終 Signup 與舊 build 的界線
 
