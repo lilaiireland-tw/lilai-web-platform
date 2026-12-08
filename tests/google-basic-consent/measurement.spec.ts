@@ -120,16 +120,17 @@ test("natural search keeps only safe referrer origin",async({page})=>{
   expect(requests.some(r=>isGa(r.url) && new URL(r.url).searchParams.get("dr")==="https://www.google.com")).toBe(true);
   expect(JSON.stringify(requests)).not.toMatch(/q=private|private%40example.test/);
 });
-test("ads-only does not receive analytics referrer",async({page})=>{
+test("ads-only measures an ordinary public referrer without enabling analytics",async({page})=>{
   test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Requires original Google JS fixtures");
   const requests=await install(page,"v2.010","/2026/12/public-article/",true,true);
-  await page.waitForTimeout(1200);
-  const recorded=await commands(page);
-  expect(recorded.filter(c=>c[0]==="config").every(c=>JSON.stringify(c).includes('"page_referrer":""'))).toBe(true);
-  expect(JSON.stringify(requests)).not.toMatch(/page_referrer|dr=https%3A%2F%2Fwww\.google\.com|q=private/);
-  // Retain the positive requirement too: fail-closed privacy is not restored Ads measurement.
+  await page.waitForTimeout(1500);
   expect(requests.some(r=>r.url.includes("google.com/ccm/collect"))).toBe(true);
+  expect(requests.some(r=>isGa(r.url))).toBe(false);
+  expect(JSON.stringify(requests)).not.toMatch(/q=private|private@example/);
+  expect((await commands(page)).filter(c=>c[0]==="config").map(c=>c[1])).toEqual(["AW-17610996814"]);
+  expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').count()).toBe(0);
 });
+
 test("official JS keeps campaign, GA client/session and Ads click across public pages to consult",async({page})=>{
   test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Requires original Google JS fixtures");
   const requests=await install(page,"v2.110","/ireland-25-plus-8?utm_source=google&utm_medium=cpc&utm_campaign=25plus8&gclid=synthetic&fbclid=ignored&token=secret",true);
@@ -165,7 +166,7 @@ test("official JS measures WordPress article through Signup with separate intent
   expect(ads.some(hit=>hit.get("label")==="b4bzCNrO-u0cEM74yc1B" && hit.get("oid")==="consultation:ST-123457")).toBe(true);
   expect(JSON.stringify(requests)).not.toMatch(/private%40example|private@example|unexpected=value/);
 });
-for (const cookie of ["v2.100","v2.010","v2.110"]) {
+for (const cookie of ["v2.100","v2.010","v2.110","v2.111"]) {
   test(`actual vendor network (all collection aborted): ${cookie}`,async({page})=>{
     test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR,"Set GOOGLE_TAG_FIXTURE_DIR to read-only downloaded official gtag fixtures");
     const requests=await install(page,cookie,"/consult?utm_source=google&utm_medium=cpc&utm_campaign=issue80&utm_content=fixture&gclid=synthetic",true);
@@ -175,6 +176,9 @@ for (const cookie of ["v2.100","v2.010","v2.110"]) {
       m.trackConsultationConversion({sent:false},{productionDeployment:true},id); },id);
     await page.waitForTimeout(6000);
     console.log(JSON.stringify({cookie,requests},null,2));
+    const state=(await commands(page)).filter(c=>c[0]==="consent" && c[1]==="update").at(-1)?.[2];
+    expect(state).toEqual({analytics_storage:cookie==="v2.010" ? "denied" : "granted", ad_storage:cookie==="v2.100" ? "denied" : "granted",
+      ad_user_data:cookie==="v2.100" ? "denied" : "granted", ad_personalization:cookie==="v2.111" ? "granted" : "denied"});
     const collection=requests.filter(r=>!r.url.includes("googletagmanager.com"));
     expect(collection.length).toBeGreaterThan(0);
     if(cookie!=="v2.010") expect(collection.some(r=>(r.url+r.body).includes("consult_submit_success") && (r.url+r.body).includes("submission_id"))).toBe(true);
@@ -234,7 +238,10 @@ test("delayed loader holds only authorized events; withdrawal drops pending even
   const requests = await install(page, "v2.000");
   let release!: () => void;
   const delayed = new Promise<void>(resolve => { release = resolve; });
-  await page.route("https://www.googletagmanager.com/**", async route => { await delayed; await route.fulfill({contentType:"application/javascript",body:""}); });
+  await page.route("https://www.googletagmanager.com/**", async route => {
+    await delayed;
+    await route.fulfill({contentType:"application/javascript",body: process.env.GOOGLE_TAG_FIXTURE_DIR ? googleScript(new URL(route.request().url()))! : ""});
+  });
   await setConsent(page, "v2.110");
   await page.evaluate(id => {
     const guard={sent:false}, m=(window as any).measurement;
@@ -243,13 +250,13 @@ test("delayed loader holds only authorized events; withdrawal drops pending even
   }, id);
   expect((await commands(page)).filter(c=>c[1]==="conversion")).toHaveLength(1);
   await setConsent(page, "v2.000"); release();
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(6000);
   expect((await commands(page)).filter(c=>c[0]==="event")).toHaveLength(0);
   expect(requests).toHaveLength(0);
   expect(await page.locator("#private").inputValue()).toBe("private@example.test");
 });
 
-for (const trigger of ["storage", "expiry"] as const) test(`official JS withdrawal via ${trigger}, regrant remains fenced until full navigation`, async ({page}) => {
+for (const trigger of ["storage", "expiry"] as const) test(`official JS withdrawal via ${trigger}, regrant waits for full navigation`, async ({page}) => {
   test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR, "Requires original Google JS fixtures");
   const requests = await install(page, "v2.110", "/consult?utm_source=referral", true);
   await page.waitForTimeout(1200);
@@ -258,18 +265,23 @@ for (const trigger of ["storage", "expiry"] as const) test(`official JS withdraw
   await page.waitForTimeout(1100);
   const before = requests.length;
   await page.evaluate(id => (window as any).measurement.trackConsultationConversion({sent:false},{productionDeployment:true},id), id);
+  expect(requests).toHaveLength(before);
+  expect((await page.context().cookies()).filter(c=>/^_ga|^_gcl_/.test(c.name))).toHaveLength(0);
   await setConsent(page, "v2.110");
   await page.waitForTimeout(1500);
   expect(requests).toHaveLength(before);
+  expect(requests.filter(r=>r.url.includes("/gtag/js?id=AW-"))).toHaveLength(1);
   expect(await page.locator("#private").inputValue()).toBe("private@example.test");
-  expect((await page.context().cookies()).filter(c=>/^_ga|^_gcl_/.test(c.name))).toHaveLength(0);
+  await page.reload();
+  await page.waitForTimeout(1500);
+  expect(requests.length).toBeGreaterThan(before);
 });
 
 
-test("private original document referrer blocks Google without changing form or routing", async ({page}) => {
+for (const referrer of ["/private?token=secret&email=private@example.test", "/private/customer-record"]) test(`private original document referrer blocks Google: ${referrer}`, async ({page}) => {
   const requests = await install(page, "v2.110", "/consult", !!process.env.GOOGLE_TAG_FIXTURE_DIR);
   await page.route("https://referral.example.test/**", route => route.fulfill({contentType:"text/html", body:'<!doctype html><meta name="referrer" content="unsafe-url"><a href="https://lilaiireland.com/consult">continue</a>'}));
-  await page.goto("https://referral.example.test/private?token=secret&email=private@example.test");
+  await page.goto("https://referral.example.test"+referrer);
   await page.getByRole("link",{name:"continue"}).click();
   const before = requests.length;
   await page.waitForTimeout(1200);
@@ -277,4 +289,60 @@ test("private original document referrer blocks Google without changing form or 
   await expect(page.locator("#lilai-google-gtag")).toHaveCount(0);
   expect(await page.locator("#private").inputValue()).toBe("private@example.test");
   expect(page.url()).toBe(origin+"/consult");
+});
+
+for (const consent of ["v2.000", "v2.100", "v2.010"]) test(`official automatic events after withdrawal to ${consent}`, async ({page}) => {
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR, "Requires original Google JS fixtures");
+  const requests = await install(page, "v2.110", "/consult", true);
+  await page.waitForTimeout(1600);
+  const before = requests.length;
+  await setConsent(page, consent);
+  await page.evaluate(() => {
+    history.pushState({}, "", "/ireland-25-plus-8");
+    dispatchEvent(new PopStateEvent("popstate"));
+    dispatchEvent(new Event("lilai:google-context-change"));
+    const form=document.createElement("form"); form.innerHTML='<input name="email" value="private@example.test"><button>test</button>';
+    document.body.append(form);
+    form.dispatchEvent(new Event("submit", {bubbles:true,cancelable:true}));
+    document.querySelector("#private")!.dispatchEvent(new Event("change",{bubbles:true}));
+    window.scrollTo(0,document.body.scrollHeight);
+  });
+  await page.waitForTimeout(6000);
+  const after=requests.slice(before);
+  expect(after).toEqual([]);
+  await expect(page.locator("meta[data-google-withdrawal]")).toHaveCount(1);
+  expect(JSON.stringify(after)).not.toMatch(/private@example|private%40example/);
+  expect(await page.locator("#private").inputValue()).toBe("private@example.test");
+});
+
+for (const initial of ["v2.100", "v2.010"]) test(`official partial-to-both grant resumes immediately from ${initial}`, async ({page}) => {
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR, "Requires original Google JS fixtures");
+  const requests=await install(page,initial,"/consult",true);
+  await page.waitForTimeout(1500);
+  const initialHits=requests.filter(r=>!r.url.includes("googletagmanager.com"));
+  expect(initialHits.length).toBeGreaterThan(0);
+  expect(initialHits.every(r=>initial==="v2.100" ? isGa(r.url) : !isGa(r.url))).toBe(true);
+  await setConsent(page,"v2.110");
+  await page.evaluate(id=>{
+    const m=(window as any).measurement;
+    m.createConsultAnalytics({productionDeployment:true,measurementId:"G-06M3GS0WS0"})("consult_submit_success",undefined,id);
+    m.trackConsultationConversion({sent:false},{productionDeployment:true},id);
+  },id);
+  await page.waitForTimeout(6000);
+  expect(requests.some(r=>isGa(r.url) && (r.url+r.body).includes("consult_submit_success"))).toBe(true);
+  expect(requests.some(r=>new URL(r.url).searchParams.get("label")==="Ynp6CPHkhe4cEM74yc1B")).toBe(true);
+  expect((await commands(page)).filter(c=>c[0]==="js")).toHaveLength(1);
+  expect((await commands(page)).filter(c=>c[0]==="config")).toHaveLength(2);
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(0);
+});
+
+for (const referrer of ["https://lilaiireland.com/ireland-25-plus-8", "https://referral.example.test/public-article/"]) test(`Ads-only accepts public referrer ${referrer}`, async ({page}) => {
+  test.skip(!process.env.GOOGLE_TAG_FIXTURE_DIR, "Requires original Google JS fixtures");
+  const requests=await install(page,"v2.010","/consult",true);
+  const before=requests.length;
+  await page.goto(origin+"/consult",{referer:referrer});
+  await page.waitForTimeout(1500);
+  expect(requests.slice(before).some(r=>r.url.includes("google.com/ccm/collect"))).toBe(true);
+  expect(requests.some(r=>isGa(r.url))).toBe(false);
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(0);
 });

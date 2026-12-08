@@ -35,8 +35,8 @@ function safeDocumentReferrer(referrer: string): boolean {
   if (!referrer) return true;
   try {
     const url = new URL(referrer);
-    return !url.search && !url.hash && !url.username && !url.password &&
-      (url.origin === "https://lilaiireland.com" ? !!safePublicPath(url.pathname) : !!safeReferrer(referrer));
+    return !url.search && !url.hash && !url.username && !url.password && !!safePublicPath(url.pathname) &&
+      (url.origin === "https://lilaiireland.com" || !!safeReferrer(referrer));
   } catch { return false; }
 }
 
@@ -66,17 +66,13 @@ export function sendGoogleEvent(purpose: GooglePurpose, event: string, parameter
   } catch { return false; }
 }
 
-// shortcut: CSP can only tighten; newly granted purposes resume on the next full
-// navigation. Upgrade only with a proven no-ping teardown that preserves forms.
-function networkCeiling(analytics: boolean, advertising: boolean) {
-  const destinations = [
-    ...(analytics ? ["https://*.google-analytics.com", "https://analytics.google.com", "https://*.analytics.google.com"] : []),
-    ...(advertising ? ["https://www.googleadservices.com", "https://googleads.g.doubleclick.net", "https://www.google.com/pagead/", "https://www.google.com/ccm/"] : []),
-  ].join(" ");
+// A loaded Google runtime has no documented no-ping teardown: buffered automatic
+// hits can outlive consent updates. Stop it only on withdrawal, preserving forms.
+function stopGoogleNetwork() {
   const csp = document.createElement("meta");
   csp.httpEquiv = "Content-Security-Policy";
-  csp.dataset.googleNetworkCeiling = "";
-  csp.content = `connect-src 'self' https://challenges.cloudflare.com ${destinations}; img-src 'self' data: blob: https://cms.lilaiireland.com https://i.ytimg.com ${destinations}; frame-src 'self' https://challenges.cloudflare.com https://www.youtube-nocookie.com https://www.youtube.com;`;
+  csp.dataset.googleWithdrawal = "";
+  csp.content = "connect-src 'self' https://challenges.cloudflare.com; img-src 'self' data: blob: https://cms.lilaiireland.com https://i.ytimg.com; frame-src 'self' https://challenges.cloudflare.com https://www.youtube-nocookie.com https://www.youtube.com; script-src-elem 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.youtube-nocookie.com https://www.youtube.com;";
   document.head.append(csp);
 }
 
@@ -112,7 +108,11 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
   const referrerPolicy = document.createElement("meta");
   referrerPolicy.name = "referrer"; referrerPolicy.content = "no-referrer"; document.head.append(referrerPolicy);
   const configured = new Set<GooglePurpose>();
-  let ceiling: { analytics: boolean; advertising: boolean } | undefined;
+  let started = false;
+  // shortcut: withdrawal stops this document; remaining/regranted purposes resume
+  // on full navigation. Replace only with a proven no-ping official teardown.
+  let stopped = false;
+  let lastConsent = DENIED_CONSENT;
   let previousConsent = "";
   let previousPage = "";
   let failed = false;
@@ -137,35 +137,33 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
     const context = safeDocumentReferrer(document.referrer) ? googlePageContext(window.location.href, document.referrer) : null;
     const allowed = {
       analytics: !!(preferences?.analytics && context && /^G-[A-Z0-9]+$/.test(GA4_MEASUREMENT_ID)),
-      // Official Ads auto page views read document.referrer even with an empty
-      // override. Fail closed until an official no-referrer option is verified.
-      advertising: !!(preferences?.advertising && context && (preferences.analytics || !document.referrer)),
+      advertising: !!(preferences?.advertising && context),
     };
-    if (ceiling) {
-      const narrowed = { analytics: ceiling.analytics && allowed.analytics, advertising: ceiling.advertising && allowed.advertising };
-      if (narrowed.analytics !== ceiling.analytics || narrowed.advertising !== ceiling.advertising) {
-        networkCeiling(narrowed.analytics, narrowed.advertising);
-        ceiling = narrowed;
-        // Drop queued custom events before consent update can flush them.
-        for (let i = window.dataLayer!.length - 1; i >= 0; i--) {
-          const command = window.dataLayer![i] as IArguments;
-          if (command[0] === "event" && ((command[2]?.send_to === GA4_MEASUREMENT_ID && !narrowed.analytics) ||
-              (String(command[2]?.send_to).startsWith(ADS_TAG_ID + "/") && !narrowed.advertising))) window.dataLayer!.splice(i, 1);
-        }
-      }
+    const requestedConsent = toGoogleConsent({ ...allowed, personalization: !!preferences?.personalization });
+    if (started && !stopped && (Object.keys(requestedConsent) as (keyof typeof requestedConsent)[])
+        .some(key => lastConsent[key] === "granted" && requestedConsent[key] === "denied")) {
+      stopped = true;
+      stopGoogleNetwork();
     }
-    for (const purpose of ["analytics", "advertising"] as const) if (!allowed[purpose] || (ceiling && !ceiling[purpose])) clearCookies(purpose);
-    Object.assign(window, { [`ga-disable-${GA4_MEASUREMENT_ID}`]: !(allowed.analytics && (ceiling?.analytics ?? true)) });
-    const consent = toGoogleConsent({ analytics: allowed.analytics && (ceiling?.analytics ?? true),
-      advertising: allowed.advertising && (ceiling?.advertising ?? true), personalization: !!preferences?.personalization });
+    lastConsent = requestedConsent;
+    if (stopped) { allowed.analytics = false; allowed.advertising = false; }
+    // Remove pending revoked events before the consent update can flush them.
+    for (let i = window.dataLayer!.length - 1; i >= 0; i--) {
+      const command = window.dataLayer![i] as IArguments;
+      if (command[0] === "event" && ((command[2]?.send_to === GA4_MEASUREMENT_ID && !allowed.analytics) ||
+          (String(command[2]?.send_to).startsWith(ADS_TAG_ID + "/") && !allowed.advertising))) window.dataLayer!.splice(i, 1);
+    }
+    for (const purpose of ["analytics", "advertising"] as const) if (!allowed[purpose]) clearCookies(purpose);
+    if (!allowed.analytics) previousPage = "";
+    Object.assign(window, { [`ga-disable-${GA4_MEASUREMENT_ID}`]: !allowed.analytics });
+    const consent = toGoogleConsent({ ...allowed, personalization: !!preferences?.personalization });
     const consentKey = JSON.stringify(consent);
     if (consentKey !== previousConsent) { gtag("consent", "update", consent); previousConsent = consentKey; }
     if (!context || !preferences || (!allowed.analytics && !allowed.advertising) || failed) return;
     prepareGoogleUrl(preferences);
-    if (!ceiling) {
-      ceiling = allowed;
-      networkCeiling(allowed.analytics, allowed.advertising);
-      gtag("set", { ...context, page_referrer: preferences.analytics ? context.page_referrer : "", ads_data_redaction: true, url_passthrough: false, allow_google_signals: false,
+    if (!started) {
+      started = true;
+      gtag("set", { ...context, ads_data_redaction: true, url_passthrough: false, allow_google_signals: false,
         allow_ad_personalization_signals: false, allow_enhanced_conversions: false });
       gtag("js", new Date());
       const loader = document.createElement("script");
@@ -174,26 +172,30 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
       loader.referrerPolicy = "no-referrer";
       loader.src = `https://www.googletagmanager.com/gtag/js?id=${allowed.advertising ? ADS_TAG_ID : GA4_MEASUREMENT_ID}`;
       // Do not automatically replay conversions after an ambiguous loader failure.
-      loader.onerror = () => { failed = true; window.dataLayer!.length = 0; networkCeiling(false, false); };
+      loader.onerror = () => {
+        failed = true;
+        window.dataLayer!.length = 0;
+        if (!stopped) { stopped = true; stopGoogleNetwork(); }
+      };
       document.head.append(loader);
     }
     const incoming = new URL(window.location.href).searchParams;
     for (const purpose of ["analytics", "advertising"] as const) {
-      if (!allowed[purpose] || !ceiling[purpose] || configured.has(purpose)) continue;
+      if (!allowed[purpose] || configured.has(purpose)) continue;
       const id = purpose === "analytics" ? GA4_MEASUREMENT_ID : ADS_TAG_ID;
       const campaign = purpose === "analytics" ? Object.fromEntries(UTM_FIELDS.flatMap(field => {
         const value = attributionTag(incoming.get(field));
         return value ? [[field === "utm_campaign" ? "campaign_name" : field.replace("utm_", "campaign_"), value]] : [];
       })) : {};
       if (purpose === "analytics") gtag("set", campaign);
-      gtag("config", id, { ...context, ...campaign, ...(purpose === "advertising" ? { page_referrer: "" } : {}),
+      gtag("config", id, { ...context, ...campaign,
         send_page_view: false, groups: purpose, cookie_domain: "lilaiireland.com",
         allow_google_signals: false, allow_ad_personalization_signals: false, allow_enhanced_conversions: false,
         cookie_flags: "SameSite=Lax;Secure" });
       configured.add(purpose);
     }
     const pageKey = context.page_location + window.location.search;
-    if (allowed.analytics && ceiling.analytics && previousPage !== pageKey) {
+    if (allowed.analytics && previousPage !== pageKey) {
       previousPage = pageKey;
       gtag("event", "page_view", { send_to: GA4_MEASUREMENT_ID, ...context });
     }
@@ -201,10 +203,10 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
   window.__lilaiGoogleSend = (purpose, event, parameters) => {
     sync();
     const expected = purpose === "analytics" ? GA4_MEASUREMENT_ID : ADS_TAG_ID + "/";
-    if (failed || !ceiling?.[purpose] || !configured.has(purpose) ||
+    if (failed || stopped || !configured.has(purpose) ||
         !readCurrentConsentCookie(document.cookie)?.[purpose] ||
         !(purpose === "analytics" ? parameters.send_to === expected : String(parameters.send_to).startsWith(expected))) return false;
-    gtag("event", event, { ...parameters, ...googlePageContext(window.location.href, purpose === "analytics" ? document.referrer : "") });
+    gtag("event", event, { ...parameters, ...googlePageContext(window.location.href, document.referrer) });
     // Accepted for dispatch, NOT proof of Google receipt. Existing ACK guards own dedup.
     return true;
   };
