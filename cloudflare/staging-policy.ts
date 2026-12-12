@@ -1,7 +1,7 @@
 import { eventManifest } from "../src/content/events/event-manifest";
 import { isSignupStaticAssetPath } from "./staging-signup";
 
-const frontendExactPaths = new Set(["/", "/consult", "/ireland-25-plus-8", "/language-school-signup", "/robots.txt", "/sitemap.xml"]);
+const frontendExactPaths = new Set(["/", "/consult", "/ireland-25-plus-8", "/december-departure-2026", "/language-school-signup", "/robots.txt", "/sitemap.xml"]);
 const eventPaths = new Set(eventManifest.map(event => `/events/${event.slug}`));
 const staticAssetPrefixes = ["/_next/", "/assets/", "/fonts/", "/events/"] as const;
 
