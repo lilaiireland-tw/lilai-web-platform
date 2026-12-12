@@ -26,8 +26,10 @@
   restored tabs. Browser time/JavaScript govern the banner, while Worker time
   independently enforces page access. Wrapped banner height updates the sticky
   Header offset with ResizeObserver; colors and responsive styles are retained.
-- The Registry remains intact; production Events Index redirects home, while
-  internal preview retains the existing index. No public index entry was added.
+- The Registry remains intact; Events Index retains HTTP 200, active/archived
+  groups and Draft protection in production and preview. Its metadata is always
+  noindex/follow, with the original canonical and slash/query redirects.
+  No public navigation entry was added; robots.txt crawling rules are unchanged.
   Both Next sitemap builders exclude this campaign (also through WP slug input)
   and the index, consistently with the campaign's existing noindex policy.
   Router ownership of WordPress-hosted sitemap endpoints is unchanged; their
@@ -42,16 +44,28 @@
   existing qualification rules. No rules, award amounts or accepted page design
   were changed. Excel image/file consistency and actual manual YouTube access
   evidence remain human checks, not requests for software integrations.
-- No tests were added/changed; no tests, typecheck, build, lint, browser or extra
-  QA ran for this follow-up. Independent review/CI must check invalid endAt,
+- Existing `check-seo-url-consistency.ts` and `check-events.ts` assertions now
+  require Index HTTP 200/noindex/follow, exclude the Index and December campaign
+  from sitemaps (including CMS slug collisions), and retain other indexable
+  active/archived events. Existing readiness probes, canonical, slash/query,
+  individual-event SEO and WordPress regression checks are retained.
+  `check-production-router.ts` uses an individual-event sitemap fixture;
+  the existing manual `remote-smoke.ts` checks sitemap XML and exclusions
+  instead of requiring an Index entry. Its authorization guard is unchanged.
+  No local tests, typecheck, build, lint, browser or extra QA ran for this
+  follow-up; GitHub Actions executes the checks. Independent review must check invalid endAt,
   late publishedAt, all gates, last-second/expiry boundary, both paths with
   query/slash/encoded variants, RSC/prefetch/client navigation and cache behavior,
   sitemap output, and Top Strip at 1440/768/390/375/320px (wrapping, overflow,
   focus-visible, sticky offsets, console/hydration, background-tab restoration).
   Initial authorized deployment must include Router and frontend together;
   previously cached responses from older releases cannot be retroactively
-  changed. Real production routing/cache behavior and WordPress's separate
-  shared shell remain unverified. No production deployment was performed.
+  changed. Real production routing/cache behavior remains unverified.
+  WordPress's native header, sitemaps and other legacy systems are explicitly
+  outside this task; Top Strip scope is the existing Next shared Layout only.
+  No production deployment was performed. Formal terms/copy and Launch Gate
+  approval remain separate from confirmed manual operations and from completed
+  code changes; technical acceptance is pending independent review/CI.
 
 Source: user-provided `lilai-dc2026-campaign-v1.5.0.zip` (WordPress template,
 CSS, JavaScript, config and eight images). Only Ticket 01 of #109 is implemented.

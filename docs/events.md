@@ -86,8 +86,12 @@ Drafts are 404 and absent from static params by default. Opt into preview
 routes with `EVENTS_INCLUDE_DRAFTS=true`; this flag is ignored in production.
 Drafts always noindex/nofollow and never appear in the index or sitemap.
 Active and archived events appear in separate registry-generated index groups,
-including public noindex campaigns. Only indexable public event URLs (and the
-index) are added to the production sitemap. Unknown slugs are 404, never
+including public noindex campaigns. The index remains accessible at `/events`
+with HTTP 200 and its existing canonical; its metadata is always noindex/follow
+and it is excluded from both Next and Events sitemaps. Crawling remains allowed.
+Only individually indexable public event URLs are added to the production
+sitemaps, except the December Departure 2026 campaign, which remains excluded.
+Individual event SEO policy is unchanged. Unknown slugs are 404, never
 WordPress fallback. No navigation or existing route ownership is changed.
 Preview visibility is not authentication; use existing staging access controls
 for confidential material.
