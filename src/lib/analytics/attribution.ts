@@ -75,6 +75,7 @@ export function createAttributionTracker(environment: Environment, policy: Attri
   };
 }
 let browserTracker: ReturnType<typeof createAttributionTracker> | undefined;
+let lastEntry: { url: URL; handled: boolean } | undefined;
 export function getAttributionTracker() {
   browserTracker ??= createAttributionTracker({ storage: {
     getItem: key => window.localStorage.getItem(key), setItem: (key, value) => window.localStorage.setItem(key, value), removeItem: key => window.localStorage.removeItem(key),
@@ -82,8 +83,13 @@ export function getAttributionTracker() {
   return browserTracker;
 }
 export function captureAttributionEntry(tracker = getAttributionTracker()) {
-  const handled = tracker.capture(new URL(window.location.href), !!window.history.state?.lilaiAttributionHandled);
+  const url = new URL(window.location.href);
+  // Native hash/back navigation can create state without our marker; the same document is not a new arrival.
+  const sameEntry = lastEntry?.handled &&
+    lastEntry.url.origin === url.origin && lastEntry.url.pathname === url.pathname && lastEntry.url.search === url.search;
+  const handled = tracker.capture(url, !!window.history.state?.lilaiAttributionHandled || !!sameEntry);
   if (handled) window.history.replaceState({ ...window.history.state, lilaiAttributionHandled: true }, "");
+  lastEntry = { url, handled };
 }
 export function startAttributionCapture(tracker = getAttributionTracker()) {
   const sync = () => captureAttributionEntry(tracker);
