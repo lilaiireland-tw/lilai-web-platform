@@ -1,7 +1,7 @@
 import { CONSENT_CHANGE_EVENT, DENIED_CONSENT, toGoogleConsent } from "./consent";
 import { CONSENT_STORAGE_ERROR_EVENT, GOOGLE_CONSENT_COOKIE_NAME, GOOGLE_CONSENT_RELEASE_ENABLED, readGoogleConsentCookie } from "./google-consent";
 import { APPROVED_ATTRIBUTION_POLICY } from "./attribution-schema";
-import { captureAttributionEntry, getAttributionTracker } from "./attribution";
+import { captureAttributionEntry, getAttributionTracker, syncAttributionEntryUrl } from "./attribution";
 import { attributionTag, CLICK_FIELDS, UTM_FIELDS } from "./attribution-history";
 
 export const GA4_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID ?? "";
@@ -117,7 +117,10 @@ function prepareGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleC
       if (!/^[\p{L}\p{N}_-]{1,100}$/u.test(anchor) || !document.getElementById(anchor)) url.hash = "";
     } catch { url.hash = ""; }
   }
-  if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url.href);
+  if (url.href !== window.location.href) {
+    window.history.replaceState(window.history.state, "", url.href);
+    syncAttributionEntryUrl();
+  }
 }
 
 export function startGoogleMeasurement(productionDeployment: boolean) {
