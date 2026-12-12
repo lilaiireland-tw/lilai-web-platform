@@ -67,6 +67,15 @@ async function main() {
   }
   assert.equal((html.match(/class="ldc-faq__btn"/g) || []).length, 16);
   assert.equal((html.match(/class="ldc-faq__a" hidden=""/g) || []).length, 16);
+  assert(!html.includes("2027/01/15"), "Superseded draw date must not be published");
+  assert.equal((html.match(/>Instagram 粉絲專頁<\/a>/g) || []).length, 7);
+  assert.equal((html.match(/抽獎日期待公布/g) || []).length, 6);
+  assert(html.includes("PLAN 與 GO 統一抽獎，日期待公布"));
+  for (const link of html.match(/<a\b[^>]*>Instagram 粉絲專頁<\/a>/g) || []) {
+    assert(link.includes('href="https://www.instagram.com/lilaiireland/"'));
+    assert(link.includes('target="_blank"') && link.includes('rel="noopener noreferrer"'));
+    assert(!link.includes("data-track"), "No new Instagram tracking event");
+  }
   for (const copy of ["總獎額 NT$3,000", "共抽 3 位", "每位全家 NT$1,000", "完成訂金支付", "繳交學校報名所需資料", "經哩來核對", "NEEDS_CONFIRMATION", "（待補）"]) assert(html.includes(copy), copy);
   for (const url of [config.planUrl, config.goUrl, config.officialLineUrl]) assert(html.includes(`href="${url}"`));
   for (const image of html.match(/<img\b[^>]*>/g) || []) {
