@@ -1,4 +1,4 @@
-// Original v1.5.0 settings. No release approval or publication record has been granted.
+// Approved operating rules are recorded below; publication still requires missing evidence and final approval.
 export const departureConfig = {
   "campaignId": "december_departure_2026",
   "campaignStatus": "draft",
@@ -27,18 +27,18 @@ export const departureConfig = {
   "launchGate": {
     "officialLineUrlVerified": false,
     "assessmentUrlVerified": false,
-    "calculatorDeliveryConfirmed": false,
-    "drawRulesAndWinnerCountsConfirmed": false,
-    "drawDateAndNotificationConfirmed": false,
-    "goSignupDefinitionConfirmed": false,
-    "consultEligibilityDefinitionConfirmed": false,
-    "privacyAndConsentReviewed": false,
+    "calculatorDeliveryConfirmed": true,
+    "drawRulesAndWinnerCountsConfirmed": true,
+    "drawDateAndNotificationConfirmed": true,
+    "goSignupDefinitionConfirmed": true,
+    "consultEligibilityDefinitionConfirmed": true,
+    "privacyAndConsentReviewed": true,
     "organizerDetailsConfirmed": false,
-    "voucherExpiryAndDeliveryConfirmed": false,
+    "voucherExpiryAndDeliveryConfirmed": true,
     "officialTermsPublished": false,
     "productImageMatchesDeliveredFile": false,
     "youtubeReplayAccessTested": false,
-    "backupWinnerAndDeliveryRulesConfirmed": false,
+    "backupWinnerAndDeliveryRulesConfirmed": true,
     "refundAndPrizeRecoveryReviewed": false,
     "goPrizeChangeImpactReviewed": false
   },

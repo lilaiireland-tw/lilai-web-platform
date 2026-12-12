@@ -1,160 +1,136 @@
 # December Departure 2026 — Ticket 01
 
-## Ticket 04 — 正式發布準備（未核准發布）
+## Ticket 04 — 核准條款與 Router 發布候選（尚未部署）
 
-基準：最新 develop `8d730deacbef91bf7007aac1cc55f3ab49869818`，
-PR #110／#111／#112／#113 已合併；分支 `feature/109-ticket-04-release`。
-本節為目前發布準備依據，下方 Ticket 01–03 的歷史驗收紀錄不代表本次驗收。
+沿用 PR #114／`feature/109-ticket-04-release`，基於 PR #113 merge
+`8d730deacbef91bf7007aac1cc55f3ab49869818`。本節取代先前 Ticket 04 的
+一次確認清單與 Router 流程 blocker；以下 Ticket 01–03 為歷史紀錄。
 
-### 已完成的程式修改與已確認的營運決策
+### 已完成的程式實作
 
-- 取消原訂 2027/01/15 抽獎；正式決策是「抽獎日期待公布，請關注我們的
-  Instagram 粉絲專頁，得獎者將另行以 Email 通知。」這是已確認的公開文案，
-  不屬於待核准日期或發布 blocker。Instagram：
-  https://www.instagram.com/lilaiireland/ 。
-- `DecemberDepartureCampaign.tsx` 的 PLAN／GO 卡片、PLAN／GO 詳細說明、
-  FAQ q3／q12 共六處共用同一公告；`#terms` 抽獎日期使用
-  「PLAN 與 GO 統一抽獎，日期待公布，請關注我們的 Instagram 粉絲專頁。」
-  七處都以既有 `ldc-textlink`、新分頁及 noopener/noreferrer 連到 Instagram，
-  沒有新增點擊事件。現行 src／docs 中未保留舊日期為有效規則；舊日期只在
-  此處說明其取消，及既有腳本的負向回歸斷言中出現。歷史 Issue 留言不改寫。
-- Excel 已完成，由團隊透過 Email 人工交付；YouTube 自人工開通後七天有效，
-  由團隊撤權；諮詢資格、星巴克名額、抽獎資格／抽獎／發獎均人工處理。
-  不需要自動化、Email 串接、GAS／DB／CRM 或管理系統。
-- 保留 PLAN 2 位各 NT$500、每人限一次；TALK 前 20 位符合資格且實際完成
-  首次諮詢者各 NT$155，依完成時間排序、2027 年 1 月派發；GO 截止前完成
-  訂金與報名資料、人工核對、3 位各 NT$1,000，無須先完成 PLAN／TALK。
-- Hero、獎額、資格流程、FAQ 數量、圖片、CTA、活動截止、SEO、Router、
-  Top Strip、GA4／Ads／Attribution／Consent／ACK 均保留。
-  只更新既有 `check-december-departure.ts` 的公告文案／七處連結斷言。
+- 既有 Production Deploy 增加 `include_router` boolean，預設 false。
+  false 仍只部署 Platform／Signup Backend，三版本核對要求 Router 不變；
+  true 依序 Validate → Preflight → 保存三 Worker recovery snapshot →
+  Router → Platform → Backend → Verify → verified artifact。
+- Router 使用既有 config、`versions upload --keep-vars`、唯一 Version ID、
+  `git:<SHA>;run:<ID>;attempt:<N>` 紀錄及版本 activation；不協調資源。
+  候選 ID／身分在 activation 前保存，即使 API 回覆不明確也有恢復依據。
+  每階段 upload 前、activation 前、activation 後、probe 後均核對預期
+  Router／Platform／Backend 版本與 infrastructure；前階段 verified 才能繼續。
+- API 寫入白名單只對已知 Router 的 deployments endpoint 增加明確 opt-in；
+  其他 Worker、Routes、D1 寫入、Queue、Cron 等仍拒絕。Router 候選 binding
+  必須仍是 PLATFORM → lilai-web-platform-production。
+- 保留 main-only／workflow_dispatch／production reviewer／concurrency、
+  同 SHA CI、infrastructure／版本漂移、Schema／Queue、Attribution、Google
+  Consent、Platform Secrets、Service Binding 與全部三類 release artifacts。
+- 回滾仍人工觸發。現代失敗 run 的 before＋results artifacts 提供已驗證
+  候選 ID／SHA／run／attempt 及 annotations；只接受該次合法的部分發布狀態。
+  更新 Router 後 Platform 尚未發布、Platform 已發布但 Backend 未完成均可
+  恢復。整合版目標順序 Platform → Backend → Router；legacy 目標為
+  Backend → Platform → Router，只恢復版本不同者。每步核對實際中間狀態，
+  最後核對三版本與既有 Smoke。新 Router 須與前／後 Platform 都相容。
+- 歷史 before artifacts 保留 Router 不變限制；歷史 verified 目標可搭配
+  目前可信的成功 verified 三版本紀錄恢復，不能據任意 Version ID 寫入。
+  外部 drift、不相符候選、缺失／過期 artifact 或不完整相容性證據均停止；
+  不新增自動回滾。Rollback 中斷後的非正常組合仍須另行核對可信狀態，
+  不把人工改版或任意部分復原視為正常發布。
+- 既有 Production validation 增加 `npx tsx scripts/check-december-departure.ts`，
+  不帶 ZIP 路徑、不提供 HTTP QA URL。只跑隔離 config／markup／asset 與 mock
+  Router 驗證，無真實表單、客戶資料或 Google 轉換。保留 Draft 不公開、
+  Active-only sender、archived CTA、canonical／SEO、獎額、原圖、公告與到期。
+  更新兩份既有 production 測試：false／true、upload／activation 失敗、
+  SHA／run／attempt、drift、部分失敗回滾、歷史 artifacts 與原安全斷言。
 
-### 一次確認清單：真正缺少的正式條款與公開文案
+### 已完成的正式公開文案
 
-檢索 repository 活動設定、現行活動頁與相關交接文件、Issue 最新內容及留言後，
-未找到以下缺件的完整已核准正式文字。現有品牌名、Email、LINE／Instagram
-是已存在的聯絡入口，不足以推定法律主辦公司或新增承諾。請由使用者一次
-提供／核准下表，無需重新決定人工營運方式、獎額、資格或抽獎待公布政策。
+已按本次使用者核准替換四個公開待補欄位並移除過時內部備註，沒有用
+CSS 隱藏缺件冒稱審核完成。Draft 仍有原草稿橫幅，Active／archived
+markup 不輸出 DRAFT／NEEDS_CONFIRMATION／待補／內部審閱標記。
 
-| 決策 | 現有位置／依據 | 一次需要的內容 |
+- PLAN：Excel 已完成，Email 人工交付、2 位各 NT$500、姓名／Email 每人一次。
+- TALK：前 20 位實際完成首次合格諮詢、按完成時間、每人 NT$155 一次、額滿停止；
+  YouTube 人工開通七天／觀看後回覆／資格核對；星巴克 2027 年 1 月 LINE 禮物人工派發。
+- GO 主標改為「12 月成功報名，抽全家禮物卡，總獎額 NT$3,000！」，
+  保留三人各 NT$1,000、截止前訂金與資料、不需先完成 PLAN／TALK。
+- 保留六段共用抽獎待公布公告與活動辦法的 IG 連結；得獎名單同樣走 IG，
+  時間另行公布，暱稱／去識別化呈現，不公開完整姓名或聯絡資訊，Email 個別通知。
+- FAQ 與活動辦法共用正取／備取通知後七日回覆規則及 LINE 禮物發送說明。
+  PLAN／GO 發送日期在通知與領獎聯繫時說明，不編造日期。
+- 禮券條件與期限依實際電子券／發行商；稅務及義務依適用法令；退款依
+  既有報名契約及法令，沒有加入扣款、額外違約金、強制返還或不利限制。
+- 個資必要用途依核准文字列出，保留原隱私政策連結；未改政策、欄位、
+  追蹤、資料用途或系統。CSS／圖片／字體／動畫／CTA 不重新設計。
+
+公司來源：本次唯讀查閱[現行隱私政策](https://lilaiireland.com/agreement/)，
+V2.1「一、營運主體」列明「築夢愛爾國際留遊學顧問」及統編 00853881；
+活動辦法以該中文營運名稱與「哩來愛爾蘭 Lilai Ireland」品牌呈現，並列
+使用者指定 Email／IG／LINE。這是正式政策的公開聲明，未取得登記／契約
+資料獨立核實，沒有把英文品牌或公開聲明當作已完成公司登記／法律查核。
+
+### 16 個 Launch Gate 最新狀態
+
+| Gate | 值 | 真實依據／尚缺證據 |
 | --- | --- | --- |
-| 正式主辦與聯絡 | `#terms` 主辦單位、FAQ q14 | 正式公司名稱；核准既有 Email／LINE／IG 是否作正式對外聯絡資訊 |
-| 得獎名單公告 | `#terms` 得獎通知方式、FAQ q15 | 抽獎資訊走 IG 已確認；得獎名單的公告安排／時間與去識別化呈現仍須核准，不能將抽獎日期待公布誤列為缺件 |
-| 備取回覆 | `#terms` 領獎期限、FAQ q3／q15 | 備取回覆期限起算、截止與逾期處理；現有正取通知後 7 日與 PLAN／GO 各 1 備取保留 |
-| 發獎及收件 | `#terms` 領獎方法、FAQ q10／q15 | PLAN／GO 發送安排、星巴克派發管道、必要 LINE 禮物收件資訊；星巴克 2027 年 1 月規則不變 |
-| 禮券條件／期限 | `#terms` 禮券使用與有效期限 | 核准實際券別使用條件及期限，不自行填日期 |
-| 稅務事項 | `#terms` 稅務與依法應遵守事項 | 可正式刊登的適用條文，由負責人／專業審核提供 |
-| 退款／取消／追回 | `#go` 內部備註 | 核准取消報名、訂金退款與已領禮券處理規則及公開文字 |
-| 個資告知 | `#talk`、`#terms` 個人資料使用、FAQ q2／q4 | 核准評估識別、聯繫、觀看 Gmail、抽獎／發獎收件資訊的活動使用說明；本票不改隱私政策 |
-| GO 先前承諾 | `#go` 內部備註、`#terms` 成功報名 | 三人各一張是否影響先前公開承諾的人工審核結論；不擅改總獎額主標或資格 |
+| officialLineUrlVerified | false | 未執行 LINE 實機帳號／App handoff 驗收 |
+| assessmentUrlVerified | false | CTA 已合併；未提供最終候選入口／既有服務驗收簽核 |
+| calculatorDeliveryConfirmed | true | 使用者確認 Excel 已完成、Email 人工交付 |
+| drawRulesAndWinnerCountsConfirmed | true | 使用者確認 PLAN 2×500、GO 3×1,000 及人工資格規則 |
+| drawDateAndNotificationConfirmed | true | 使用者確認日期待公布、IG 公告／名單、Email 個別通知 |
+| goSignupDefinitionConfirmed | true | 截止前訂金與資料、人工核對、不須 PLAN／TALK 已核准 |
+| consultEligibilityDefinitionConfirmed | true | 人工重播七天、觀看回覆／資格確認、前 20 位按完成排序已核准 |
+| privacyAndConsentReviewed | true | 使用者核准本活動必要個資用途告知並已刊入候選；不代表額外法律認證或變更 Consent |
+| organizerDetailsConfirmed | false | 已依正式隱私政策刊中文營運單位；尚缺實際登記／契約名稱佐證 |
+| voucherExpiryAndDeliveryConfirmed | true | 使用者核准實際券別期限原則、LINE 人工發送及各獎品通知安排 |
+| officialTermsPublished | false | 候選條款已補齊，但主體／契約及最終發布核准尚未完成；未宣稱已上線 |
+| productImageMatchesDeliveredFile | false | 未提供 Excel 檔與商品圖片／功能一致性實際驗收 |
+| youtubeReplayAccessTested | false | 人工方式已確認，未提供實際開通／撤權與承辦備援證據 |
+| backupWinnerAndDeliveryRulesConfirmed | true | 正取／備取各通知後七日、各 1 備取、收件與人工發獎已核准 |
+| refundAndPrizeRecoveryReviewed | false | 退款方向已核准；尚缺既有契約對取消後抽獎資格／贈品處理依據，未假稱法律審核 |
+| goPrizeChangeImpactReviewed | false | 現行獎額／主標已核准；尚缺先前公開承諾影響審核紀錄 |
 
-公開「待補」共四欄，均在 `#terms`：得獎通知方式、領獎期限與方法、
-禮券使用與有效期限、稅務與依法應遵守事項。不能只隱藏這些字樣來宣稱
-條款完整；需以核准內容替換。
+因此仍保留 `campaignStatus=draft`、`publishedAt=null`、
+`officialTermsApproved=false`，不改 getStatus()。沒有實際網站發布時間，
+不倒填、不預先標 active；新條款不等於所有實際驗收通過。
 
-其餘內部標記集中於：`#top` 草稿橫幅；`#plan` 交付備註；`#contact` LINE
-實機備註；`#talk` 交付／同意備註；`#go` GO 影響及退款備註；FAQ
-q2／q3／q4／q10／q11／q14／q15；`#terms` 的主辦、參加資格、PLAN、
-TALK、成功報名、通知、領獎、期限、個資與稅務；sticky 的內部保留區。
-這些原有 Draft-only 節點暫保留供審閱。交付方式及諮詢流程已確認，
-舊內部備註中的營運疑問不再視為重新決策／待開發需求；剩餘檔案圖片一致性、
-實際操作證據及完整條款核准如下表。正式版本必須沒有 DRAFT、
-NEEDS_CONFIRMATION、待補或內部標記；「抽獎日期待公布」必須保留。
+### 真正剩餘事項與最短上線操作
 
-### 16 個 Launch Gate：依據、待核准、待驗收
+只需補：登記／契約主體佐證；既有契約取消後抽獎資格／贈品處理依據；
+GO 先前承諾影響審核；LINE／assessment／Excel 圖片／YouTube 實際驗收證據；
+候選 CI／版面／GA4／Router 跨版本與回滾相容性驗收；最後條款／發布時間核准。
+不重問已核准的人工營運決策、不要求新增自動化。
 
-目前 config 的 16 個值全部仍是 false。下表將已確認的營運內容與正式
-Gate 簽核／驗收分開；本次沒有獲得逐項 Gate 核准紀錄，不能推定已通過。
+1. ChatGPT 獨立 Review 與 GitHub Actions 驗證；補齊上述真實證據。
+2. 人工最終核准後，只更新具依據的剩餘 Gate、正式條款核准與實際
+   publishedAt（含時區）、active；再 Review／CI／feature→develop→main。
+3. 同一 main SHA 通過 Production validation 與 Signup CI；確認
+   SITE_DEPLOYMENT_ENV／EVENT_DEPLOYMENT_ENV=production、EVENTS_INCLUDE_DRAFTS=false，
+   原有 Secrets／Consent／Attribution markers 不變。
+4. 另行授權實際部署，由有權人員手動 Production Deploy：mode=release、
+   include_router=true；實際審核新 Router／目前 Platform 及回滾相鄰版本、
+   Schema／Queue 相容性後才勾 compatibility_approved=true，通過 production reviewer。
+   Preflight 不符停止，不改 Routes／Secrets／資料或其他資源修復。
+5. 保存 production-evidence／results／verified、三 Version IDs，執行授權的
+   URL／SEO／Top Strip／CTA／快取／到期驗收。失敗用該 run 的 before
+   或可信成功 run 的 verified 進行受保護 Production Rollback，確認相容性。
 
-| Gate | 已有明確依據 | 尚待事項／分類；本次 flag |
-| --- | --- | --- |
-| officialLineUrlVerified | 既有官方 LINE URL，PR #112 已接 CTA | 技術：帳號身份／手機 App handoff 證據；false |
-| assessmentUrlVerified | 既有 consult URL 與已合併 CTA 接線 | 技術：發布候選版入口／既有服務驗收，不提交正式表單；false |
-| calculatorDeliveryConfirmed | 本次明確確認 Excel 完成、Email 人工交付 | 營運決策已確認；待最終 Gate 簽核，無需開發寄送功能；false |
-| drawRulesAndWinnerCountsConfirmed | 本次確認 PLAN 2×500、GO 3×1,000、人工資格規則 | 營運核心規則已確認；完整條款／備取安排另見下項，待 Gate 簽核；false |
-| drawDateAndNotificationConfirmed | 日期待公布、IG 公告、Email 得獎通知明確確認 | 此營運決策已確認，日期未定不是 blocker；待 Gate 簽核，得獎名單安排另待核准；false |
-| goSignupDefinitionConfirmed | 截止前訂金＋完整學校資料、人工核對、不須 PLAN／TALK | 營運定義已確認，待 Gate 簽核；false |
-| consultEligibilityDefinitionConfirmed | 重播觀看後回覆、人工資格確認提供預約、前 20 位按完成排序 | 營運流程已確認，待完整正式文案及 Gate 簽核；false |
-| privacyAndConsentReviewed | 現有政策入口／Consent 保留 | 人工：活動個資使用審核／正式文字；false |
-| organizerDetailsConfirmed | 品牌名及既有聯絡入口 | 人工：正式主辦公司／對外聯絡資訊核准；false |
-| voucherExpiryAndDeliveryConfirmed | 星巴克 2027 年 1 月派發已確認，既有 LINE 禮物說明 | 人工：券別期限／使用條件、PLAN／GO 發獎、收件與星巴克管道；false |
-| officialTermsPublished | 既有活動辦法結構與本次公告文案 | 人工：四個公開待補及其他條款核准、正式文字刊登證據；false |
-| productImageMatchesDeliveredFile | 商品圖片已存在、Excel 完成 | 實際驗收：交付檔與圖片／功能一致性證據；false |
-| youtubeReplayAccessTested | 七天人工開通／撤權方式已確認 | 實際操作驗收：指定帳號可看／撤權與承辦備援證據，非軟體開發；false |
-| backupWinnerAndDeliveryRulesConfirmed | 現有正取 7 日回覆、PLAN／GO 各 1 備取 | 人工：備取期限、LINE 收件／發獎細則正式核准；false |
-| refundAndPrizeRecoveryReviewed | 原 Draft 內部備註保留 | 人工：取消／退款／贈品追回正式審核；false |
-| goPrizeChangeImpactReviewed | 現規則三人各 NT$1,000 已確認 | 人工：先前對外承諾影響審核證據；false |
+PR #113 的 Router／截止／Top Strip／SEO 實作保留：台灣 2027/01/01 00:00:00
+（UTC 2026/12/31 16:00:00）兩活動 URL 302 回首頁，no-store／query／slash
+防護不變，Index 仍 200／noindex/follow，兩份 sitemap 不列 Index／本活動。
+Top Strip 到期恢復「馬上填寫免費出發評估！」與 `/consult`，無站內 UTM。
+抽獎待公布不延長頁面效期，後續看 IG；不改 WordPress。
 
-### 發布設定與既有測試準備
+### 未執行與已知限制
 
-`campaignStatus=draft`、`publishedAt=null`、`officialTermsApproved=false`
-及全部 Gate 原值保留。本票為準備 PR，尚未核准的條款／Gate 不寫 true。
-取得相應核准後，才在既有 config 設 active、正式條款 true、逐項核准 Gate，
-以實際核准的網站發布時間填 publishedAt（含時區，不倒填 12/1；不能用未來
-時間假裝已上線，發布仍須在既有有效期間內）。不改 getStatus 保護。
+依指示未執行本地測試、Build、Lint、Typecheck、瀏覽器或額外 QA，未操作
+Cloudflare／部署／Routes／Secrets。新增與更新的驗收交 GitHub Actions；
+不宣稱任何新增安全流程、實際操作或 CI 已通過。Company 來源查閱不是登記查核。
+需驗收 1440／768／390／375／320px 新條款字形／換行／overflow、focus-visible、
+FAQ／sticky／Cookie 互動、console／hydration、GA4 原有行為及午夜 cache。
+版本／artifacts 過期或遺失時會停止恢復，不能猜 Version ID；相容性仍須
+針對實際線上版本簽核。沒有新 Worker／workflow／套件／功能或自動回滾，
+未變更 GA4／Ads／Attribution／Consent／ACK、GAS／DB／CRM／Email／政策／廣告，
+未合併、未勾未驗收 checklist、未關閉 Issue。完成後停止等待獨立 Review。
 
-`scripts/check-december-departure.ts` 現階段仍保留 Draft 的固定設定、16 個
-false Gate、production 404、內部標記與 source config equality 斷言。
-正式設定獲准後才同步作最小狀態分支：保留 Draft case／production 404；
-增加合法 active 的 production 200、alias／canonical、noindex/follow、
-不在 sitemap、無內部標記／公開待補；到期改由 Router 302 case 驗證，
-不得因執行日期跨過截止而誤要求 404。原始 config equality 只對合法核准的
-發布欄位列明差異，其餘來源規則／資產相等仍保留。正式「抽獎日期待公布」
-不列入內部標記 regex。本次未寫入正式值，因此不預先改寫整套狀態測試。
-
-### 最短安全發布流程與具體阻礙（僅交接，不執行）
-
-依據現行 `.github/workflows/production-deploy.yml`、
-`scripts/production/release.mjs` 及 [統一正式發布文件](unified-production-release.md)。
-較舊 `production-release-checklist.md` 的 private deployment／route cutover
-描述不取代現行 workflow；目前 `production-private-deploy.yml` 只有 validation，
-不能當作可部署 Router 的手動入口。
-
-**阻礙：現行 Production Deploy 只部署 Platform／Signup Backend，保留 Router
-版本；verify 要求 Router 不變，Production Rollback 也以 Router 不變為前提。**
-因此不能宣稱目前流程已能將 PR #113 的 Router 到期防護與前端一起發布。
-目前線上 Router 版本是否已含該邏輯未盤點，不能把 merge 當作部署證據。
-最小解決方案是另行批准既有 Router 的同 SHA 版本發布、候選驗證、
-Version ID 快照與對應回滾／baseline 銜接，使現有 release／rollback 不因
-Router drift 失敗；不新增 Worker、不更動 Routes／Secrets。本票只記錄，
-不修改 CI/CD 或繞過 drift 檢查。未解決或未取得同版線上證據前不可正式發布。
-
-1. 使用者一次核准本節條款／文案、逐項 Gate 證據、實際發布時間及上述 Router
-   發布／回滾方案；將核准的文字／設定與相應既有測試最小修正納入候選版本。
-2. ChatGPT 獨立 Review，GitHub Actions 驗證；人工審核 feature → develop，
-   再以既有 release PR develop → main。合併不等於 Production 部署。
-3. 確認同一 main SHA 通過 `Production validation` 與 `signup-backend.yml`，
-   使用 `SITE_DEPLOYMENT_ENV=production`、`EVENT_DEPLOYMENT_ENV=production`、
-   `EVENTS_INCLUDE_DRAFTS=false`；保留既有 consent／attribution release markers
-   與 Secrets，不變更其值。確認候選含活動／Top Strip 的 JS／CSS／圖片資源，
-   `lilai-web-platform-production` 與既有 `lilai-web-platform-router` 皆含同版變更。
-4. 記錄授權窗口、前次 verified artifacts 與 Platform／Backend／Router 的精確
-   Version IDs；Router 方案獲准後按其既有資源發布程序處理，不改 Routes。
-   再由有權限人員在 main 手動 Production Deploy（一般 mode=release）、
-   確認相鄰版本相容並通過 production environment reviewer。首次切換才使用
-   first-cutover，不依歷史文件自行選錯模式。候選／順序須符合已核准 Router 方案。
-5. 獲授權的獨立驗收涵蓋活動 200／alias、canonical／OG、noindex/follow、兩份
-   sitemap 排除、Index 200、Top Strip 及午夜 Router 302／快取；保留
-   production-evidence／production-results／production-verified。
-6. 回滾沿用 Production Rollback，source_run_id 指失敗 run、target=before，
-   或成功 run 的 verified，人工確認相容性及 production approval；回復
-   Platform／Backend 版本，不回復資料。Router 必須按獲准方案恢復／保持與
-   artifact 一致後才能使用現有回滾，不能直接跳過 Router drift 檢查。
-
-活動自動下架仍是台灣 2027/01/01 00:00:00＝UTC 2026/12/31 16:00:00，
-兩活動網址 302 回首頁，Index 不下架；抽獎待公布不延長頁面有效期，
-後續公告留在 IG。Top Strip 只涵蓋 Next 共用 Layout，到期恢復常態 `/consult`。
-
-### 尚未驗收與執行邊界
-
-未執行本地測試、Build、Lint、Typecheck、瀏覽器、remote smoke 或額外 QA。
-現有 workflows／package.json 未直接呼叫 `check-december-departure.ts`；
-本票未改 CI/CD。新增文案斷言不等於既有 Actions 會自動執行該腳本，
-需由獨立審核安排在核准的 CI／驗收環境執行；不以其他 CI 通過代替此證據。
-GitHub Actions／ChatGPT 尚需驗收公告一致性、七處新分頁連結、字形、
-1440／768／390／375／320px 換行／溢出、focus-visible、FAQ／sticky／Cookie
-互動、console／hydration、發布狀態／兩路徑／sitemap／到期與 cache。
-沒有新依賴、Worker、功能或追蹤；未操作 Cloudflare、Routes、Secrets、
-Production／廣告，未合併 PR、未勾選未驗收 Ticket、未關閉 Issue。
 
 ## Ticket 03 final handoff (supersedes earlier expiry/operations notes)
 

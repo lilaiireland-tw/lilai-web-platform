@@ -8,6 +8,40 @@ import { spawnSync } from "node:child_process";
 export const baseline = JSON.parse(readFileSync("cloudflare/production-baseline.json", "utf8"));
 export const platformConfig = "cloudflare/production-platform.jsonc";
 export const backendConfig = "cloudflare/signup-backend/wrangler.jsonc";
+export const routerConfig = "cloudflare/production-router.jsonc";
+export const releaseStages = includeRouter => [
+  ...(includeRouter ? [[baseline.router, "router", routerConfig]] : []),
+  [baseline.platform, "platform", platformConfig], [baseline.backend, "backend", backendConfig],
+];
+export function assertCandidate(record, identity) {
+  assert(record && identity, "Missing release candidate/identity");
+  assert.match(identity.commit ?? "", /^[a-f0-9]{40}$/i);
+  assert.match(identity.runId ?? "", /^\d+$/);
+  assert.match(identity.attempt ?? "", /^[1-9]\d*$/);
+  for (const key of ["commit", "runId", "attempt"]) assert.equal(record[key], identity[key], `Candidate ${key} mismatch`);
+  assert.match(record.version ?? "", /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i);
+}
+export function assertWorkerVersions(actual, expected) {
+  for (const name of [baseline.router, baseline.platform, baseline.backend]) {
+    assert.equal(actual.workers[name].version, expected.workers[name].version, `${name}: external deployment drift`);
+  }
+}
+export function assertReleaseProgress(current, before, candidates) {
+  assert.equal(typeof before.release.includeRouter, "boolean", "Missing Router release policy");
+  let predecessorRestored = false;
+  for (const [name, file] of releaseStages(before.release.includeRouter)) {
+    const record = candidates[file];
+    if (record) assertCandidate(record, before.release);
+    const original = before.workers[name].version;
+    const actual = current.workers[name].version;
+    if (actual === original) predecessorRestored = true;
+    else {
+      assert(!predecessorRestored, "Release versions are not an ordered partial deployment");
+      assert.equal(actual, record?.version, `${name}: unknown release version`);
+    }
+  }
+  if (!before.release.includeRouter) assert.equal(current.workers[baseline.router].version, before.workers[baseline.router].version, "Router drift: separate review required");
+}
 export const backend = JSON.parse(readFileSync(backendConfig, "utf8").replace(/^\/\/.*$/gm, ""));
 export const production = backend.env.production;
 export const root = `accounts/${baseline.account_id}`;
@@ -32,7 +66,12 @@ export function save(file, value) {
 export function run(args, env = {}) {
   const upload = args[0] === "versions" && args[1] === "upload";
   const observerFile = env.WRANGLER_OUTPUT_FILE_PATH + ".session.ndjson";
-  const name = args[args.indexOf("--config") + 1] === platformConfig ? baseline.platform : baseline.backend;
+  const config = args[args.indexOf("--config") + 1];
+  const name = releaseStages(true).find(stage => stage[2] === config)?.[0];
+  if (upload) {
+    assert(name, "Unknown production upload config");
+    if (name === baseline.router) assert.equal(process.env.INCLUDE_ROUTER, "true", "Router upload was not requested");
+  }
   if (upload) writeFileSync(observerFile, "", { mode: 0o600 });
   const result = spawnSync(process.execPath, [
     ...(upload ? ["--import", pathToFileURL(resolve("scripts/production/upload-observer.mjs")).href] : []),
@@ -78,10 +117,10 @@ export function assertCiRun(run, sha, workflow) {
   assert.equal(run.status, "completed", `${workflow}: CI is not complete`);
   assert.equal(run.conclusion, "success", `${workflow}: CI must pass before release`);
 }
-export async function api(path, body) {
+export async function api(path, body, { includeRouter = false } = {}) {
   assert(process.env.CLOUDFLARE_API_TOKEN, "Cloudflare token required");
   // The only write allowed here is a Worker version activation; D1 is SELECT-only.
-  if (body) assert([baseline.platform, baseline.backend].some(name => path === `${scriptPath(name)}/deployments`) ||
+  if (body) assert([baseline.platform, baseline.backend, ...(includeRouter ? [baseline.router] : [])].some(name => path === `${scriptPath(name)}/deployments`) ||
     (path === `${root}/d1/database/${baseline.database_id}/query` &&
       body.sql === "SELECT id, name, applied_at FROM d1_migrations ORDER BY id"), "Forbidden API mutation");
   const response = await fetch(`https://api.cloudflare.com/client/v4/${path}`, {
@@ -115,6 +154,14 @@ export function assertMigrations(history, hashes) {
   assert.deepEqual(hashes, baseline.migration_hashes, "Migration added/edited: release cannot apply schema changes");
 }
 export function assertConfigs() {
+  const router = read(routerConfig);
+  assert.equal(router.name, baseline.router);
+  assert.equal(router.account_id, baseline.account_id);
+  assert.equal(router.main, "production-router-worker.ts");
+  assert.deepEqual(router.services, [{ binding: "PLATFORM", service: baseline.platform }]);
+  assert.deepEqual(router.routes ?? [], []);
+  assert.equal(router.workers_dev, false);
+  assert.equal(router.preview_urls, false);
   const platform = read(platformConfig);
   assert.equal(platform.name, baseline.platform);
   assert.equal(platform.account_id, baseline.account_id);
