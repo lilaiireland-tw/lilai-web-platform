@@ -65,3 +65,7 @@ export const departureConfig = {
     "[class*='layout_topStrip']"
   ]
 } as const;
+
+// Inclusive final second in Asia/Taipei; shared by build, Router and Top Strip.
+export const departureEndAt = `${departureConfig.endDate}T23:59:59+08:00`;
+export const departureExpiresAt = Date.parse(departureEndAt) + 1000;

@@ -1,16 +1,16 @@
 import type { EventContent } from "../../lib/events/event-types";
-import { departureConfig } from "./december-departure-config";
+import { departureConfig, departureEndAt, departureExpiresAt } from "./december-departure-config";
 
 const title = "哩來 12 月出發應援計畫";
 const description = "想去愛爾蘭，卻還在煩惱預算、選校與出發準備？這個 12 月，哩來學長姐團隊準備了三份出發應援，陪你把計畫往前推進一點。";
-const endAt = `${departureConfig.endDate}T23:59:59+08:00`;
+const endAt = departureEndAt;
 
-function getStatus(status: EventContent["status"]): EventContent["status"] {
+export function getStatus(status: EventContent["status"] = departureConfig.campaignStatus): EventContent["status"] {
   const publishedAt = Date.parse(departureConfig.publishedAt ?? "");
-  if (status === "draft" || !Number.isFinite(publishedAt) || publishedAt > Date.now() ||
+  if (status === "draft" || !Number.isFinite(departureExpiresAt) ||
+      !Number.isFinite(publishedAt) || publishedAt >= departureExpiresAt || publishedAt > Date.now() ||
       !departureConfig.officialTermsApproved || !Object.values(departureConfig.launchGate).every(Boolean)) return "draft";
-  // shortcut: inclusive endAt is checked at build time; rebuild/deploy at expiry, add runtime expiry only if required.
-  return status === "archived" || Date.now() >= Date.parse(endAt) + 1000 ? "archived" : "active";
+  return status === "archived" || Date.now() >= departureExpiresAt ? "archived" : "active";
 }
 
 export const decemberDepartureEvent: EventContent = {
