@@ -29,6 +29,12 @@ export function assertWorkerVersions(actual, expected) {
 export function assertReleaseProgress(current, before, candidates) {
   assert.equal(typeof before.release.includeRouter, "boolean", "Missing Router release policy");
   const stages = releaseStages(before.release.includeRouter);
+  if (!before.release.includeRouter) assert.equal(current.workers[baseline.router].version, before.workers[baseline.router].version, "Router drift: separate review required");
+  for (const [name, file] of stages) {
+    const record = candidates[file];
+    if (record) assertCandidate(record, before.release);
+    assert([before.workers[name].version, record?.version].includes(current.workers[name].version), `${name}: unknown release version`);
+  }
   const states = [structuredClone(before)];
   for (const [name, file] of stages) {
     const record = candidates[file];
@@ -50,7 +56,6 @@ export function assertReleaseProgress(current, before, candidates) {
   }
   assert(states.some(state => [baseline.router, baseline.platform, baseline.backend].every(name =>
     current.workers[name].version === state.workers[name].version)), "Versions are not reachable through the recorded release/rollback order");
-  if (!before.release.includeRouter) assert.equal(current.workers[baseline.router].version, before.workers[baseline.router].version, "Router drift: separate review required");
 }
 export const backend = JSON.parse(readFileSync(backendConfig, "utf8").replace(/^\/\/.*$/gm, ""));
 export const production = backend.env.production;
