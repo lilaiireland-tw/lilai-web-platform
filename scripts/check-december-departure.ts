@@ -121,7 +121,7 @@ async function main() {
     assert.equal(markup.includes("DRAFT"), status === "draft");
     assert(!/NEEDS_CONFIRMATION|待補|內部審閱版/.test(status === "draft" ? markup.replace(/<div[^>]*data-ldc-draft-only[\s\S]*?<\/div>/, "") : markup));
     for (const anchor of markup.match(/<a\b[^>]*data-track="[^"]+"[^>]*>/g) ?? []) {
-      assert.equal(anchor.includes('href="'), status !== "archived");
+      assert.equal(/\s+href="[^"]*"/.test(anchor), status !== "archived");
       assert.equal(anchor.includes('aria-disabled="true"'), status === "archived");
     }
   }

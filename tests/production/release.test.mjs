@@ -177,7 +177,13 @@ test("Router opt-in progress accepts only this release's ordered candidates and 
   assertReleaseProgress(unchanged, unchanged, {});
   assert.throws(() => assertReleaseProgress(current, unchanged, candidates), /Router drift/);
   const missingPredecessor = structuredClone(before); missingPredecessor.workers[baseline.platform].version = candidates.platform.version;
-  assert.throws(() => assertReleaseProgress(missingPredecessor, before, candidates), /ordered partial deployment/);
+  assert.throws(() => assertReleaseProgress(missingPredecessor, before, candidates), /not reachable/);
+  const interruptedRollback = structuredClone(current);
+  interruptedRollback.workers[baseline.platform].version = before.workers[baseline.platform].version;
+  assert.doesNotThrow(() => assertReleaseProgress(interruptedRollback, before, candidates));
+  const impossibleRollback = structuredClone(interruptedRollback);
+  impossibleRollback.workers[baseline.router].version = before.workers[baseline.router].version;
+  assert.throws(() => assertReleaseProgress(impossibleRollback, before, candidates), /not reachable/);
 });
 
 test("Router activation is opt-in and does not widen other API mutations", async () => {

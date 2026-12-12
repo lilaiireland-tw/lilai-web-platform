@@ -28,18 +28,28 @@ export function assertWorkerVersions(actual, expected) {
 }
 export function assertReleaseProgress(current, before, candidates) {
   assert.equal(typeof before.release.includeRouter, "boolean", "Missing Router release policy");
-  let predecessorRestored = false;
-  for (const [name, file] of releaseStages(before.release.includeRouter)) {
+  const stages = releaseStages(before.release.includeRouter);
+  const states = [structuredClone(before)];
+  for (const [name, file] of stages) {
     const record = candidates[file];
-    if (record) assertCandidate(record, before.release);
-    const original = before.workers[name].version;
-    const actual = current.workers[name].version;
-    if (actual === original) predecessorRestored = true;
-    else {
-      assert(!predecessorRestored, "Release versions are not an ordered partial deployment");
-      assert.equal(actual, record?.version, `${name}: unknown release version`);
+    if (!record) break;
+    assertCandidate(record, before.release);
+    const deployed = structuredClone(states.at(-1));
+    deployed.workers[name].version = record.version;
+    states.push(deployed);
+  }
+  const rollbackOrder = [...(before.legacy ? [baseline.backend, baseline.platform] : [baseline.platform, baseline.backend]),
+    ...(before.release.includeRouter ? [baseline.router] : [])];
+  for (const forwardState of [...states]) {
+    let restored = structuredClone(forwardState);
+    for (const name of rollbackOrder) {
+      if (restored.workers[name].version === before.workers[name].version) continue;
+      restored.workers[name].version = before.workers[name].version;
+      states.push(structuredClone(restored));
     }
   }
+  assert(states.some(state => [baseline.router, baseline.platform, baseline.backend].every(name =>
+    current.workers[name].version === state.workers[name].version)), "Versions are not reachable through the recorded release/rollback order");
   if (!before.release.includeRouter) assert.equal(current.workers[baseline.router].version, before.workers[baseline.router].version, "Router drift: separate review required");
 }
 export const backend = JSON.parse(readFileSync(backendConfig, "utf8").replace(/^\/\/.*$/gm, ""));
