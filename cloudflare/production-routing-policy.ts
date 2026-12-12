@@ -46,6 +46,9 @@ export function productionRouteOwner(input: string | URL): ProductionRouteOwner 
   if (url.hostname !== PRODUCTION_HOSTNAME) return "wordpress";
   if (isSignupPath(url.pathname)) return "signup";
   if (isConsultApiPath(url.pathname)) return "platform";
+  // Reserve both campaign URLs even for WordPress query endpoints: drafts must never fall back.
+  if (url.pathname === "/december-departure-2026" || url.pathname === "/december-departure-2026/" ||
+      url.pathname === "/events/december-departure-2026" || url.pathname === "/events/december-departure-2026/") return "platform";
   if (hasWordPressQueryEndpoint(url)) return "wordpress";
   if (url.pathname === "/events-sitemap.xml") return "platform";
   if (
