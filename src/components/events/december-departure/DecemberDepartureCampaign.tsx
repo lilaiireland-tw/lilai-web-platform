@@ -1,10 +1,11 @@
 import { departureConfig } from "@/content/events/december-departure-config";
+import type { EventContent } from "@/lib/events/event-types";
 import { DecemberDepartureInteractions } from "./DecemberDepartureInteractions";
 import "./december-departure.css";
 import "./december-departure-fonts.css";
 
-export function DecemberDepartureCampaign() {
-  return <DecemberDepartureInteractions>
+export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
+  return <DecemberDepartureInteractions event={event}>
 <div id="lilai-dc2026" className="ldc alignfull" lang="zh-Hant" data-ldc-root data-ldc-state="draft" data-ldc-server-state="draft" data-ldc-locked-amounts="plan:500,planWinners:2,talk:155,talkQuota:20,go:3000,goWinners:3,goPerWinner:1000" data-ldc-version="1.5.0">
 
 
