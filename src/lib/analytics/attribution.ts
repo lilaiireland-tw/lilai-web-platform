@@ -84,12 +84,20 @@ export function getAttributionTracker() {
 }
 export function captureAttributionEntry(tracker = getAttributionTracker()) {
   const url = new URL(window.location.href);
+  const entryUrl = url.href.split("#", 1)[0];
   // Native hash/back navigation can create state without our marker; the same document is not a new arrival.
-  const sameEntry = lastEntry?.handled &&
-    lastEntry.url.origin === url.origin && lastEntry.url.pathname === url.pathname && lastEntry.url.search === url.search;
-  const handled = tracker.capture(url, !!window.history.state?.lilaiAttributionHandled || !!sameEntry);
-  if (handled) window.history.replaceState({ ...window.history.state, lilaiAttributionHandled: true }, "");
+  const sameEntry = lastEntry?.handled && lastEntry.url.href.split("#", 1)[0] === entryUrl;
+  const stateHandled = window.history.state?.lilaiAttributionHandled &&
+    (window.history.state.lilaiAttributionUrl === entryUrl || (!lastEntry && !window.history.state.lilaiAttributionUrl));
+  const handled = tracker.capture(url, !!stateHandled || !!sameEntry);
+  if (handled) window.history.replaceState({ ...window.history.state, lilaiAttributionHandled: true, lilaiAttributionUrl: entryUrl }, "");
   lastEntry = { url, handled };
+}
+export function syncAttributionEntryUrl() {
+  if (!lastEntry) return;
+  const url = new URL(window.location.href);
+  lastEntry = { ...lastEntry, url };
+  if (lastEntry.handled) window.history.replaceState({ ...window.history.state, lilaiAttributionHandled: true, lilaiAttributionUrl: url.href.split("#", 1)[0] }, "");
 }
 export function startAttributionCapture(tracker = getAttributionTracker()) {
   const sync = () => captureAttributionEntry(tracker);
