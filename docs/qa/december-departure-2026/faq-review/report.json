@@ -1,0 +1,838 @@
+[
+  {
+    "width": 1440,
+    "approvedFaqAdjustments": {
+      "referenceCss": "#faq>.ldc-wrap{max-width:900px}#faq .ldc-sechead{align-items:center;text-align:center}#faq .ldc-faq{margin-inline:auto;text-align:left}",
+      "motion": "300ms ease-in-out panel and original plus/minus icon; reduced motion is instant"
+    },
+    "faqLayout": {
+      "width": 900,
+      "left": 270,
+      "right": 270,
+      "listCenter": 720,
+      "headingCenter": 720,
+      "headingAlign": "center",
+      "questionAlign": "left"
+    },
+    "faqMotion": [
+      {
+        "id": "ldc-faq-q5",
+        "direction": "open",
+        "fullHeight": 83.375,
+        "midpointHeight": 41.6875,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q5",
+        "direction": "close",
+        "fullHeight": 83.375,
+        "midpointHeight": 41.6875,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q4",
+        "direction": "open",
+        "fullHeight": 147.859,
+        "midpointHeight": 73.921875,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q4",
+        "direction": "close",
+        "fullHeight": 147.859,
+        "midpointHeight": 73.921875,
+        "iconVertical": 6
+      }
+    ],
+    "sections": [
+      {
+        "id": "top",
+        "sourceHeight": 860.375,
+        "actualHeight": 860.375
+      },
+      {
+        "id": "rewards",
+        "sourceHeight": 990.6875,
+        "actualHeight": 990.6875
+      },
+      {
+        "id": "plan",
+        "sourceHeight": 1164.171875,
+        "actualHeight": 1164.171875
+      },
+      {
+        "id": "contact",
+        "sourceHeight": 789.296875,
+        "actualHeight": 789.296875
+      },
+      {
+        "id": "talk",
+        "sourceHeight": 1327.46875,
+        "actualHeight": 1327.46875
+      },
+      {
+        "id": "go",
+        "sourceHeight": 782.265625,
+        "actualHeight": 782.265625
+      },
+      {
+        "id": "why",
+        "sourceHeight": 735.34375,
+        "actualHeight": 735.34375
+      },
+      {
+        "id": "join",
+        "sourceHeight": 830.8125,
+        "actualHeight": 830.8125
+      },
+      {
+        "id": "faq",
+        "sourceHeight": 995.5,
+        "actualHeight": 995.5
+      },
+      {
+        "id": "terms",
+        "sourceHeight": 1518.90625,
+        "actualHeight": 1518.90625
+      },
+      {
+        "id": "final",
+        "sourceHeight": 564.84375,
+        "actualHeight": 564.84375
+      }
+    ],
+    "comparedNodes": 439,
+    "heroDifferentPixels": 0.00009598012646793134,
+    "overflow": false,
+    "errors": [],
+    "external": [],
+    "differences": []
+  },
+  {
+    "width": 1000,
+    "approvedFaqAdjustments": {
+      "referenceCss": "#faq>.ldc-wrap{max-width:900px}#faq .ldc-sechead{align-items:center;text-align:center}#faq .ldc-faq{margin-inline:auto;text-align:left}",
+      "motion": "300ms ease-in-out panel and original plus/minus icon; reduced motion is instant"
+    },
+    "faqLayout": {
+      "width": 900,
+      "left": 50,
+      "right": 50,
+      "listCenter": 500,
+      "headingCenter": 500,
+      "headingAlign": "center",
+      "questionAlign": "left"
+    },
+    "faqMotion": null,
+    "sections": [
+      {
+        "id": "top",
+        "sourceHeight": 1310.171875,
+        "actualHeight": 1310.171875
+      },
+      {
+        "id": "rewards",
+        "sourceHeight": 1256.6875,
+        "actualHeight": 1256.6875
+      },
+      {
+        "id": "plan",
+        "sourceHeight": 1787.609375,
+        "actualHeight": 1787.609375
+      },
+      {
+        "id": "contact",
+        "sourceHeight": 1019.984375,
+        "actualHeight": 1019.984375
+      },
+      {
+        "id": "talk",
+        "sourceHeight": 2248.65625,
+        "actualHeight": 2248.65625
+      },
+      {
+        "id": "go",
+        "sourceHeight": 1061.203125,
+        "actualHeight": 1061.203125
+      },
+      {
+        "id": "why",
+        "sourceHeight": 1399.34375,
+        "actualHeight": 1399.34375
+      },
+      {
+        "id": "join",
+        "sourceHeight": 1213.65625,
+        "actualHeight": 1213.65625
+      },
+      {
+        "id": "faq",
+        "sourceHeight": 959.5,
+        "actualHeight": 959.5
+      },
+      {
+        "id": "terms",
+        "sourceHeight": 1535.59375,
+        "actualHeight": 1535.59375
+      },
+      {
+        "id": "final",
+        "sourceHeight": 564.84375,
+        "actualHeight": 564.84375
+      }
+    ],
+    "comparedNodes": 439,
+    "heroDifferentPixels": 0.00009610983981693364,
+    "overflow": false,
+    "errors": [],
+    "external": [],
+    "differences": []
+  },
+  {
+    "width": 768,
+    "approvedFaqAdjustments": {
+      "referenceCss": "#faq>.ldc-wrap{max-width:900px}#faq .ldc-sechead{align-items:center;text-align:center}#faq .ldc-faq{margin-inline:auto;text-align:left}",
+      "motion": "300ms ease-in-out panel and original plus/minus icon; reduced motion is instant"
+    },
+    "faqLayout": {
+      "width": 728,
+      "left": 20,
+      "right": 20,
+      "listCenter": 384,
+      "headingCenter": 384,
+      "headingAlign": "center",
+      "questionAlign": "left"
+    },
+    "faqMotion": [
+      {
+        "id": "ldc-faq-q5",
+        "direction": "open",
+        "fullHeight": 83.375,
+        "midpointHeight": 41.6875,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q5",
+        "direction": "close",
+        "fullHeight": 83.375,
+        "midpointHeight": 41.6875,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q4",
+        "direction": "open",
+        "fullHeight": 147.859,
+        "midpointHeight": 73.921875,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q4",
+        "direction": "close",
+        "fullHeight": 147.859,
+        "midpointHeight": 73.921875,
+        "iconVertical": 6
+      }
+    ],
+    "sections": [
+      {
+        "id": "top",
+        "sourceHeight": 1310.171875,
+        "actualHeight": 1310.171875
+      },
+      {
+        "id": "rewards",
+        "sourceHeight": 1360.5625,
+        "actualHeight": 1360.5625
+      },
+      {
+        "id": "plan",
+        "sourceHeight": 1796.265625,
+        "actualHeight": 1796.265625
+      },
+      {
+        "id": "contact",
+        "sourceHeight": 1074.5,
+        "actualHeight": 1074.5
+      },
+      {
+        "id": "talk",
+        "sourceHeight": 2176.140625,
+        "actualHeight": 2176.140625
+      },
+      {
+        "id": "go",
+        "sourceHeight": 1061.203125,
+        "actualHeight": 1061.203125
+      },
+      {
+        "id": "why",
+        "sourceHeight": 1399.34375,
+        "actualHeight": 1399.34375
+      },
+      {
+        "id": "join",
+        "sourceHeight": 1213.65625,
+        "actualHeight": 1213.65625
+      },
+      {
+        "id": "faq",
+        "sourceHeight": 959.5,
+        "actualHeight": 959.5
+      },
+      {
+        "id": "terms",
+        "sourceHeight": 1763.140625,
+        "actualHeight": 1763.140625
+      },
+      {
+        "id": "final",
+        "sourceHeight": 564.84375,
+        "actualHeight": 564.84375
+      }
+    ],
+    "comparedNodes": 439,
+    "heroDifferentPixels": 0.00015295258072718027,
+    "overflow": false,
+    "errors": [],
+    "external": [],
+    "differences": []
+  },
+  {
+    "width": 760,
+    "approvedFaqAdjustments": {
+      "referenceCss": "#faq>.ldc-wrap{max-width:900px}#faq .ldc-sechead{align-items:center;text-align:center}#faq .ldc-faq{margin-inline:auto;text-align:left}",
+      "motion": "300ms ease-in-out panel and original plus/minus icon; reduced motion is instant"
+    },
+    "faqLayout": {
+      "width": 724,
+      "left": 18,
+      "right": 18,
+      "listCenter": 380,
+      "headingCenter": 380,
+      "headingAlign": "center",
+      "questionAlign": "left"
+    },
+    "faqMotion": null,
+    "sections": [
+      {
+        "id": "top",
+        "sourceHeight": 1235.984375,
+        "actualHeight": 1235.984375
+      },
+      {
+        "id": "rewards",
+        "sourceHeight": 1781.734375,
+        "actualHeight": 1781.734375
+      },
+      {
+        "id": "plan",
+        "sourceHeight": 1859.828125,
+        "actualHeight": 1859.828125
+      },
+      {
+        "id": "contact",
+        "sourceHeight": 1044.109375,
+        "actualHeight": 1044.109375
+      },
+      {
+        "id": "talk",
+        "sourceHeight": 2062.71875,
+        "actualHeight": 2062.71875
+      },
+      {
+        "id": "go",
+        "sourceHeight": 961.5,
+        "actualHeight": 961.5
+      },
+      {
+        "id": "why",
+        "sourceHeight": 1402.65625,
+        "actualHeight": 1402.65625
+      },
+      {
+        "id": "join",
+        "sourceHeight": 1143,
+        "actualHeight": 1143
+      },
+      {
+        "id": "faq",
+        "sourceHeight": 835.34375,
+        "actualHeight": 835.34375
+      },
+      {
+        "id": "terms",
+        "sourceHeight": 2075.609375,
+        "actualHeight": 2075.609375
+      },
+      {
+        "id": "final",
+        "sourceHeight": 505.984375,
+        "actualHeight": 505.984375
+      }
+    ],
+    "comparedNodes": 435,
+    "heroDifferentPixels": 0.0001511667518310339,
+    "overflow": false,
+    "errors": [],
+    "external": [],
+    "differences": []
+  },
+  {
+    "width": 759,
+    "approvedFaqAdjustments": {
+      "referenceCss": "#faq>.ldc-wrap{max-width:900px}#faq .ldc-sechead{align-items:center;text-align:center}#faq .ldc-faq{margin-inline:auto;text-align:left}",
+      "motion": "300ms ease-in-out panel and original plus/minus icon; reduced motion is instant"
+    },
+    "faqLayout": {
+      "width": 723,
+      "left": 18,
+      "right": 18,
+      "listCenter": 379.5,
+      "headingCenter": 379.5,
+      "headingAlign": "center",
+      "questionAlign": "left"
+    },
+    "faqMotion": null,
+    "sections": [
+      {
+        "id": "top",
+        "sourceHeight": 1235.359375,
+        "actualHeight": 1235.359375
+      },
+      {
+        "id": "rewards",
+        "sourceHeight": 1781.734375,
+        "actualHeight": 1781.734375
+      },
+      {
+        "id": "plan",
+        "sourceHeight": 1859.828125,
+        "actualHeight": 1859.828125
+      },
+      {
+        "id": "contact",
+        "sourceHeight": 1044.109375,
+        "actualHeight": 1044.109375
+      },
+      {
+        "id": "talk",
+        "sourceHeight": 2062.09375,
+        "actualHeight": 2062.09375
+      },
+      {
+        "id": "go",
+        "sourceHeight": 961.5,
+        "actualHeight": 961.5
+      },
+      {
+        "id": "why",
+        "sourceHeight": 1402.03125,
+        "actualHeight": 1402.03125
+      },
+      {
+        "id": "join",
+        "sourceHeight": 1143,
+        "actualHeight": 1143
+      },
+      {
+        "id": "faq",
+        "sourceHeight": 835.34375,
+        "actualHeight": 835.34375
+      },
+      {
+        "id": "terms",
+        "sourceHeight": 2075.609375,
+        "actualHeight": 2075.609375
+      },
+      {
+        "id": "final",
+        "sourceHeight": 505.984375,
+        "actualHeight": 505.984375
+      }
+    ],
+    "comparedNodes": 435,
+    "heroDifferentPixels": 0.0001407063458561981,
+    "overflow": false,
+    "errors": [],
+    "external": [],
+    "differences": []
+  },
+  {
+    "width": 420,
+    "approvedFaqAdjustments": {
+      "referenceCss": "#faq>.ldc-wrap{max-width:900px}#faq .ldc-sechead{align-items:center;text-align:center}#faq .ldc-faq{margin-inline:auto;text-align:left}",
+      "motion": "300ms ease-in-out panel and original plus/minus icon; reduced motion is instant"
+    },
+    "faqLayout": {
+      "width": 384,
+      "left": 18,
+      "right": 18,
+      "listCenter": 210,
+      "headingCenter": 210,
+      "headingAlign": "center",
+      "questionAlign": "left"
+    },
+    "faqMotion": null,
+    "sections": [
+      {
+        "id": "top",
+        "sourceHeight": 1078.578125,
+        "actualHeight": 1078.578125
+      },
+      {
+        "id": "rewards",
+        "sourceHeight": 1881.71875,
+        "actualHeight": 1881.71875
+      },
+      {
+        "id": "plan",
+        "sourceHeight": 1781.28125,
+        "actualHeight": 1781.28125
+      },
+      {
+        "id": "contact",
+        "sourceHeight": 1418.734375,
+        "actualHeight": 1418.734375
+      },
+      {
+        "id": "talk",
+        "sourceHeight": 2250.03125,
+        "actualHeight": 2250.03125
+      },
+      {
+        "id": "go",
+        "sourceHeight": 1045.8125,
+        "actualHeight": 1045.8125
+      },
+      {
+        "id": "why",
+        "sourceHeight": 1291.90625,
+        "actualHeight": 1291.90625
+      },
+      {
+        "id": "join",
+        "sourceHeight": 1189.078125,
+        "actualHeight": 1189.078125
+      },
+      {
+        "id": "faq",
+        "sourceHeight": 852.203125,
+        "actualHeight": 852.203125
+      },
+      {
+        "id": "terms",
+        "sourceHeight": 2473.828125,
+        "actualHeight": 2473.828125
+      },
+      {
+        "id": "final",
+        "sourceHeight": 534.78125,
+        "actualHeight": 534.78125
+      }
+    ],
+    "comparedNodes": 435,
+    "heroDifferentPixels": 0.0004678052870823955,
+    "overflow": false,
+    "errors": [],
+    "external": [],
+    "differences": []
+  },
+  {
+    "width": 390,
+    "approvedFaqAdjustments": {
+      "referenceCss": "#faq>.ldc-wrap{max-width:900px}#faq .ldc-sechead{align-items:center;text-align:center}#faq .ldc-faq{margin-inline:auto;text-align:left}",
+      "motion": "300ms ease-in-out panel and original plus/minus icon; reduced motion is instant"
+    },
+    "faqLayout": {
+      "width": 354,
+      "left": 18,
+      "right": 18,
+      "listCenter": 195,
+      "headingCenter": 195,
+      "headingAlign": "center",
+      "questionAlign": "left"
+    },
+    "faqMotion": [
+      {
+        "id": "ldc-faq-q5",
+        "direction": "open",
+        "fullHeight": 107.672,
+        "midpointHeight": 53.828125,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q5",
+        "direction": "close",
+        "fullHeight": 107.672,
+        "midpointHeight": 53.828125,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q4",
+        "direction": "open",
+        "fullHeight": 242.938,
+        "midpointHeight": 121.46875,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q4",
+        "direction": "close",
+        "fullHeight": 242.938,
+        "midpointHeight": 121.46875,
+        "iconVertical": 6
+      }
+    ],
+    "sections": [
+      {
+        "id": "top",
+        "sourceHeight": 1059.828125,
+        "actualHeight": 1059.828125
+      },
+      {
+        "id": "rewards",
+        "sourceHeight": 1933.65625,
+        "actualHeight": 1933.65625
+      },
+      {
+        "id": "plan",
+        "sourceHeight": 1769.34375,
+        "actualHeight": 1769.34375
+      },
+      {
+        "id": "contact",
+        "sourceHeight": 1544.140625,
+        "actualHeight": 1544.140625
+      },
+      {
+        "id": "talk",
+        "sourceHeight": 2279.125,
+        "actualHeight": 2279.125
+      },
+      {
+        "id": "go",
+        "sourceHeight": 1049.640625,
+        "actualHeight": 1049.640625
+      },
+      {
+        "id": "why",
+        "sourceHeight": 1273.15625,
+        "actualHeight": 1273.15625
+      },
+      {
+        "id": "join",
+        "sourceHeight": 1237.796875,
+        "actualHeight": 1237.796875
+      },
+      {
+        "id": "faq",
+        "sourceHeight": 891.203125,
+        "actualHeight": 891.203125
+      },
+      {
+        "id": "terms",
+        "sourceHeight": 2543.3125,
+        "actualHeight": 2543.3125
+      },
+      {
+        "id": "final",
+        "sourceHeight": 534.78125,
+        "actualHeight": 534.78125
+      }
+    ],
+    "comparedNodes": 435,
+    "heroDifferentPixels": 0.0004475084663763909,
+    "overflow": false,
+    "errors": [],
+    "external": [],
+    "differences": []
+  },
+  {
+    "width": 375,
+    "approvedFaqAdjustments": {
+      "referenceCss": "#faq>.ldc-wrap{max-width:900px}#faq .ldc-sechead{align-items:center;text-align:center}#faq .ldc-faq{margin-inline:auto;text-align:left}",
+      "motion": "300ms ease-in-out panel and original plus/minus icon; reduced motion is instant"
+    },
+    "faqLayout": {
+      "width": 339,
+      "left": 18,
+      "right": 18,
+      "listCenter": 187.5,
+      "headingCenter": 187.5,
+      "headingAlign": "center",
+      "questionAlign": "left"
+    },
+    "faqMotion": [
+      {
+        "id": "ldc-faq-q5",
+        "direction": "open",
+        "fullHeight": 135.562,
+        "midpointHeight": 67.78125,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q5",
+        "direction": "close",
+        "fullHeight": 135.562,
+        "midpointHeight": 67.78125,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q4",
+        "direction": "open",
+        "fullHeight": 242.938,
+        "midpointHeight": 121.46875,
+        "iconVertical": 6
+      },
+      {
+        "id": "ldc-faq-q4",
+        "direction": "close",
+        "fullHeight": 242.938,
+        "midpointHeight": 121.46875,
+        "iconVertical": 6
+      }
+    ],
+    "sections": [
+      {
+        "id": "top",
+        "sourceHeight": 1050.453125,
+        "actualHeight": 1050.453125
+      },
+      {
+        "id": "rewards",
+        "sourceHeight": 1960.84375,
+        "actualHeight": 1960.84375
+      },
+      {
+        "id": "plan",
+        "sourceHeight": 1777.78125,
+        "actualHeight": 1777.78125
+      },
+      {
+        "id": "contact",
+        "sourceHeight": 1568.9375,
+        "actualHeight": 1568.9375
+      },
+      {
+        "id": "talk",
+        "sourceHeight": 2296.875,
+        "actualHeight": 2296.875
+      },
+      {
+        "id": "go",
+        "sourceHeight": 1070.6875,
+        "actualHeight": 1070.6875
+      },
+      {
+        "id": "why",
+        "sourceHeight": 1263.78125,
+        "actualHeight": 1263.78125
+      },
+      {
+        "id": "join",
+        "sourceHeight": 1237.796875,
+        "actualHeight": 1237.796875
+      },
+      {
+        "id": "faq",
+        "sourceHeight": 910.703125,
+        "actualHeight": 910.703125
+      },
+      {
+        "id": "terms",
+        "sourceHeight": 2569.65625,
+        "actualHeight": 2569.65625
+      },
+      {
+        "id": "final",
+        "sourceHeight": 534.78125,
+        "actualHeight": 534.78125
+      }
+    ],
+    "comparedNodes": 435,
+    "heroDifferentPixels": 0.0004617824294322867,
+    "overflow": false,
+    "errors": [],
+    "external": [],
+    "differences": []
+  },
+  {
+    "width": 320,
+    "approvedFaqAdjustments": {
+      "referenceCss": "#faq>.ldc-wrap{max-width:900px}#faq .ldc-sechead{align-items:center;text-align:center}#faq .ldc-faq{margin-inline:auto;text-align:left}",
+      "motion": "300ms ease-in-out panel and original plus/minus icon; reduced motion is instant"
+    },
+    "faqLayout": {
+      "width": 284,
+      "left": 18,
+      "right": 18,
+      "listCenter": 160,
+      "headingCenter": 160,
+      "headingAlign": "center",
+      "questionAlign": "left"
+    },
+    "faqMotion": null,
+    "sections": [
+      {
+        "id": "top",
+        "sourceHeight": 1085.8125,
+        "actualHeight": 1085.8125
+      },
+      {
+        "id": "rewards",
+        "sourceHeight": 2075.296875,
+        "actualHeight": 2075.296875
+      },
+      {
+        "id": "plan",
+        "sourceHeight": 1800.609375,
+        "actualHeight": 1800.609375
+      },
+      {
+        "id": "contact",
+        "sourceHeight": 1911.703125,
+        "actualHeight": 1911.703125
+      },
+      {
+        "id": "talk",
+        "sourceHeight": 2651.6875,
+        "actualHeight": 2651.6875
+      },
+      {
+        "id": "go",
+        "sourceHeight": 1123.390625,
+        "actualHeight": 1123.390625
+      },
+      {
+        "id": "why",
+        "sourceHeight": 1380.078125,
+        "actualHeight": 1380.078125
+      },
+      {
+        "id": "join",
+        "sourceHeight": 1372.1875,
+        "actualHeight": 1372.1875
+      },
+      {
+        "id": "faq",
+        "sourceHeight": 969.203125,
+        "actualHeight": 969.203125
+      },
+      {
+        "id": "terms",
+        "sourceHeight": 2819.703125,
+        "actualHeight": 2819.703125
+      },
+      {
+        "id": "final",
+        "sourceHeight": 602.578125,
+        "actualHeight": 602.578125
+      }
+    ],
+    "comparedNodes": 435,
+    "heroDifferentPixels": 0.000474792817679558,
+    "overflow": false,
+    "errors": [],
+    "external": [],
+    "differences": []
+  }
+]

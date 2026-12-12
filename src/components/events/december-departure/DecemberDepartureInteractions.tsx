@@ -7,6 +7,7 @@ export function DecemberDepartureInteractions({ children }: { children: ReactNod
     const root = document.getElementById("lilai-dc2026");
     if (!root) return;
     const sticky = root.querySelector<HTMLElement>(".ldc-sticky");
+    const faqAnimations = new Map<HTMLElement, Animation>();
     const update = () => {
       const consent = document.getElementById("lilai-cookie-title");
       root.classList.toggle("is-cookie-open", Boolean(consent));
@@ -28,8 +29,36 @@ export function DecemberDepartureInteractions({ children }: { children: ReactNod
       const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
       if (!panel) return;
       const open = button.getAttribute("aria-expanded") !== "true";
+      const style = getComputedStyle(panel);
+      const from = {
+        height: `${panel.hidden ? 0 : panel.getBoundingClientRect().height}px`,
+        paddingBottom: panel.hidden ? "0px" : style.paddingBottom,
+        opacity: panel.hidden ? 0 : Number(style.opacity),
+        overflow: "hidden",
+      };
+      faqAnimations.get(panel)?.cancel();
+      faqAnimations.delete(panel);
       button.setAttribute("aria-expanded", String(open));
-      panel.hidden = !open;
+      panel.inert = !open;
+      panel.setAttribute("aria-hidden", String(!open));
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        panel.hidden = !open;
+      } else {
+        panel.hidden = false;
+        const animation = panel.animate([from, {
+          height: `${open ? panel.getBoundingClientRect().height : 0}px`,
+          paddingBottom: open ? getComputedStyle(panel).paddingBottom : "0px",
+          opacity: open ? 1 : 0,
+          overflow: "hidden",
+        }], { duration: 300, easing: "ease-in-out", fill: "both" });
+        faqAnimations.set(panel, animation);
+        animation.onfinish = () => {
+          if (faqAnimations.get(panel) !== animation) return;
+          panel.hidden = !open;
+          animation.cancel();
+          faqAnimations.delete(panel);
+        };
+      }
       if (open) {
         const rect = button.getBoundingClientRect();
         const limit = window.innerHeight - (sticky?.getBoundingClientRect().height ?? 0) - 24;
@@ -44,6 +73,7 @@ export function DecemberDepartureInteractions({ children }: { children: ReactNod
     });
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "aria-hidden", "open"] });
     return () => {
+      faqAnimations.forEach(animation => animation.cancel());
       observer.disconnect();
       root.removeEventListener("click", toggle);
       window.removeEventListener("resize", update);

@@ -2,6 +2,9 @@
 
 Source: user-provided `lilai-dc2026-campaign-v1.5.0.zip` (WordPress template,
 CSS, JavaScript, config and eight images). Only Ticket 01 of #109 is implemented.
+Human review subsequently approved every section except FAQ. The FAQ-only
+follow-up below records the requested design exception and its new evidence;
+the initial source-parity screenshots remain historical evidence.
 The original workspace's `.gitignore` edit and untracked ZIP remain untouched;
 this branch starts at `origin/develop` commit `c47b495` in a separate worktree.
 
@@ -143,10 +146,67 @@ full-length comparisons were visually inspected across all sections.
 | 390 | [Mobile](qa/december-departure-2026/390-comparison.webp) | [Full comparison](qa/december-departure-2026/390-full-comparison.jpg) |
 | 375 | [Mobile](qa/december-departure-2026/375-comparison.webp) | [Full comparison](qa/december-departure-2026/375-full-comparison.jpg) |
 
+## Human-approved FAQ follow-up (PR #110)
+
+Only FAQ CSS and its existing interaction handler changed. The 900px maximum
+width is unchanged; the entire FAQ wrapper now has symmetric page margins, with
+centered headings and left-aligned questions/answers. The original circular
+plus/minus uses two CSS strokes so its vertical stroke, fill and color can
+transition smoothly without changing the icon's meaning or circle geometry.
+
+Native Web Animations animate measured panel height, bottom padding and opacity
+for **300ms ease-in-out** in both directions. Rapid reversals start from the
+current rendered height. Animation completion removes the animation, restores
+natural `auto` sizing and sets `hidden` only after closing finishes. Closing
+content immediately becomes `inert`/`aria-hidden`; native buttons, labels,
+`aria-expanded`/`aria-controls` and focus-visible are retained. Reduced motion
+skips panel animation and disables icon transitions. No package was added.
+
+The reference check applies **only** the explicitly approved `#faq` container and
+heading alignment rules to the original page. It does not skip FAQ comparisons,
+change other section references, widen the 0.6px geometry tolerance or change the
+<0.1% Hero pixel threshold. Each report entry lists the exact approved FAQ CSS
+and animation exception. All 11 sections match the resulting reference; the
+other 10 sections are still compared to the unmodified original source.
+
+Follow-up validation:
+
+- TypeScript, preview build, Shared Layout, Design System, original config/image
+  byte checks, campaign status checks, Black Friday and Daydream passed.
+- The build and Shared Layout check used the existing `SIGNUP_LOCAL_PREVIEW=1`
+  dist-directory option to avoid the running reviewer preview. It changes no
+  application source or publication setting. Existing installed dependencies
+  were reused; no package or lockfile change and no repeat `npm ci` was needed.
+- Responsive reference QA at 1440/1000/768/760/759/420/390/375/320px passed with
+  symmetric FAQ margins, 900px cap, centered heading, left-aligned text, zero
+  overflow and zero unexpected geometry/text/selected-style differences. Hero
+  pixel results remain 0.0096%–0.0475%. No console/hydration errors or external
+  requests were observed.
+- At 1440/768/390/375px, both short and long answers have measured intermediate
+  opening **and closing** heights, 300ms timing/easing and a partially retracted
+  plus/minus stroke. Tests cover rapid reversal continuity, natural final height,
+  no clipped text, keyboard Enter/Space, focus-visible, immediate inertness while
+  closing, resize to 320px with an open answer, and instant reduced-motion states.
+- `git diff --check` passed. No form submission or production service call.
+
+Updated screenshots (FAQ only; collapsed and expanded, keyboard focus retained):
+
+| Width | Collapsed | Expanded |
+| --- | --- | --- |
+| 1440 | [Desktop](qa/december-departure-2026/faq-review/1440-collapsed.webp) | [Desktop](qa/december-departure-2026/faq-review/1440-expanded.webp) |
+| 768 | [Tablet](qa/december-departure-2026/faq-review/768-collapsed.webp) | [Tablet](qa/december-departure-2026/faq-review/768-expanded.webp) |
+| 390 | [Mobile](qa/december-departure-2026/faq-review/390-collapsed.webp) | [Mobile](qa/december-departure-2026/faq-review/390-expanded.webp) |
+| 375 | [Mobile](qa/december-departure-2026/faq-review/375-collapsed.webp) | [Mobile](qa/december-departure-2026/faq-review/375-expanded.webp) |
+
+[Follow-up measurements and animation samples](qa/december-departure-2026/faq-review/report.json).
+FAQ screenshots were visually inspected at desktop and mobile widths. All
+non-FAQ source TSX, content/config, images/fonts, shared components, tracking and
+routing/publication files are unchanged from the reviewed commit `3586f67`.
+
 ## Remaining review and limits
 
-- Human visual/interaction review at the above widths, including source crops,
-  all 11 sections, overflow, focus-visible, header offsets and console/hydration.
+- Final human review of FAQ centering, both animation directions and icon/focus
+  behavior on desktop/mobile. All non-FAQ design/layout is already human-approved.
 - Safari/Firefox, iOS/Android and real LINE app handoff were not tested.
 - Hosted staging access and real production CookieConsent/sticky interaction need
   separate validation in an authorized protected preview; no staging deployment
