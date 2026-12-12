@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { GA4_MEASUREMENT_ID, sendGoogleEvent } from "@/lib/analytics/google-measurement";
+import type { EventContent } from "@/lib/events/event-types";
 
-export function DecemberDepartureInteractions({ children }: { children: ReactNode }) {
+export function DecemberDepartureInteractions({ event, children }: { event: EventContent; children: ReactNode }) {
   useEffect(() => {
     const root = document.getElementById("lilai-dc2026");
     if (!root) return;
@@ -22,9 +24,20 @@ export function DecemberDepartureInteractions({ children }: { children: ReactNod
       });
       root.style.setProperty("--ldc-anchor-offset", `${Math.round(offset) + 16}px`);
     };
-    const toggle = (event: MouseEvent) => {
-      const button = event.target instanceof Element
-        ? event.target.closest<HTMLButtonElement>(".ldc-faq__btn, .ldc-faq__more") : null;
+    const handleClick = (click: MouseEvent) => {
+      const target = click.target instanceof Element ? click.target : null;
+      const anchor = target?.closest<HTMLAnchorElement>("a[data-track]");
+      const name = anchor?.dataset.track;
+      if (event.status === "active" && anchor && root.contains(anchor) && name &&
+          ["plan_cta_click", "official_line_click", "go_cta_click", "talk_qualification_cta_click"].includes(name)) {
+        sendGoogleEvent("analytics", name, {
+          send_to: GA4_MEASUREMENT_ID,
+          event_slug: event.slug,
+          event_campaign_name: event.campaignName,
+          cta_location: anchor.dataset.trackLocation ?? "",
+        });
+      }
+      const button = target?.closest<HTMLButtonElement>(".ldc-faq__btn, .ldc-faq__more");
       if (!button) return;
       const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
       if (!panel) return;
@@ -66,7 +79,7 @@ export function DecemberDepartureInteractions({ children }: { children: ReactNod
       }
     };
     update();
-    root.addEventListener("click", toggle);
+    root.addEventListener("click", handleClick);
     window.addEventListener("resize", update);
     const observer = new MutationObserver(records => {
       if (records.some(record => !root.contains(record.target))) update();
@@ -75,10 +88,9 @@ export function DecemberDepartureInteractions({ children }: { children: ReactNod
     return () => {
       faqAnimations.forEach(animation => animation.cancel());
       observer.disconnect();
-      root.removeEventListener("click", toggle);
+      root.removeEventListener("click", handleClick);
       window.removeEventListener("resize", update);
     };
-  }, []);
-  // Draft previews retain source interactions without sending campaign analytics.
+  }, [event.status, event.slug, event.campaignName]);
   return children;
 }
