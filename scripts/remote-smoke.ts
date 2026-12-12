@@ -16,7 +16,7 @@ const CHECKS: readonly SmokeCheck[] = [
   { path: "/events", owner: "platform", contentType: /^text\/html\b/i },
   { path: "/events/daydream-adventure-2027", owner: "platform", contentType: /^text\/html\b/i },
   { path: "/consult", owner: "platform", contentType: /^text\/html\b/i },
-  { path: "/events-sitemap.xml", owner: "platform", contentType: /xml/i, xmlContains: /<loc>\s*https:\/\/lilaiireland\.com\/events\s*<\/loc>/i },
+  { path: "/events-sitemap.xml", owner: "platform", contentType: /xml/i, xmlContains: /^<\?xml\b[^>]*\?>\s*<urlset\b[^>]*xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"[^>]*>[\s\S]*<\/urlset>\s*$/i },
   { path: "/study-in-ireland-guide/", owner: "wordpress", contentType: /^text\/html\b/i },
   { path: "/sitemap_index.xml", owner: "wordpress", contentType: /xml/i, xmlContains: /<sitemapindex\b/i },
   { path: "/language-school-signup?utm_source=smoke", owner: "signup", contentType: /^text\/html\b/i },
@@ -72,6 +72,10 @@ try {
       if (check.xmlContains) {
         const xml = await response.text();
         if (!check.xmlContains.test(xml)) throw new Error(check.path + ": missing expected sitemap XML content");
+        if (check.path === "/events-sitemap.xml" &&
+            (/<loc>\s*https:\/\/lilaiireland\.com\/events\/?\s*<\/loc>/i.test(xml) || xml.includes("december-departure-2026"))) {
+          throw new Error(check.path + ": Events Index and December campaign must not be submitted");
+        }
       }
     }
     if (!check.xmlContains) await response.body?.cancel();

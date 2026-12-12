@@ -17,14 +17,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const eventUrls = getEventPolicy().production ? [
-    { url: eventAbsoluteUrl("/events") },
-    ...eventRegistry.indexable().map(event => ({ url: eventAbsoluteUrl(eventPath(event.slug)) }))
+    ...eventRegistry.indexable().filter(event => event.slug !== "december-departure-2026").map(event => ({ url: eventAbsoluteUrl(eventPath(event.slug)) }))
   ] : [];
 
   try {
     const [posts, pages] = await Promise.all([getAllPostSlugs(), getAllPageSlugs()]);
     const wpUrls = [...posts, ...pages]
-      .filter(item => !["consult", "free-departure-assessment", "language-school-signup", "ireland-25-plus-8", "cart", "checkout", "my-account"].includes(item.slug))
+      .filter(item => !["events", "december-departure-2026", "free-departure-assessment", "consult", "language-school-signup", "ireland-25-plus-8", "cart", "checkout", "my-account"].includes(item.slug))
       .map(item => ({
         url: absoluteUrl(`/${item.slug}/`),
         lastModified: item.modified ? new Date(item.modified) : new Date(),

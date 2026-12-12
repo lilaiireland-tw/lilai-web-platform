@@ -41,6 +41,7 @@ async function main() {
   assert.deepEqual(buildEventMetadata(active, preview).robots, { index: false, follow: true });
   assert.deepEqual(buildEventMetadata(draft, production).robots, { index: false, follow: false });
   assert.deepEqual(buildEventsIndexMetadata(preview).robots, { index: false, follow: true });
+  assert.deepEqual(buildEventsIndexMetadata(production).robots, { index: false, follow: true });
   console.log("PASS registry, lifecycle visibility, production/staging SEO, canonical/OG and index grouping");
 
   // CSS Modules are irrelevant to server markup checks. Browser QA is separate.
@@ -112,6 +113,8 @@ async function main() {
     }
     assert.equal((await get("/events/fixture-missing")).status, 404);
     const indexResponse = await get("/events"); const indexHtml = await indexResponse.text();
+    assert.equal(indexResponse.status, 200);
+    assert.match(indexHtml, /name="robots" content="noindex, follow"/);
     assert(indexHtml.includes("Active fixture") && indexHtml.includes("Archived fixture"));
     assert(!indexHtml.includes('href="/events/fixture-draft"'));
     console.log("PASS local HTTP routes: active/archived/draft, invalid slug 404, noindex, canonical, shared shell and index");

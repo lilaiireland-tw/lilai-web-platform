@@ -1,5 +1,72 @@
 # December Departure 2026 — Ticket 01
 
+## Ticket 03 final handoff (supersedes earlier expiry/operations notes)
+
+- Confirmed operations: the Excel calculator is complete and delivered by the
+  team; YouTube seven-day access and revocation, free-consultation eligibility,
+  draws, quota counts and gifts are all manual. Website scope is campaign
+  information, referrals and existing GA4 only. No Email integration, automation,
+  backend or management system is required; these are not development blockers.
+- Publication remains Draft: `publishedAt=null`, terms unapproved and all 16
+  Launch Gates false. Invalid end time or publication outside the inclusive
+  campaign period remains Draft. No approval or Ticket 04 work was performed.
+- One expiry timestamp is derived from the existing `endDate`: the final second
+  is 2026-12-31 23:59:59 Taipei; expiry is 2027-01-01 00:00:00 Taipei,
+  i.e. 2026-12-31 16:00:00 UTC. The existing Router checks every campaign request
+  before service dispatch and returns an uncacheable 302 to the public homepage
+  for both URL families, with or without slash/query. It never uses WordPress
+  fallback. Campaign responses are no-store; RSC/prefetch requests receive HTML
+  so Next uses document navigation rather than caching campaign RSC payloads.
+  After this change is eventually approved/deployed, expiry needs no new build
+  or deployment. Previously open pages are not forcibly redirected.
+- The existing Top Strip renders the regular text initially, then checks the
+  same publication guards in the browser. Only active campaigns use the exact
+  approved promotional copy and native public URL anchor, without internal UTM.
+  A timeout at the shared expiry restores the regular text; pageshow rechecks
+  restored tabs. Browser time/JavaScript govern the banner, while Worker time
+  independently enforces page access. Wrapped banner height updates the sticky
+  Header offset with ResizeObserver; colors and responsive styles are retained.
+- The Registry remains intact; Events Index retains HTTP 200, active/archived
+  groups and Draft protection in production and preview. Its metadata is always
+  noindex/follow, with the original canonical and slash/query redirects.
+  No public navigation entry was added; robots.txt crawling rules are unchanged.
+  Both Next sitemap builders exclude this campaign (also through WP slug input)
+  and the index, consistently with the campaign's existing noindex policy.
+  Router ownership of WordPress-hosted sitemap endpoints is unchanged; their
+  contents and remote cache rules have not been inspected or modified.
+- Remaining human release decisions: formal organizer/contact and terms,
+  consultation eligibility wording, draw/notification/backup deadlines,
+  voucher validity and delivery details, refunds/prize recovery, GO copy and
+  prior-promise impact, privacy/consent review and each existing Launch Gate's
+  evidence. Confirming manual operations does not approve any Gate. Preserve
+  Starbucks eligibility for the first 20 completed qualifying consultations,
+  PLAN two NT$500 FamilyMart winners and GO three NT$1,000 winners, plus their
+  existing qualification rules. No rules, award amounts or accepted page design
+  were changed. Excel image/file consistency and actual manual YouTube access
+  evidence remain human checks, not requests for software integrations.
+- Existing `check-seo-url-consistency.ts` and `check-events.ts` assertions now
+  require Index HTTP 200/noindex/follow, exclude the Index and December campaign
+  from sitemaps (including CMS slug collisions), and retain other indexable
+  active/archived events. Existing readiness probes, canonical, slash/query,
+  individual-event SEO and WordPress regression checks are retained.
+  `check-production-router.ts` uses an individual-event sitemap fixture;
+  the existing manual `remote-smoke.ts` checks sitemap XML and exclusions
+  instead of requiring an Index entry. Its authorization guard is unchanged.
+  No local tests, typecheck, build, lint, browser or extra QA ran for this
+  follow-up; GitHub Actions executes the checks. Independent review must check invalid endAt,
+  late publishedAt, all gates, last-second/expiry boundary, both paths with
+  query/slash/encoded variants, RSC/prefetch/client navigation and cache behavior,
+  sitemap output, and Top Strip at 1440/768/390/375/320px (wrapping, overflow,
+  focus-visible, sticky offsets, console/hydration, background-tab restoration).
+  Initial authorized deployment must include Router and frontend together;
+  previously cached responses from older releases cannot be retroactively
+  changed. Real production routing/cache behavior remains unverified.
+  WordPress's native header, sitemaps and other legacy systems are explicitly
+  outside this task; Top Strip scope is the existing Next shared Layout only.
+  No production deployment was performed. Formal terms/copy and Launch Gate
+  approval remain separate from confirmed manual operations and from completed
+  code changes; technical acceptance is pending independent review/CI.
+
 Source: user-provided `lilai-dc2026-campaign-v1.5.0.zip` (WordPress template,
 CSS, JavaScript, config and eight images). Only Ticket 01 of #109 is implemented.
 Human review subsequently approved every section except FAQ. The FAQ-only

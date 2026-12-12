@@ -26,10 +26,13 @@ async function main() {
   assert(daydream, "Daydream event fixture should be registered");
   assert.deepEqual(buildEventMetadata(daydream).robots, { index: false, follow: true });
   assert.equal(buildEventMetadata(daydream).alternates?.canonical, "https://lilaiireland.com/events/daydream-adventure-2027");
-  assert.deepEqual(buildEventsIndexMetadata().robots, { index: true, follow: true });
-  const fixtureRegistry = createEventRegistry(registrations, { production: true, includeDrafts: false });
+  assert.deepEqual(buildEventsIndexMetadata().robots, { index: false, follow: true });
+  const fixtureRegistry = createEventRegistry([
+    ...registrations,
+    { event: daydream },
+    { event: { ...active, slug: "december-departure-2026" } },
+  ], { production: true, includeDrafts: false });
   assert.deepEqual(buildEventSitemapUrls(fixtureRegistry.indexable()), [
-    "https://lilaiireland.com/events",
     `https://lilaiireland.com/events/${active.slug}`,
     `https://lilaiireland.com/events/${archived.slug}`
   ]);
@@ -45,12 +48,23 @@ async function main() {
   }
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error("WordPress sitemap sources are intentionally isolated in this regression check"); };
-  const currentSitemap = await sitemap();
-  globalThis.fetch = originalFetch;
+  const originalIndexable = eventRegistry.indexable;
+  eventRegistry.indexable = fixtureRegistry.indexable;
+  let currentSitemap: Awaited<ReturnType<typeof sitemap>>;
+  try {
+    currentSitemap = await sitemap();
+  } finally {
+    globalThis.fetch = originalFetch;
+    eventRegistry.indexable = originalIndexable;
+  }
   const sitemapUrls = currentSitemap.map(item => item.url);
   assert(sitemapUrls.includes("https://lilaiireland.com/consult"));
   assert.equal(sitemapUrls.filter(url => url === "https://lilaiireland.com/ireland-25-plus-8").length, 1);
-  assert(sitemapUrls.includes("https://lilaiireland.com/events"));
+  assert(!sitemapUrls.some(url => /^https:\/\/lilaiireland\.com\/events\/?$/.test(url)));
+  assert(!sitemapUrls.some(url => url.includes("december-departure-2026")));
+  for (const event of [active, archived]) {
+    assert(sitemapUrls.includes(`https://lilaiireland.com/events/${event.slug}`), "Other indexable events remain in the Next sitemap");
+  }
   assert(!sitemapUrls.includes("https://lilaiireland.com/events/daydream-adventure-2027"));
   assert.deepEqual(robotsModule.default().sitemap, [
     "https://lilaiireland.com/sitemap_index.xml",
@@ -81,8 +95,8 @@ async function main() {
   const wordpress = createServer((request, response) => {
     response.setHeader("Content-Type", "application/json");
     response.end(JSON.stringify(request.url?.startsWith("/pages?")
-      ? [{ slug: "ireland-25-plus-8" }, { slug: "language-school-signup" }, { slug: "free-departure-assessment" }, { slug: "consult" }, { slug: "retained-page" }]
-      : [{ slug: "free-departure-assessment" }, { slug: "retained-post" }]));
+      ? [{ slug: "ireland-25-plus-8" }, { slug: "language-school-signup" }, { slug: "free-departure-assessment" }, { slug: "consult" }, { slug: "events" }, { slug: "december-departure-2026" }, { slug: "retained-page" }]
+      : [{ slug: "free-departure-assessment" }, { slug: "events" }, { slug: "december-departure-2026" }, { slug: "retained-post" }]));
   });
   let app: ReturnType<typeof spawn> | undefined;
   let logs = "";
@@ -135,7 +149,7 @@ async function main() {
     const consult = await (await get("/consult")).text();
     assert.match(consult, /name="robots" content="index, follow"/);
     const events = await (await get("/events")).text();
-    assert.match(events, /name="robots" content="index, follow"/);
+    assert.match(events, /name="robots" content="noindex, follow"/);
     const ireland = await get("/ireland-25-plus-8");
     assert.doesNotMatch(ireland.headers.get("x-robots-tag") ?? "", /noindex/i);
     assert.match(await ireland.text(), /name="robots" content="index, follow"/);
@@ -145,6 +159,8 @@ async function main() {
     const sitemapResponse = await get("/sitemap.xml");
     assert.equal(sitemapResponse.status, 200);
     const sitemapXml = await sitemapResponse.text();
+    assert(!/<loc>https:\/\/lilaiireland\.com\/events\/?<\/loc>/.test(sitemapXml), "Events Index must not appear through Platform or CMS sitemap sources");
+    assert(!sitemapXml.includes("december-departure-2026"), "December campaign must not appear through Platform or CMS sitemap sources");
     assert(!sitemapXml.includes("free-departure-assessment"), "Retired assessment slug must be excluded from both WP posts and pages");
     assert(sitemapXml.includes("<loc>https://lilaiireland.com/retained-page/</loc>"));
     assert(sitemapXml.includes("<loc>https://lilaiireland.com/retained-post/</loc>"));
@@ -165,7 +181,8 @@ async function main() {
     assert.match(eventSitemap, /<\/urlset>\s*$/);
     assert.equal((eventSitemap.match(/<loc>/g) ?? []).length, (eventSitemap.match(/<\/loc>/g) ?? []).length);
     assert.deepEqual([...eventSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]), buildEventSitemapUrls(eventRegistry.indexable()));
-    assert(eventSitemap.includes("<loc>https://lilaiireland.com/events</loc>"));
+    assert(!/<loc>https:\/\/lilaiireland\.com\/events\/?<\/loc>/.test(eventSitemap));
+    assert(!eventSitemap.includes("december-departure-2026"));
     assert(!eventSitemap.includes("daydream-adventure-2027"), "noindex Daydream must not be submitted");
     console.log("PASS direct canonical 200s, slash/query redirects, robots directives, WordPress and Platform sitemap discovery, and indexable event sitemap coverage");
   } finally {
