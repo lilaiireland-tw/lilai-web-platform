@@ -18,7 +18,13 @@ async function main() {
   const { EventPage } = await import("../src/components/events/EventPage");
   const { getEventPolicy } = await import("../src/lib/events/event-policy");
   assert.equal(event.status, getStatus(config.campaignStatus));
+  assert.equal(config.campaignStatus, "active");
+  assert.equal(config.publishedAt, "2026-12-13T00:33:28Z");
+  assert.equal(config.officialTermsApproved, true);
+  assert(Object.values(config.launchGate).every(value => value === true), "All 16 Launch Gates must be approved for publication");
   assert.equal(config.analytics.sendInDraft, false);
+  assert.deepEqual([config.startDate, config.endDate, config.timeZone], ["2026-12-01", "2026-12-31", "Asia/Taipei"]);
+  assert.equal(config.talkQuotaFull, false);
   assert.equal(Object.keys(config.launchGate).length, 16);
   assert(Object.values(config.launchGate).every(value => typeof value === "boolean"));
   assert.deepEqual([config.planWinnerCount, config.planPrizeAmount, config.talkGiftQuota, config.talkGiftAmount, config.goPrizeAmount, config.goWinnerCount, config.goPrizePerWinner], [2, 500, 20, 155, 3000, 3, 1000]);
@@ -140,7 +146,8 @@ async function main() {
     const source = process.argv[2];
     const original = readFileSync(join(source, "campaign-config.js"), "utf8");
     const originalConfig = JSON.parse(original.match(/\/\* LDC26:CONFIG-START \*\/([\s\S]*?)\/\* LDC26:CONFIG-END \*\//)![1]);
-    for (const key of ["calculatorDeliveryConfirmed", "drawRulesAndWinnerCountsConfirmed", "drawDateAndNotificationConfirmed", "goSignupDefinitionConfirmed", "consultEligibilityDefinitionConfirmed", "privacyAndConsentReviewed", "voucherExpiryAndDeliveryConfirmed", "backupWinnerAndDeliveryRulesConfirmed"]) originalConfig.launchGate[key] = true;
+    Object.assign(originalConfig, { campaignStatus: "active", publishedAt: config.publishedAt, officialTermsApproved: true,
+      launchGate: Object.fromEntries(Object.keys(originalConfig.launchGate).map(key => [key, true])) });
     assert.deepEqual(config, originalConfig);
     const assets = new Set([...html.matchAll(/src="(\/events\/december-departure-2026\/[^\"]+)"/g)].map(match => match[1]));
     assets.add(event.seo.ogImage.src);
