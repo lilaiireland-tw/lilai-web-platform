@@ -129,8 +129,12 @@ async function deploy(name, config, env = []) {
   if (name === baseline.backend) assertVersionBinding(uploaded, "ATTRIBUTION_RELEASE", attributionRelease);
   if (name === baseline.platform) assertPlatformSecrets(uploaded);
   if (name === baseline.router) {
-    assert.deepEqual(uploaded.resources?.bindings?.map(({ name, type, service, environment }) => ({ name, type, service, ...(environment ? { environment } : {}) })),
-      [{ name: "PLATFORM", type: "service", service: baseline.platform }], "Router binding changed");
+    const bindings = uploaded.resources?.bindings;
+    assert.equal(bindings?.length, 1, "Router binding count changed");
+    const { name, type, service, environment } = bindings[0];
+    assert.deepEqual({ name, type, service },
+      { name: "PLATFORM", type: "service", service: baseline.platform }, "Router binding changed");
+    assert(environment === undefined || environment === "production", "Router PLATFORM environment mismatch");
   }
   const file = plan[index][1];
   const record = { version, ...identity, status: "uploaded" };
