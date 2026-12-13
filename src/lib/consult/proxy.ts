@@ -124,7 +124,8 @@ export async function consultGasRequest(endpoint: string | undefined, data: unkn
 }
 
 /** Fixed server-configured upstream; never forwards caller headers, credentials or URLs. */
-export async function proxyConsultation(request: Request, feedback: boolean, endpoint: string | undefined, upstream: typeof fetch = fetch, credential = process.env.CONSULT_GAS_CREDENTIAL) {
+export async function proxyConsultation(request: Request, feedback: boolean, endpoint: string | undefined, upstream: typeof fetch = fetch, credential = process.env.CONSULT_GAS_CREDENTIAL,
+  recordAssessment?: (submissionId: string) => boolean) {
   try {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
     const url = new URL(request.url);
@@ -168,10 +169,12 @@ export async function proxyConsultation(request: Request, feedback: boolean, end
           return json({ status: "ok" });
         }
         if (!validConsultationAck(ack, data.submissionId)) throw new ProxyError(502, "invalid_ack");
-        const result = json({ status: "ok", accepted: true, jobId: ack.jobId, submissionId: data.submissionId });
         // A known submissionId can hit the existing Cache: that ACK cannot issue a new capability.
-        if (!("deduplicated" in ack)) {
-          const proof = await feedbackProof(credential, data.submissionId, ack.jobId);
+        const firstReceipt = !("deduplicated" in ack);
+        const proof = firstReceipt ? await feedbackProof(credential, data.submissionId, ack.jobId) : null;
+        const metaAssessmentEventId = firstReceipt && recordAssessment?.(data.submissionId) ? data.submissionId : undefined;
+        const result = json({ status: "ok", accepted: true, jobId: ack.jobId, submissionId: data.submissionId, metaAssessmentEventId });
+        if (proof) {
           result.headers.append("Set-Cookie", `consult_feedback_${data.submissionId}=${proof}; HttpOnly; Secure; SameSite=Strict; Path=/api/consult; Max-Age=2592000`);
         }
         return result;
