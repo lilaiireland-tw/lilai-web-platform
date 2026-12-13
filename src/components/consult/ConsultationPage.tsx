@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createConsultAnalytics } from "@/lib/analytics/consult";
 import { DISCOVERY_QUESTION, toggleDiscoveryChannel, type DiscoveryChannel } from "@/lib/discovery";
 import { CONSENT_CHANGE_EVENT } from "@/lib/analytics/consent";
+import { trackMetaAssessmentPixel } from "@/lib/analytics/meta-assessment";
 import { getAttributionTracker, type AttributionSnapshot } from "@/lib/analytics/attribution";
 import {
   assessmentResourceCopy,
@@ -315,6 +316,7 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
             productionDeployment: googleAdsEnabled,
           }, payload.submissionId, { email: payload.email });
           track("consult_submit_success", undefined, payload.submissionId, { email: payload.email });
+          if (ack.metaAssessmentEventId === payload.submissionId) trackMetaAssessmentPixel(ack.metaAssessmentEventId);
           setResult({ data, stageInfo, stageName, leadQuality });
           setSubmitted(true);
           formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
