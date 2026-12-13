@@ -217,6 +217,51 @@ test("Meta long-ID UTM with fbclid measures safely and continues through native 
     assert.equal(config.campaign_term, "120220123456789");
     assert(!JSON.stringify(native.commands()).includes("fbclid"));
   }
+  for (const source of ["msg", "an"]) {
+    const placement = sharedBrowser().page(metaAdArticle.replace("utm_source=ig", "utm_source=" + source));
+    placement.grant("100");
+    assert.equal(placement.pageViews().length, 1, source);
+    const config = placement.commands().find(command => command[0] === "config" && command[1] === "G-06M3GS0WS0")![2] as Record<string, string>;
+    assert.equal(config.campaign_source, source);
+    assert.equal(config.campaign_name, "120210123456789");
+  }
+});
+
+test("unsafe raw referrers fail closed before Google can inspect document.referrer", () => {
+  const first = sharedBrowser();
+  const wp = first.page(metaAdArticle);
+  assert.equal(wp.tags().length, 0);
+  const consultAfterFbclid = first.page(origin + "/consult", true, wp.window.location.href);
+  consultAfterFbclid.grant("100");
+  assert.equal(consultAfterFbclid.tags().length, 0);
+  assert.equal(consultAfterFbclid.pageViews().length, 0);
+  assert.equal(first.storage.size, 0);
+
+  const analyticsOnly = sharedBrowser();
+  const source = analyticsOnly.page(origin + "/wordpress-article/?utm_source=ig&utm_medium=paid_social&utm_campaign=source_a");
+  source.grant("100");
+  const history = analyticsOnly.storage.get("lilai_attribution_v1");
+  analyticsOnly.cookies.set("_ga", "GA1.1.existing.123");
+  const googleConsent = analyticsOnly.cookies.get("lilai_google_consent");
+  const googleClickReferrer = analyticsOnly.page(origin + "/consult", true, "https://google.example/search?utm_source=google&gclid=synthetic_gclid");
+  assert.equal(googleClickReferrer.tags().length, 0);
+  assert.equal(googleClickReferrer.pageViews().length, 0);
+  assert(analyticsOnly.cookies.has("_ga"), "The existing authorized analytics cookie remains");
+  assert.equal(analyticsOnly.cookies.get("lilai_google_consent"), googleConsent);
+  assert.equal(analyticsOnly.storage.get("lilai_attribution_v1"), history);
+  assert.equal(JSON.stringify(googleClickReferrer.commands()).includes("synthetic_gclid"), false);
+
+  const safeMetaReferrer = "https://lilaiireland.com/wordpress-article/?utm_source=ig&utm_medium=paid_social&utm_campaign=120210123456789&utm_content=120230987654321&utm_term=120220123456789";
+  const cleanNavigation = sharedBrowser("100").page(origin + "/consult", true, safeMetaReferrer);
+  assert.equal(cleanNavigation.pageViews().length, 1);
+  assert.equal((cleanNavigation.pageViews()[0][2] as Record<string, string>).page_referrer, safeMetaReferrer);
+  const naturalSearch = sharedBrowser("100").page(origin + "/consult", true, "https://www.google.com/search?q=ireland");
+  assert.equal(naturalSearch.pageViews().length, 1);
+  assert.equal((naturalSearch.pageViews()[0][2] as Record<string, string>).page_referrer, "https://www.google.com/search?q=ireland");
+
+  const advertising = sharedBrowser("110").page(origin + "/consult", true, "https://google.example/search?utm_source=google&gclid=synthetic_gclid");
+  assert.equal(advertising.pageViews().length, 1);
+  assert.equal((advertising.pageViews()[0][2] as Record<string, string>).page_referrer, "https://google.example/search?utm_source=google&gclid=synthetic_gclid");
 });
 
 test("standalone entry mounts once after body and never on native Next/Signup", () => {

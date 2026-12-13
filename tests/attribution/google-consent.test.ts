@@ -47,14 +47,18 @@ test("only valid email and an explicit international phone enter official user_d
 
 test("public campaign/linker/referral and WordPress routes survive without private URL data", () => {
   const href="https://lilaiireland.com/article.html?utm_source=google&utm_campaign=Winter%3A+Sale&utm_id=launch&gclid=synthetic&dclid=other&_gl=1*abc&email=private%40example.test&token=secret&unknown=value";
-  const context=googlePageContext(href,"https://referral.example.test/article.html?utm_source=social")!;
+  const context=googlePageContext(href,"https://referral.example.test/article.html?utm_source=social", "", true)!;
   const url=new URL(context.page_location);
   for (const key of ["utm_source","utm_campaign","utm_id","gclid","dclid","_gl"]) assert.ok(url.searchParams.has(key),key);
   for (const key of ["email","token","unknown"]) assert.ok(!url.searchParams.has(key),key);
   assert.equal(googlePageContext(href,"","Public article title")?.page_title,"Public article title");
   assert.equal(googlePageContext(href,"","private@example.test")?.page_title,"/article.html");
   assert.equal(context.page_referrer,"https://referral.example.test/article.html?utm_source=social");
-  assert.equal(googlePageContext(href,"https://referral.example.test/?gad_campaignid=123456789012")?.page_referrer,"https://referral.example.test/?gad_campaignid=123456789012");
+  assert.equal(googlePageContext(href,"https://referral.example.test/?gad_campaignid=123456789012", "", true)?.page_referrer,"https://referral.example.test/?gad_campaignid=123456789012");
+  assert.equal(googlePageContext(href,"https://referral.example.test/?gclid=synthetic")?.page_referrer,"");
+  assert.equal(googlePageContext(href,"https://referral.example.test/?fbclid=synthetic")?.page_referrer,"");
+  const analyticsOnly=googlePageContext(href,"https://referral.example.test/?gclid=synthetic")!;
+  assert.equal(new URL(analyticsOnly.page_location).searchParams.has("gclid"),false);
   assert.ok(googlePageContext("https://lilaiireland.com/?utm_id=123456789012")?.page_location.includes("utm_id=123456789012"));
   assert.equal(googlePageContext(href,"http://192.168.1.1/")?.page_referrer,"");
   assert.ok(googlePageContext("https://lilaiireland.com/index.php?p=123"));

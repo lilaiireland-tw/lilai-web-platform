@@ -20,7 +20,7 @@ function marketingValue(value: string, identifier = false) {
 
 function campaignValue(params: URLSearchParams, key: string, value: string) {
   const metaAdId = ["utm_campaign", "utm_content", "utm_term"].includes(key) && params.get("utm_medium") === "paid_social" &&
-    ["facebook", "instagram", "meta", "fb", "ig"].includes(params.get("utm_source") ?? "") && /^\d{15,20}$/.test(value);
+    ["facebook", "instagram", "meta", "fb", "ig", "msg", "an"].includes(params.get("utm_source") ?? "") && /^\d{15,20}$/.test(value);
   return marketingValue(value, key === "utm_id" || metaAdId);
 }
 
@@ -42,15 +42,15 @@ function safePublicPath(pathname: string): string | null {
   } catch { return null; }
 }
 
-function safeDocumentReferrer(referrer: string): boolean {
+function safeDocumentReferrer(referrer: string, advertising = false): boolean {
   if (!referrer) return true;
   try {
     const url = new URL(referrer);
     return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password && !!safePublicPath(url.pathname) &&
       !/(?:^|\.)(?:localhost|local|internal|private|account|mail|email|login|auth|admin)(?:\.|$)/i.test(url.hostname) &&
       !/^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|\[)/.test(url.hostname) &&
-      [...url.searchParams].every(([key, value]) => !/token|password|email|phone|name|answer|auth|secret/i.test(key) &&
-        (key === "_gl" ? /^[a-zA-Z0-9*_.~-]{1,1024}$/.test(value) : AD_URL_FIELDS.includes(key as typeof AD_URL_FIELDS[number]) ? !!attributionTag(value, true) : campaignValue(url.searchParams, key, value))) &&
+      [...url.searchParams].every(([key, value]) => !/^fbclid$/i.test(key) && !/token|password|email|phone|name|answer|auth|secret/i.test(key) &&
+        (key === "_gl" ? /^[a-zA-Z0-9*_.~-]{1,1024}$/.test(value) : AD_URL_FIELDS.includes(key as typeof AD_URL_FIELDS[number]) ? advertising && !!attributionTag(value, true) : campaignValue(url.searchParams, key, value))) &&
       (!url.hash || /^[#\p{L}\p{N}_-]{1,101}$/u.test(decodeURIComponent(url.hash)));
   } catch { return false; }
 }
@@ -81,12 +81,12 @@ declare global {
 }
 
 // Google code can inspect the document beyond the explicit event parameters.
-export function googlePageContext(href: string, referrer = "", title = "") {
+export function googlePageContext(href: string, referrer = "", title = "", advertising = false) {
   try {
     const url = new URL(href);
     const path = safePublicPath(url.pathname);
     if (url.origin !== "https://lilaiireland.com" || !path || ["preview", "rest_route"].some(key => url.searchParams.has(key))) return null;
-    return { page_location: marketingUrl(href).href, page_referrer: safeDocumentReferrer(referrer) ? referrer : "",
+    return { page_location: marketingUrl(href, { analytics: true, advertising }).href, page_referrer: safeDocumentReferrer(referrer, advertising) ? referrer : "",
       page_title: title && title.length <= 300 && !/@|[\u0000-\u001f]|\d{9,}/.test(title) ? title : path };
   } catch { return null; }
 }
@@ -94,8 +94,9 @@ export function googlePageContext(href: string, referrer = "", title = "") {
 export function sendGoogleEvent(purpose: GooglePurpose, event: string, parameters: GoogleParameters,
   browser: Window | undefined = typeof window === "undefined" ? undefined : window, contact?: GoogleContactData): boolean {
   try {
-    if (!browser || !readGoogleConsentCookie(browser.document.cookie)?.[purpose] ||
-        !googlePageContext(browser.location.href)) return false;
+    const preferences = browser && readGoogleConsentCookie(browser.document.cookie);
+    if (!browser || !preferences?.[purpose] ||
+        !googlePageContext(browser.location.href, "", "", preferences.advertising)) return false;
     return browser.__lilaiGoogleSend?.(purpose, event, parameters, contact) ?? false;
   } catch { return false; }
 }
@@ -144,7 +145,8 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
   }
   // Prevent a subsequent document from inheriting a private same-origin URL.
   const referrerPolicy = document.createElement("meta");
-  referrerPolicy.name = "referrer"; referrerPolicy.content = safeDocumentReferrer(window.location.href) ? "strict-origin-when-cross-origin" : "no-referrer"; document.head.append(referrerPolicy);
+  referrerPolicy.name = "referrer"; document.head.append(referrerPolicy);
+  const setReferrerPolicy = (advertising: boolean) => { referrerPolicy.content = safeDocumentReferrer(window.location.href, advertising) ? "strict-origin-when-cross-origin" : "no-referrer"; };
   const configured = new Set<GooglePurpose>();
   let started = false;
   // shortcut: withdrawal stops this document; remaining/regranted purposes resume
@@ -172,11 +174,12 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
   };
   const sync = () => {
     const preferences = readGoogleConsentCookie(document.cookie);
+    setReferrerPolicy(!!preferences?.advertising);
     if (!preferences && document.cookie.split(";").some(part => part.trim().startsWith(GOOGLE_CONSENT_COOKIE_NAME + "="))) {
       try { document.cookie = GOOGLE_CONSENT_COOKIE_NAME + "=; Path=/; Max-Age=0; Secure; SameSite=Lax"; } catch { /* Invalid scope remains denied if storage is blocked. */ }
     }
     getAttributionTracker().sync();
-    let context = safeDocumentReferrer(document.referrer) ? googlePageContext(window.location.href, document.referrer, document.title) : null;
+    let context = safeDocumentReferrer(document.referrer, !!preferences?.advertising) ? googlePageContext(window.location.href, document.referrer, document.title, !!preferences?.advertising) : null;
     // WordPress owns functional URLs and commerce. Skip measurement rather than
     // rewrite unknown parameters/anchors or load a vendor on WooCommerce templates.
     if (standalone && (document.body?.classList?.contains("woocommerce") || document.body?.classList?.contains("woocommerce-page") ||
@@ -220,7 +223,8 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
     }
     if (!context || !preferences || (!allowed.analytics && !allowed.advertising) || failed) return;
     prepareGoogleUrl(preferences);
-    context = googlePageContext(window.location.href, document.referrer, document.title)!;
+    context = googlePageContext(window.location.href, document.referrer, document.title, preferences.advertising)!;
+    setReferrerPolicy(preferences.advertising);
     referrerPolicy.content = "strict-origin-when-cross-origin";
     if (!started) {
       started = true;
@@ -271,7 +275,7 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
         !(purpose === "analytics" ? parameters.send_to === expected : String(parameters.send_to).startsWith(expected))) return false;
     const preferences = readGoogleConsentCookie(document.cookie)!;
     const success = event === "conversion" || ["consult_submit_success", "direct_application_submit", "consultation_request_submit"].includes(event);
-    gtag("event", event, { ...parameters, ...googlePageContext(window.location.href, document.referrer, document.title),
+    gtag("event", event, { ...parameters, ...googlePageContext(window.location.href, document.referrer, document.title, preferences.advertising),
       user_data: googleUserData(preferences.advertising && success ? contact : undefined) });
     // Accepted for dispatch, NOT proof of Google receipt. Existing ACK guards own dedup.
     return true;

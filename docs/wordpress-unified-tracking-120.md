@@ -81,6 +81,8 @@ WordPress 掛載容器只識別 standalone，不改資料契約。安全公開�
 
 現有 Google 會在允許載入 SDK 前處理不安全 URL；WordPress 的 URL 屬於原站功能，本票採保守處理：**若清理會改變目前 query／anchor，該文件不載入量測，也不改網址；唯一例外是已知廣告專用 `fbclid`，會在 Google 載入前移除，且不會傳給 Google，單獨移除此參數不阻止 PageView。** 既有安全 `p`／`page_id`／`s`／UTM 等規則不放寬，安全 referrer 規則保留。不安全來源、登入／帳戶／付款／結帳路徑仍不量測。WooCommerce `woocommerce`／`woocommerce-page` body 模板保持不量測；包含商品變體、購物車、分頁等未知功能參數的文件亦不量測，功能參數保持原樣。自訂 commerce 模板的實際 class／URL 仍須維運盤點，不宣稱涵蓋所有第三方 checkout。
 
+`document.referrer` 是 Google SDK 可直接讀取的瀏覽器資料。若原始 Referrer 含 `fbclid`，或含 gclid／其他 Google Ads Click ID 而目前沒有有效廣告授權，整頁維持 fail-closed，不載入 Google；只清空 `page_referrer` 不足以解除此限制。乾淨自然搜尋／站內 Referrer 與已核准的行銷參數照常量測。Meta `site_source_name` 長數字 UTM 目前限定接受 `fb`／`ig`／`msg`／`an`（另保留既有 `facebook`／`instagram`／`meta` 別名）；其中 `msg` 與 `an` 分別涵蓋 Messenger 與 Audience Network，其他未知來源不會取得長數字例外。此白名單只影響共用行銷驗證，不新增 CRM 欄位。
+
 一個結果是：WordPress 廣告入口若帶 raw Google Click ID，但使用者僅允許分析，該文件會先不載入 Google（不能移除功能網址，也不能把未授權 raw ID 暴露給 SDK）；安全的後續完整導航可恢復已授權分析。這是資料最小化限制，不是擴大授權。
 
 不量測文件不等於撤回，不能因此清除仍有效 Google Cookies。真正拒絕／撤回依原目的清理、Google 儲存失敗仍當頁安全停止。Loader error 只移除本 runtime 的 pending Google event，保留其他 Data Layer 物件；不清空 WooCommerce Data Layer。
