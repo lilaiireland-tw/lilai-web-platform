@@ -172,7 +172,10 @@ export async function proxyConsultation(request: Request, feedback: boolean, end
         // A known submissionId can hit the existing Cache: that ACK cannot issue a new capability.
         const firstReceipt = !("deduplicated" in ack);
         const proof = firstReceipt ? await feedbackProof(credential, data.submissionId, ack.jobId) : null;
-        const metaAssessmentEventId = firstReceipt && recordAssessment?.(data.submissionId) ? data.submissionId : undefined;
+        let metaAssessmentEventId: string | undefined;
+        // Optional measurement cannot change a valid service ACK.
+        try { if (firstReceipt && recordAssessment?.(data.submissionId)) metaAssessmentEventId = data.submissionId; }
+        catch { console.warn("Meta assessment scheduling failed"); }
         const result = json({ status: "ok", accepted: true, jobId: ack.jobId, submissionId: data.submissionId, metaAssessmentEventId });
         if (proof) {
           result.headers.append("Set-Cookie", `consult_feedback_${data.submissionId}=${proof}; HttpOnly; Secure; SameSite=Strict; Path=/api/consult; Max-Age=2592000`);

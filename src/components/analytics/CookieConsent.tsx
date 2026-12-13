@@ -12,7 +12,7 @@ import {
 } from "@/lib/analytics/consent";
 import { CONSENT_STORAGE_ERROR_EVENT, readGoogleConsentCookie, saveGoogleConsentCookie } from "@/lib/analytics/google-consent";
 import { startGoogleMeasurement } from "@/lib/analytics/google-measurement";
-import { META_ASSESSMENT_RELEASE, readMetaAssessmentConsent, saveMetaAssessmentConsent } from "@/lib/analytics/meta-assessment";
+import { META_ASSESSMENT_RELEASE, readMetaAssessmentNotice, saveMetaAssessmentConsent, suspendMetaAssessmentMeasurement } from "@/lib/analytics/meta-assessment";
 import styles from "./cookie-consent.module.css";
 
 export function CookieConsent({ productionDeployment }: { productionDeployment: boolean }) {
@@ -23,16 +23,14 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
   const panel = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [preferences, setPreferences] = useState<ConsentPreferences>({ ...REJECTED_PREFERENCES });
-  const [metaConsent, setMetaConsent] = useState(false);
 
   useEffect(() => {
     const stopGoogle = startGoogleMeasurement(productionDeployment);
     const saved = readGoogleConsentCookie(document.cookie);
     const previous = readCurrentConsentCookie(document.cookie);
-    const metaSaved = META_ASSESSMENT_RELEASE ? readMetaAssessmentConsent(document.cookie) : null;
-    setMetaConsent(metaSaved === true);
     if (saved || (previous && !previous.analytics && !previous.advertising)) {
       setPreferences(saved ?? { ...REJECTED_PREFERENCES });
+      if (META_ASSESSMENT_RELEASE && !readMetaAssessmentNotice(document.cookie)) setOpen(true);
     } else {
       setOpen(true);
     }
@@ -40,7 +38,6 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
     const reopen = () => {
       opener.current = document.activeElement as HTMLElement | null;
       setPreferences(readGoogleConsentCookie(document.cookie) ?? { ...REJECTED_PREFERENCES });
-      setMetaConsent(META_ASSESSMENT_RELEASE && readMetaAssessmentConsent(document.cookie) === true);
       setSaveError(false);
       setOpen(true);
       setCustomize(true);
@@ -53,7 +50,7 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
     if (open && customize) panel.current?.focus();
   }, [open, customize]);
 
-  function save(preferencesToSave: ConsentPreferences, metaToSave: boolean) {
+  function save(preferencesToSave: ConsentPreferences) {
     const normalized: ConsentPreferences = {
       ...preferencesToSave,
       personalization: preferencesToSave.advertising && preferencesToSave.personalization,
@@ -62,20 +59,14 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
       saveGoogleConsentCookie(document, normalized);
       const saved = readGoogleConsentCookie(document.cookie);
       if (!saved || saved.analytics !== normalized.analytics || saved.advertising !== normalized.advertising || saved.personalization !== normalized.personalization) {
-        window.dispatchEvent(new Event(CONSENT_STORAGE_ERROR_EVENT));
-        setSaveError(true);
-        return;
+        throw new Error("consent_not_saved");
       }
-      if (META_ASSESSMENT_RELEASE) {
-        saveMetaAssessmentConsent(document, metaToSave);
-        if (readMetaAssessmentConsent(document.cookie) !== metaToSave) {
-          window.dispatchEvent(new Event(CONSENT_STORAGE_ERROR_EVENT));
-          setSaveError(true);
-          return;
-        }
-      }
+      saveMetaAssessmentConsent(document, normalized);
+      if (!readMetaAssessmentNotice(document.cookie)) throw new Error("notice_not_saved");
     } catch {
+      suspendMetaAssessmentMeasurement();
       window.dispatchEvent(new Event(CONSENT_STORAGE_ERROR_EVENT));
+      window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
       setSaveError(true);
       return;
     }
@@ -83,7 +74,6 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
     try { window.localStorage.setItem("lilai:consent-change", String(Date.now())); } catch { /* Runtime also polls the cookie. */ }
     window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
     setPreferences(normalized);
-    setMetaConsent(metaToSave);
     setCustomize(false);
     setOpen(false);
     setSaveError(false);
@@ -100,7 +90,10 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
           經你同意後，我們會使用 Google 分析網站流量、使用者行為、行銷來源與表單漏斗；
           衡量廣告轉換，並將你主動提供的 Email／合格電話以雜湊方式交由 Google 進行轉換配對。
           另經個人化授權，可進行受眾、跨裝置分析、個人化廣告及再行銷。
-          {META_ASSESSMENT_RELEASE && " 若另行允許 Meta 廣告量測，免費評估成功送出時才會將完成事件、去重編號、頁面及瀏覽器技術資訊交給 Meta。"}
+          廣告量測包括 Google Ads、Meta Pixel 與 Meta Conversions API，用於轉換配對及廣告成效優化。
+          Meta 僅在免費評估首次成功收件時接收完成事件、去重 Event ID、事件時間、固定來源頁面及 User-Agent；
+          Pixel 連線亦會提供 IP 位址及瀏覽器／裝置技術資訊，可能依瀏覽器設定使用第三方識別資訊。
+          我們不主動將表單答案、姓名、Email、電話、CRM Job ID 或網址參數傳送給 Meta。
           你可以接受全部、自訂或拒絕非必要用途，並隨時從頁尾「Cookie 設定」撤回。
           拒絕或撤回不影響報名、諮詢及完整免費評估報告，也不影響你的獨立 Email 行銷選擇。
           詳情請參閱 <a href="/agreement/" target="_blank" rel="noopener noreferrer">隱私權政策</a>。
@@ -115,29 +108,23 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
             </label>
             <label>
               <input type="checkbox" checked={preferences.advertising} onChange={event => setPreferences(current => ({ ...current, advertising: event.target.checked, personalization: event.target.checked ? current.personalization : false }))} />
-              <span>廣告量測：使用公開頁面、來源、瀏覽器與 Click ID（最長 90 天）衡量廣告；成功提交後，將你提供的 Email／合格電話透過 Google 官方 Enhanced Conversions／User-Provided Data 機制雜湊配對。若同時允許分析，也用於 Google Analytics 的轉換配對；不傳送問卷答案或完整 CRM。</span>
+              <span>廣告量測：使用 Google Ads、Meta Pixel 及 Meta Conversions API 衡量轉換、進行轉換配對及廣告成效優化。Google 使用公開頁面、來源、瀏覽器與 Click ID（最長 90 天）衡量廣告；成功提交後，將你提供的 Email／合格電話透過 Google 官方 Enhanced Conversions／User-Provided Data 機制雜湊配對。若同時允許分析，也用於 Google Analytics 的轉換配對；不傳送問卷答案或完整 CRM。Meta 僅接收上述完成事件及技術資訊，不接收我們主動提供的聯絡資料。</span>
             </label>
             <label>
               <input type="checkbox" checked={preferences.personalization} disabled={!preferences.advertising} onChange={event => setPreferences(current => ({ ...current, personalization: event.target.checked }))} />
               <span>個人化廣告：允許 Google 受眾分析、個人化廣告及再行銷；同時允許分析時，也支援 Google Signals 與跨裝置分析。這與獨立的 Email 行銷選擇分開。</span>
             </label>
-            {META_ASSESSMENT_RELEASE && (
-              <label>
-                <input type="checkbox" checked={metaConsent} onChange={event => setMetaConsent(event.target.checked)} />
-                <span>Meta 廣告量測：透過 Meta Pixel／Conversions API 記錄成功完成免費評估所需的事件及技術資訊。表單答案、姓名、Email 和電話皆不會傳給 Meta。</span>
-              </label>
-            )}
           </fieldset>
         )}
-        {saveError && <p role="alert">無法儲存 Cookie 偏好，當頁 Google 量測已停止。請允許本站儲存 Cookie 後重試，確保撤回或變更可在後續頁面生效。你的選擇尚未成功儲存。</p>}
+        {saveError && <p role="alert">無法儲存 Cookie 偏好，當頁 Google 與 Meta 量測已停止。請允許本站儲存 Cookie 後重試，確保撤回或變更可在後續頁面生效。你的選擇尚未成功儲存。</p>}
         <div className={styles.actions}>
-          <button type="button" className={styles.secondary} onClick={() => save({ ...REJECTED_PREFERENCES }, false)}>拒絕非必要</button>
+          <button type="button" className={styles.secondary} onClick={() => save({ ...REJECTED_PREFERENCES })}>拒絕非必要</button>
           {customize ? (
-            <button type="button" className={styles.secondary} onClick={() => save(preferences, metaConsent)}>儲存我的選擇</button>
+            <button type="button" className={styles.secondary} onClick={() => save(preferences)}>儲存我的選擇</button>
           ) : (
             <button type="button" className={styles.secondary} onClick={() => setCustomize(true)}>自訂設定</button>
           )}
-          <button type="button" className={styles.primary} onClick={() => save({ ...ACCEPTED_PREFERENCES }, META_ASSESSMENT_RELEASE)}>接受全部</button>
+          <button type="button" className={styles.primary} onClick={() => save({ ...ACCEPTED_PREFERENCES })}>接受全部</button>
         </div>
       </section>
     </div>

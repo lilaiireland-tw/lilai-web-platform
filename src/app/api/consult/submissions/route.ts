@@ -7,7 +7,10 @@ import { isProductionDeployment } from "@/lib/deployment";
 export function POST(request: Request) {
   return proxyConsultation(request, false, process.env.CONSULT_GAS_ENDPOINT, undefined, undefined, submissionId => {
     const accessToken = process.env.META_ASSESSMENT_ACCESS_TOKEN;
-    if (!accessToken) return false;
+    if (!accessToken) {
+      if (META_ASSESSMENT_RELEASE && isProductionDeployment()) console.warn("Meta assessment configuration missing access token");
+      return false;
+    }
     const event = prepareMetaAssessment(request, submissionId, {
       enabled: META_ASSESSMENT_RELEASE && isProductionDeployment(),
       accessToken,

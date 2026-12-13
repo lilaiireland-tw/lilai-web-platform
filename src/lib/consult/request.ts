@@ -1,3 +1,4 @@
+import { metaAssessmentRequestAllowed } from "../analytics/meta-assessment";
 import { fitAttributionPayload } from "../analytics/attribution-history";
 import { CONSULT_FEEDBACK_PATH, CONSULT_SUBMISSIONS_PATH, validConsultationAck, validFeedbackAck, type ConsultationAck } from "./ack";
 
@@ -7,7 +8,8 @@ export function requestConsultation(payload: { submissionId: string }): Promise<
 export function requestConsultation(payload: { submissionId: string }, feedback: true): Promise<null>;
 export async function requestConsultation(payload: { submissionId: string }, feedback = false) {
   const response = await fetch(feedback ? CONSULT_FEEDBACK_PATH : CONSULT_SUBMISSIONS_PATH, {
-    method: "POST", headers: { "Content-Type": "application/json", "X-Consult-Request": "1" },
+    method: "POST", headers: { "Content-Type": "application/json", "X-Consult-Request": "1",
+      ...(!feedback && metaAssessmentRequestAllowed() ? { "X-Meta-Assessment-Notice": "v2" } : {}) },
     body: JSON.stringify(feedback ? payload : fitAttributionPayload(payload, 31744)), signal: AbortSignal.timeout(20_000),
   });
   if (!response.ok) throw new Error("receipt_unconfirmed");

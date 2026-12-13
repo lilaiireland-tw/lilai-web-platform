@@ -316,7 +316,8 @@ export function ConsultationPage({ googleAdsEnabled }: { googleAdsEnabled: boole
             productionDeployment: googleAdsEnabled,
           }, payload.submissionId, { email: payload.email });
           track("consult_submit_success", undefined, payload.submissionId, { email: payload.email });
-          if (ack.metaAssessmentEventId === payload.submissionId) trackMetaAssessmentPixel(ack.metaAssessmentEventId);
+          try { if (ack.metaAssessmentEventId === payload.submissionId) trackMetaAssessmentPixel(ack.metaAssessmentEventId); }
+          catch { /* Optional measurement cannot interrupt the complete assessment result. */ }
           setResult({ data, stageInfo, stageName, leadQuality });
           setSubmitted(true);
           formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });

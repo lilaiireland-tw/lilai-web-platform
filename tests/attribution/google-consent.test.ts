@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import { ACCEPTED_PREFERENCES, encodeConsent, parseConsent, readCurrentConsentCookie } from "../../src/lib/analytics/consent";
 import { readGoogleConsentCookie, saveGoogleConsentCookie } from "../../src/lib/analytics/google-consent";
+import { readMetaAssessmentConsent, readMetaAssessmentNotice, saveMetaAssessmentConsent, isMetaAssessmentPage } from "../../src/lib/analytics/meta-assessment";
 import { googlePageContext, googleUserData } from "../../src/lib/analytics/google-measurement";
 
 for (const bits of ["000", "001", "010", "011", "100", "101", "110", "111"]) test(`Google scope v3 requires explicit renewal: ${bits}`, () => {
@@ -54,4 +56,38 @@ test("public campaign/linker/referral and WordPress routes survive without priva
     assert.equal(googlePageContext("https://lilaiireland.com"+path),null,path);
   }
   assert.equal(googlePageContext("https://lilaiireland.com/consult","https://referral.example.test/?token=secret")?.page_referrer,"");
+});
+
+
+test("shared WP/Next three-purpose preferences require a new notice and honor withdrawal with stale Meta cookies", () => {
+  const jar = new Map<string, string>();
+  const document = { get cookie() { return [...jar].map(([key, value]) => key + "=" + value).join("; "); },
+    set cookie(value: string) { const [key, content] = value.split(";")[0].split("="); jar.set(key, content); } };
+  for (const bits of ["000", "100", "010", "011", "111"]) {
+    const preferences = parseConsent("v2." + bits)!;
+    jar.clear();
+    saveGoogleConsentCookie(document, preferences);
+    assert.equal(readMetaAssessmentConsent(document.cookie), false);
+    jar.set("lilai_meta_assessment", "v1.1");
+    assert.equal(readMetaAssessmentConsent(document.cookie), false);
+    saveMetaAssessmentConsent(document, preferences);
+    assert.equal(readMetaAssessmentNotice(document.cookie), true);
+    assert.equal(readMetaAssessmentConsent(document.cookie), preferences.advertising);
+    // Existing WordPress withdrawal may update only the CRM projection.
+    jar.set("lilai_consent_v1", "v2.000");
+    assert.equal(readMetaAssessmentConsent(document.cookie), false);
+    saveGoogleConsentCookie(document, { ...preferences, advertising: false, personalization: false });
+    assert.equal(readMetaAssessmentConsent(document.cookie), false);
+  }
+  const blocked = { get cookie() { return ""; }, set cookie(_value: string) {} };
+  saveMetaAssessmentConsent(blocked, ACCEPTED_PREFERENCES);
+  assert.equal(readMetaAssessmentNotice(blocked.cookie), false);
+  const ui = readFileSync("src/components/analytics/CookieConsent.tsx", "utf8");
+  assert.equal((ui.match(/type="checkbox"/g) ?? []).length, 3);
+  assert.match(ui, /disabled=\{!preferences.advertising\}/);
+  assert.match(ui, /suspendMetaAssessmentMeasurement\(\)/);
+  assert.match(readFileSync("scripts/build-attribution-entry.ts", "utf8"), /JSON.stringify\(process.env.NEXT_PUBLIC_META_ASSESSMENT_RELEASE/);
+  for (const path of ["/consult", "/consult/"]) assert.equal(isMetaAssessmentPage("https://lilaiireland.com", path), true);
+  for (const path of ["/consult/child", "/december-departure-2026/"]) assert.equal(isMetaAssessmentPage("https://lilaiireland.com", path), false);
+  assert.equal(isMetaAssessmentPage("https://staging.example.test", "/consult"), false);
 });

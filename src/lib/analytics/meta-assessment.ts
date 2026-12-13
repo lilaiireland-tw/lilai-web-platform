@@ -1,4 +1,5 @@
-import { CONSENT_CHANGE_EVENT, CONSENT_MAX_AGE_SECONDS } from "./consent";
+import { CONSENT_CHANGE_EVENT, CONSENT_MAX_AGE_SECONDS, encodeConsent, type ConsentPreferences } from "./consent";
+import { readGoogleConsentCookie } from "./google-consent";
 import { isSubmissionId } from "../consult/ack";
 
 export const META_ASSESSMENT_RELEASE = process.env.NEXT_PUBLIC_META_ASSESSMENT_RELEASE === "assessment.v1";
@@ -7,23 +8,42 @@ export const META_ASSESSMENT_DATASET = "1479187930273929";
 export const META_ASSESSMENT_URL = "https://lilaiireland.com/consult";
 const COOKIE = "lilai_meta_assessment";
 
-export function readMetaAssessmentConsent(cookieHeader: string): boolean | null {
+// A notice receipt is bound to the unchanged shared preferences, not another purpose.
+export function readMetaAssessmentNotice(cookieHeader: string): boolean {
+  const preferences = readGoogleConsentCookie(cookieHeader);
   const matches = cookieHeader.split(";").map(value => value.trim()).filter(value => value.startsWith(COOKIE + "="));
-  if (matches.length !== 1) return null;
-  if (matches[0] === COOKIE + "=v1.1") return true;
-  if (matches[0] === COOKIE + "=v1.0") return false;
-  return null;
+  return !!preferences && matches.length === 1 && matches[0] === COOKIE + "=" + encodeConsent(preferences);
 }
 
-export function saveMetaAssessmentConsent(documentRef: { cookie: string }, consent: boolean) {
-  documentRef.cookie = `${COOKIE}=v1.${Number(consent)}; Path=/; Max-Age=${CONSENT_MAX_AGE_SECONDS}; SameSite=Lax; Secure`;
+export function readMetaAssessmentConsent(cookieHeader: string): boolean {
+  return readGoogleConsentCookie(cookieHeader)?.advertising === true && readMetaAssessmentNotice(cookieHeader);
 }
+
+export function saveMetaAssessmentConsent(documentRef: { cookie: string }, preferences: ConsentPreferences) {
+  documentRef.cookie = `${COOKIE}=${encodeConsent(preferences)}; Path=/; Max-Age=${CONSENT_MAX_AGE_SECONDS}; SameSite=Lax; Secure`;
+}
+
+let storageFailed = false;
+export function suspendMetaAssessmentMeasurement() {
+  storageFailed = true;
+}
+
+export function metaAssessmentRequestAllowed() {
+  try { return META_ASSESSMENT_RELEASE && !storageFailed && readMetaAssessmentConsent(document.cookie); }
+  catch { return false; }
+}
+
+export function isMetaAssessmentPage(origin: string, pathname: string) {
+  return origin === "https://lilaiireland.com" && (pathname === "/consult" || pathname === "/consult/");
+}
+
+const attempted = new Set<string>();
 
 export function trackMetaAssessmentPixel(eventId: unknown) {
-  if (!META_ASSESSMENT_RELEASE || !isSubmissionId(eventId) ||
-      window.location.origin + window.location.pathname !== META_ASSESSMENT_URL ||
-      readMetaAssessmentConsent(document.cookie) !== true) return;
+  if (!metaAssessmentRequestAllowed() || !isSubmissionId(eventId) || attempted.has(eventId) ||
+      !isMetaAssessmentPage(window.location.origin, window.location.pathname)) return;
 
+  attempted.add(eventId);
   // The SDK is isolated from the assessment DOM and cookies. No form data,
   // parent URL parameters or referrer are passed to it.
   const frame = document.createElement("iframe");
@@ -38,17 +58,19 @@ export function trackMetaAssessmentPixel(eventId: unknown) {
     window.removeEventListener(CONSENT_CHANGE_EVENT, checkConsent);
     window.removeEventListener("storage", checkConsent);
     window.clearTimeout(timeout);
+    window.clearInterval(consentPoll);
   };
   const checkConsent = () => {
-    if (readMetaAssessmentConsent(document.cookie) !== true) cleanup();
+    if (!metaAssessmentRequestAllowed()) cleanup();
   };
   const confirm = (message: MessageEvent) => {
     if (message.source !== frame.contentWindow || message.origin !== "null" || message.data !== "lilai:meta-pixel-ready") return;
-    if (readMetaAssessmentConsent(document.cookie) !== true) return cleanup();
+    if (!metaAssessmentRequestAllowed()) return cleanup();
     frame.contentWindow?.postMessage({ eventId }, "*");
     window.removeEventListener("message", confirm);
   };
   const timeout = window.setTimeout(cleanup, 5000);
+  const consentPoll = window.setInterval(checkConsent, 100);
   window.addEventListener("message", confirm);
   window.addEventListener(CONSENT_CHANGE_EVENT, checkConsent);
   window.addEventListener("storage", checkConsent);

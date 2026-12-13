@@ -100,6 +100,7 @@ jobs:
           CONSULT_GAS_ENDPOINT: ${{ secrets.CONSULT_GAS_ENDPOINT }}
           CONSULT_GAS_CREDENTIAL: ${{ secrets.CONSULT_GAS_CREDENTIAL }}
           CONSULT_UNSUBSCRIBE_SECRET: ${{ secrets.CONSULT_UNSUBSCRIBE_SECRET }}
+          META_ASSESSMENT_ACCESS_TOKEN: ${{ secrets.META_ASSESSMENT_ACCESS_TOKEN }}
       - name: Deploy Signup Backend
         run: node scripts/production/release.mjs backend
         env:

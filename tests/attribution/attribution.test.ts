@@ -150,3 +150,20 @@ test("candidate fixtures keep Dcard independent from real source; Signup payload
   f.consent("v2.000");
   assert.ok(Object.entries(legacySignupAttribution(f.tracker.snapshot())).every(([key, value]) => key === "attributionHistory" || value === ""));
 });
+
+
+for (const source of ["facebook", "instagram", "meta", "fb", "ig"]) test(`existing UTM accepts ${source} paid social through campaign to assessment`, () => {
+  const f = fixture();
+  f.tracker.capture(new URL(`https://lilaiireland.com/december-departure-2026/?utm_source=${source}&utm_medium=paid_social&utm_campaign=123456789012&utm_content=234567890123&utm_term=345678901234&fbclid=excluded`));
+  const original = f.tracker.snapshot();
+  assert.equal(original.data?.utm_source, source);
+  assert.equal(original.data?.utm_medium, "paid_social");
+  assert.equal(original.data?.utm_campaign, "123456789012");
+  assert.equal(original.data?.utm_content, "234567890123");
+  assert.equal(original.data?.utm_term, "345678901234");
+  f.tracker.capture(new URL("https://lilaiireland.com/consult/"));
+  assert.deepEqual(f.tracker.snapshot().data, original.data);
+  assert(!JSON.stringify(original).includes("fbclid"));
+  f.advance(181 * 86400000);
+  assert.equal(f.tracker.snapshot().data, null);
+});
