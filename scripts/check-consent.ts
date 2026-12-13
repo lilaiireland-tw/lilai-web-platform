@@ -23,8 +23,12 @@ for (const path of ["/consult?preview=true", "/?rest_route=/private", "/api/cons
 for (const path of ["/consult?email=private%40example.test&utm_source=google", "/consult#secret", "/consult?utm_campaign=private%40example.test", "/consult?unknown=secret", "/2026/12/公開文章/?fbclid=unknown"]) {
   assert.ok(googlePageContext(`https://lilaiireland.com${path}`), path);
 }
-assert.deepEqual(googlePageContext("https://lilaiireland.com/consult?utm_source=google&gclid=synthetic"), {
+assert.deepEqual(googlePageContext("https://lilaiireland.com/consult?utm_source=google&gclid=synthetic", "", "", true), {
   page_location: "https://lilaiireland.com/consult?utm_source=google&gclid=synthetic", page_referrer: "", page_title: "/consult",
+});
+
+assert.deepEqual(googlePageContext("https://lilaiireland.com/consult?utm_source=google&gclid=synthetic", "", "", false), {
+  page_location: "https://lilaiireland.com/consult?utm_source=google", page_referrer: "", page_title: "/consult",
 });
 assert.equal(googlePageContext("https://lilaiireland.com/consult?token=secret", "https://www.google.com/search?q=private")?.page_referrer, "https://www.google.com/search?q=private");
 assert.equal(googlePageContext("https://lilaiireland.com/consult", "https://lilaiireland.com/other?token=secret")?.page_referrer, "");

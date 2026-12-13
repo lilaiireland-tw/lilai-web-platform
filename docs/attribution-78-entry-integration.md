@@ -1,5 +1,7 @@
 # WordPress／Signup：統一發布接入
 
+> #120 新版 Cloudflare-hosted 接線與完整 WPCode HTML 見 [WordPress Unified Tracking Runbook](wordpress-unified-tracking-120.md)。本 PR 實作將同 build JS／CSS 納入 Platform assets，取代下方歷史的手動 WordPress 資產上傳方式；尚未正式部署或安裝。Next／Signup 維持原生 React，Meta disabled。舊 frame 與舊版本操作不能作為本次安裝指令。
+
 > Latest #106 operating decision: Google scope v3 requires renewed consent and
 > reviewed `NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE=google.v3` in addition to the
 > unchanged CRM v2.1 marker. See [the policy/migration review packet](google-consent-v3-review.md).

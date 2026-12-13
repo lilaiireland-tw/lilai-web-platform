@@ -46,6 +46,7 @@ jobs:
       WRANGLER_SEND_METRICS: 'false'
       NEXT_PUBLIC_ATTRIBUTION_RELEASE: ${{ vars.NEXT_PUBLIC_ATTRIBUTION_RELEASE }}
       NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE: ${{ vars.NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE }}
+      NEXT_PUBLIC_META_ASSESSMENT_RELEASE: ${{ vars.NEXT_PUBLIC_META_ASSESSMENT_RELEASE }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       RELEASE_MODE: ${{ inputs.mode }}
       COMPATIBILITY_APPROVED: ${{ inputs.compatibility_approved }}
@@ -70,6 +71,7 @@ jobs:
           npm run cf:build:production-platform
           npm run check:production-packaging
           npm run audit:production-assets
+          node scripts/production/tracking-assets.mjs check
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Preflight
@@ -99,6 +101,7 @@ jobs:
           CONSULT_GAS_ENDPOINT: ${{ secrets.CONSULT_GAS_ENDPOINT }}
           CONSULT_GAS_CREDENTIAL: ${{ secrets.CONSULT_GAS_CREDENTIAL }}
           CONSULT_UNSUBSCRIBE_SECRET: ${{ secrets.CONSULT_UNSUBSCRIBE_SECRET }}
+          META_ASSESSMENT_ACCESS_TOKEN: ${{ secrets.META_ASSESSMENT_ACCESS_TOKEN }}
       - name: Deploy Signup Backend
         run: node scripts/production/release.mjs backend
         env:
