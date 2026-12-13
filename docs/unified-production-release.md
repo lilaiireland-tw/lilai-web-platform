@@ -1,5 +1,35 @@
 # Unified Production Release
 
+## Optional Router release（Issue #109）
+
+Production Deploy 新增 `include_router` boolean，預設 false。false 保留原
+Platform／Signup Backend 流程與 Router 版本不得改變的限制；true 在相同
+main SHA、production reviewer、發布鎖及 Preflight 下，保存三 Worker 版本後，
+依序發布 **Router → Platform → Backend**。本次活動需 mode=release、
+include_router=true，實際審核相鄰版本／Schema／Queue／回滾相容性後才勾
+compatibility_approved。輸入核准不能代替現有線上版本的相容性證據。
+
+新 Router 必須相容於目前及目標 Platform；先維持 PLATFORM binding，
+只用既有 `versions upload --keep-vars` 與版本 activation，不更新任何資源。
+每一階段核對預期三版本及 infrastructure；候選 Version ID 與 commit／run／
+attempt 在 activation 前保存，成功且 probe 完成才標記 verified。每版 annotations
+須與該次發布身分相符。結果仍保存 production-evidence／results／verified；
+Summary 列三個 Worker 的版本，沒有自動回滾或新 workflow。
+
+受保護 Production Rollback 從可信 artifacts 取得恢復版本。現代失敗 run
+使用 before 與 results 驗證候選身分，接受正常的部分 forward deployment，
+拒絕未知外部 drift。恢復整合版為 Platform → Backend → Router；恢復舊版
+為 Backend → Platform → Router，只啟用有差異的版本。每步核對三版本與
+infrastructure，最後執行原 Smoke。相鄰 Router／Platform 相容性仍須人工核准。
+一般未變更 Router 的 release 不會寫入 Router。歷史 before 保留 Router 不變
+規則；歷史 verified 目標須與目前可信的成功 verified 紀錄相容，才可恢復
+已知 Router 版本。缺 artifacts／未知 drift／不正常的中斷回滾組合會停止，
+不接受手填 Version ID，不回復資料／Schema／Queue／Cron／Secrets／Routes。
+
+本次只修改程式與隔離測試，沒有本地執行測試、Build、Lint、Typecheck、
+額外 QA 或正式部署；新增情境由既有 Production validation CI 驗證。
+下方原始流程與歷史驗收紀錄須連同此 opt-in 規則閱讀。
+
 本 PR 僅建立程式碼與 CI/CD。尚未觸發正式部署、修改 Routes、套用 D1 Migration、
 送出正式申請、寄 Gmail、寫 Notion，亦未修改舊 Repository。
 
@@ -11,7 +41,8 @@ flowchart TD
   Dispatch --> Gate[production Environment / Required Reviewers / 全域發布鎖]
   Gate --> Validate[Validate / 同 SHA CI 成功 / OpenNext Build / Dry Run]
   Validate --> Preflight[Preflight / 唯讀資源檢查 / 保存已驗證的前一組版本]
-  Preflight --> Platform[Deploy Platform / versions upload + 100% activation]
+  Preflight --> RouterRelease[Deploy Router / optional / versions upload + activation]
+  RouterRelease --> Platform[Deploy Platform / versions upload + 100% activation]
   Platform --> Probe[直接 Service Binding 驗證新版 Signup 前端]
   Probe --> Backend[Deploy Signup Backend / 相同 main SHA]
   Backend --> Verify[Verify Production / 核心公開 Smoke + 基礎設施 + 版本對應]
@@ -21,7 +52,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  Public[lilaiireland.com / 現有 Routes] --> Router[lilai-web-platform-router / 不重新部署]
+  Public[lilaiireland.com / 現有 Routes] --> Router[lilai-web-platform-router / include_router opt-in]
   Public -->|既有兩條 signup routes| Signup[site-creator-vinext-starter]
   Router -->|PLATFORM| Platform[lilai-web-platform-production / Next.js + OpenNext + ASSETS]
   Router -->|其餘路由維持原行為| WP[既有 WordPress / WooCommerce origin]
@@ -83,7 +114,7 @@ Builds 或其他外部部署器；第一次切換前由維運人員確認並停�
 ## Workflows 與 Preflight
 
 `production-deploy.yml` 僅有 workflow_dispatch。只取 dispatch 的 main SHA，
-單一 runner 建置一次並依序執行六個具名階段。main 在 Preflight 前移動會要求
+單一 runner 建置一次並依序執行所選具名階段。main 在 Preflight 前移動會要求
 重新觸發；Preflight 後即使 main 移動，兩個 Worker 仍使用原本 checkout 的 SHA。
 非 main 的執行不會部署。`production-rollback.yml` 共用
 `cloudflare-production-release` concurrency group，`cancel-in-progress: false`。
@@ -114,7 +145,7 @@ Preflight 自動核對：
 Build 與 Wrangler Dry Run 在 Validate，未通過無法進入 Preflight 或部署。
 實際部署使用 `wrangler versions upload --keep-vars`，再以 Workers Deployments API
 啟用單一版本。它不執行會重套 Routes、Queue Consumer、Cron 或 workers.dev 設定的
-`wrangler deploy`；Router 完全不更新。Backend 明確 `--env production`，仍使用
+`wrangler deploy`；Router 僅在 include_router=true 時更新。Backend 明確 `--env production`，仍使用
 `worker/signup/index.ts`。初次部署移除舊 vinext 的 ASSETS / IMAGES binding，
 以 PLATFORM 提供 Next.js 頁面；原資料、Secrets 與 API 邏輯不變。
 
@@ -131,7 +162,7 @@ Signup 既有 workers.dev / previews 開啟狀態被明確記錄並持續檢查�
 1. 將 feature PR 合入 develop，完成 CI；再經 release PR 將 develop 合入 main。
 2. Actions → **Production Deploy** → main → mode=`release`。
 3. 審核相鄰版本相容性後勾選 compatibility，送出一次，通過 production reviewer。
-4. 等待六階段通過。保存 Release Summary、`production-evidence`、
+4. 等待所選階段通過。保存 Release Summary、`production-evidence`、
    `production-results`、`production-verified` artifacts。
 
 不需操作舊 Repo、不需 Migration 或改 Routes。latest verified artifact 遺失、

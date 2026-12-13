@@ -4,6 +4,12 @@ import { DecemberDepartureInteractions } from "./DecemberDepartureInteractions";
 import "./december-departure.css";
 import "./december-departure-fonts.css";
 
+const instagramLink = <a className="ldc-textlink" href="https://www.instagram.com/lilaiireland/" target="_blank" rel="noopener noreferrer">Instagram 粉絲專頁</a>;
+const drawAnnouncement = <>抽獎日期待公布，請關注我們的{instagramLink}，得獎者將另行以 Email 通知。</>;
+const winnerNotice = <>得獎者將另行以 Email 個別通知。得獎名單同樣透過哩來{instagramLink}公告，公告時間另行公布，以暱稱或去識別化姓名呈現，不公開完整姓名、Email、電話或其他不必要的個人資訊。</>;
+const claimRules = "正取得獎者須於得獎通知發出後 7 日內回覆並提供領獎所需資訊。逾期未回覆者，視為放棄領獎資格。PLAN 與 GO 各設一位備取。正取放棄領獎資格時，依備取順序通知遞補。備取得獎者同樣須於通知發出後 7 日內回覆；逾期未回覆者，該獎項不再遞補。";
+const giftDelivery = "獎品由團隊透過 LINE 禮物人工發送，得獎者須依通知提供發送禮物所需的 LINE 聯絡資訊。PLAN／GO 的實際發獎日期由團隊於得獎通知及領獎聯繫時說明；星巴克飲料券維持 2027 年 1 月統一派發。";
+
 export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
   const state = event.status === "archived" ? "ended" : event.status;
   const ctaEnabled = event.status !== "archived";
@@ -55,7 +61,7 @@ export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
           <span className="ldc-card__stage">01 PLAN</span>
           <h3 className="ldc-card__title">免費出發評估</h3>
           <p className="ldc-card__reward">送冒險資金計算機，再抽全家 $500 禮物卡。</p>
-          <p className="ldc-card__cond">活動期間完成符合資格的免費出發評估。計算機以 Email 寄送；$500 禮物卡共抽 2 位，2027/01/15 抽獎，非每人皆得。</p>
+          <p className="ldc-card__cond">活動期間完成符合資格的免費出發評估。計算機以 Email 人工交付；$500 禮物卡共抽 2 位，非每人皆得。{drawAnnouncement}</p>
           <a className="ldc-card__link" href="#plan">看 PLAN 詳細說明</a>
         </div>
       </article>
@@ -76,7 +82,7 @@ export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
           <span className="ldc-card__stage">03 GO</span>
           <h3 className="ldc-card__title">12 月成功報名語校</h3>
           <p className="ldc-card__reward">總獎額 $3,000：共抽 3 位，每位全家 $1,000 禮物卡。</p>
-          <p className="ldc-card__cond">12/31 前完成訂金支付並繳交學校報名資料，經哩來核對符合資格即可參加；2027/01/15 抽獎，非每位報名者皆得。</p>
+          <p className="ldc-card__cond">12/31 前完成訂金支付並繳交學校報名資料，經哩來核對符合資格即可參加，非每位報名者皆得。{drawAnnouncement}</p>
           <a className="ldc-card__link" href="#go">看 GO 詳細說明</a>
         </div>
       </article>
@@ -100,7 +106,7 @@ export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
         </ul>
         <div className="ldc-btnrow"><a className="ldc-btn ldc-btn--primary" href={ctaEnabled ? departureConfig.planUrl : undefined} aria-disabled={!ctaEnabled || undefined} data-ldc-href="planUrl" data-track="plan_cta_click" data-track-location="plan_section">免費評估，領取出發工具</a></div>
         <p className="ldc-hint"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#005230" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>完成評估後，記得留下聯絡方式或私訊官方 LINE，才能接續取得說明分享會重播資訊喔！</span></p>
-        {event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・計算機正式交付檔案版本與 Email 寄送時程</span>}
+
       </div>
     </div>
     <div className="ldc-draw">
@@ -108,7 +114,7 @@ export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
       <div style={{"display": "flex", "flexDirection": "column", "gap": "8px"}}>
         <span className="ldc-tag ldc-tag--gold">PLAN 加碼抽獎</span>
         <p className="ldc-draw__t">加碼抽全家 $500 禮物卡！</p>
-        <p><strong>共抽 2 位，每位全家 $500 禮物卡。</strong>2026/12/1 起完成符合資格的免費出發評估即可參加，每人限一次（以姓名與 Email 核對）；2027/01/15 抽獎，以 Email 通知，非每人皆得。完整規則請見<a className="ldc-textlink" href="#terms">活動辦法</a>。</p>
+        <p><strong>共抽 2 位，每位全家 $500 禮物卡。</strong>2026/12/1 起完成符合資格的免費出發評估即可參加，每人限一次（以姓名與 Email 核對），非每人皆得。{drawAnnouncement}完整規則請見<a className="ldc-textlink" href="#terms">活動辦法</a>。</p>
       </div>
     </div>
   </div>
@@ -123,7 +129,7 @@ export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
         <p className="ldc-contact__body">想取得說明分享會重播，建議留下方便聯繫的 LINE ID 或 IG 帳號，也可以直接私訊哩來官方 LINE，並提供一個用來觀看重播的 Gmail 帳號。學長姐團隊會人工開放 YouTube 重播，觀看權限自開放起 7 天有效。看完後記得回覆我們，團隊確認資格後才會提供免費諮詢預約連結。</p>
         <div className="ldc-btnrow"><a data-ldc-line="ready" className="ldc-btn ldc-btn--primary" href={ctaEnabled ? departureConfig.officialLineUrl : undefined} aria-disabled={!ctaEnabled || undefined} data-ldc-href="officialLineUrl" target="_blank" rel="noopener" data-track="official_line_click" data-track-location="contact">我已完成評估，聯繫哩來領取重播</a><a className="ldc-btn ldc-btn--ghost" href={ctaEnabled ? departureConfig.planUrl : undefined} aria-disabled={!ctaEnabled || undefined} data-ldc-href="planUrl" data-track="plan_cta_click" data-track-location="contact">還沒評估？先完成免費出發評估</a></div>
         <div className="ldc-prefill"><span className="ldc-prefill__k">不知道怎麼開口？可以直接傳：</span><span className="ldc-prefill__msg">「嗨，我已完成免費出發評估，想領取說明分享會重播。請問如何確認我的評估資料？」</span><span className="ldc-prefill__s">核對時提供你填寫評估時的 Email；開放重播時，再提供一個觀看用的 Gmail 帳號。</span></div>
-        <div style={{"marginTop": "12px"}}>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・官方 LINE 連結已提供，待實機點擊測試</span>}</div>
+        <div style={{"marginTop": "12px"}}></div>
       </div>
       <div className="ldc-ways">
         <span className="ldc-ways__t">完成評估後，兩件事</span>
@@ -133,7 +139,7 @@ export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
         </ol>
         <p className="ldc-ways__tip">留了 LINE ID 或 IG，不代表一定能順利聯繫上。如果尚未收到我們的聯繫，也歡迎主動私訊哩來官方 LINE。</p>
         <p className="ldc-privacy">留下的聯絡方式依評估表單的同意條款與<a href="https://lilaiireland.com/agreement/">隱私權政策</a>使用。</p>
-        {event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・計算機寄送時程；同意條款是否涵蓋活動聯繫、重播 Gmail 與抽獎核對</span>}
+
       </div>
     </div>
   </div>
@@ -183,10 +189,10 @@ export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
       <div className="ldc-col">
         <span className="ldc-tag">03 GO・12 月成功報名</span>
         <h2 className="ldc-h2" id="ldc-go-h">決定出發了？<br />再為你加碼一份祝福。</h2>
-        <p className="ldc-reward">12 月成功報名，<br />抽全家 NT$3,000 禮物卡！</p>
-        <p className="ldc-lead"><strong>總獎額 NT$3,000｜共抽 3 位，每位全家 NT$1,000 禮物卡。</strong>2026/12/31 前完成訂金支付並繳交學校報名所需資料，經哩來核對符合資格，即可參加 2027/01/15 的抽獎；不需要先完成免費評估或免費諮詢。非每位報名者皆可獲得。</p>
+        <p className="ldc-reward">12 月成功報名，<br />抽全家禮物卡，<br />總獎額 NT$3,000！</p>
+        <p className="ldc-lead"><strong>總獎額 NT$3,000｜共抽 3 位，每位全家 NT$1,000 禮物卡。</strong>2026/12/31 前完成訂金支付並繳交學校報名所需資料，經哩來核對符合資格，即可參加抽獎；不需要先完成免費評估或免費諮詢。非每位報名者皆可獲得。{drawAnnouncement}</p>
         <div className="ldc-btnrow"><a className="ldc-btn ldc-btn--primary" href={ctaEnabled ? departureConfig.goUrl : undefined} aria-disabled={!ctaEnabled || undefined} data-ldc-href="goUrl" data-track="go_cta_click" data-track-location="go_section">了解適合我的語言學校方案</a></div>
-        {event.status === "draft" && <span className="ldc-contents" data-ldc-draft-only><span className="ldc-note">NEEDS_CONFIRMATION・GO 獎項改為 3 位各 $1,000（原寫法為單一得獎者拿 3 張）是否影響先前已公開的承諾</span><span className="ldc-note">內部：取消報名、訂金退款與已領禮券的處理規則待契約與法務審查，未核准前不得對外公布</span></span>}
+
       </div>
     </div>
   </div>
@@ -242,22 +248,22 @@ export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
     <div className="ldc-sechead"><span className="ldc-eyebrow">FAQ</span><h2 className="ldc-h2" id="ldc-faq-h">常見問題</h2></div>
     <div className="ldc-faq">
       <div className="ldc-faq__item" data-faq="q1"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q1-btn" aria-expanded="false" aria-controls="ldc-faq-q1">三個活動一定要全部參加嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q1" role="region" aria-labelledby="ldc-faq-q1-btn"><p>不用。只想先算預算，參加 PLAN 就好；已經準備報名，可以直接參加 GO。免費一對一諮詢（TALK）則需要先完成免費評估，聯繫學長姐團隊、看完 7 天重播並回覆後，由團隊確認資格。</p></div></div>
-      <div className="ldc-faq__item" data-faq="q2"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q2-btn" aria-expanded="false" aria-controls="ldc-faq-q2">完成免費出發評估，就一定能得到 Excel 嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q2" role="region" aria-labelledby="ldc-faq-q2-btn"><p>活動期間完成符合資格的免費出發評估，就能免費領取《冒險資金計算機》Excel 工具，以 Email 寄送。這份工具不是抽獎，也不需要另外留下 LINE ID 才能領取。</p>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・正式交付檔案版本與寄送時程</span>}</div></div>
-      <div className="ldc-faq__item" data-faq="q3"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q3-btn" aria-expanded="false" aria-controls="ldc-faq-q3">完成評估就能拿到 $500 禮物卡嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q3" role="region" aria-labelledby="ldc-faq-q3-btn"><p>不一定。全家 $500 禮物卡是抽獎：完成符合資格的免費出發評估就能參加，共抽 2 位、每位 $500，2027/01/15 抽獎並以 Email 通知，非每人皆得。</p>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・備取回覆期限與發獎日期</span>}</div></div>
-      <div className="ldc-faq__item" data-faq="q4"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q4-btn" aria-expanded="false" aria-controls="ldc-faq-q4">完成免費評估後，如何觀看說明分享會重播？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q4" role="region" aria-labelledby="ldc-faq-q4-btn"><p>完成評估後，建議留下 LINE ID 或 IG 帳號，或直接私訊<a data-ldc-line="ready" href={ctaEnabled ? departureConfig.officialLineUrl : undefined} aria-disabled={!ctaEnabled || undefined} data-ldc-href="officialLineUrl" target="_blank" rel="noopener" data-track="official_line_click" data-track-location="faq">哩來官方 LINE</a>。學長姐回覆、雙方聯繫上之後，請提供一個觀看用的 Gmail 帳號，團隊會人工開放 YouTube 重播，觀看權限自開放起 7 天有效。如果尚未收到我們的聯繫，也歡迎主動私訊哩來官方 LINE。</p>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・YouTube 七天授權與撤銷尚未實測</span>}</div></div>
+      <div className="ldc-faq__item" data-faq="q2"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q2-btn" aria-expanded="false" aria-controls="ldc-faq-q2">完成免費出發評估，就一定能得到 Excel 嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q2" role="region" aria-labelledby="ldc-faq-q2-btn"><p>活動期間完成符合資格的免費出發評估，就能免費領取《冒險資金計算機》Excel 工具，以 Email 寄送。這份工具不是抽獎，也不需要另外留下 LINE ID 才能領取。</p></div></div>
+      <div className="ldc-faq__item" data-faq="q3"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q3-btn" aria-expanded="false" aria-controls="ldc-faq-q3">完成評估就能拿到 $500 禮物卡嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q3" role="region" aria-labelledby="ldc-faq-q3-btn"><p>不一定。全家 $500 禮物卡是抽獎：完成符合資格的免費出發評估就能參加，共抽 2 位、每位 $500，非每人皆得。{drawAnnouncement}</p></div></div>
+      <div className="ldc-faq__item" data-faq="q4"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q4-btn" aria-expanded="false" aria-controls="ldc-faq-q4">完成免費評估後，如何觀看說明分享會重播？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q4" role="region" aria-labelledby="ldc-faq-q4-btn"><p>完成評估後，建議留下 LINE ID 或 IG 帳號，或直接私訊<a data-ldc-line="ready" href={ctaEnabled ? departureConfig.officialLineUrl : undefined} aria-disabled={!ctaEnabled || undefined} data-ldc-href="officialLineUrl" target="_blank" rel="noopener" data-track="official_line_click" data-track-location="faq">哩來官方 LINE</a>。學長姐回覆、雙方聯繫上之後，請提供一個觀看用的 Gmail 帳號，團隊會人工開放 YouTube 重播，觀看權限自開放起 7 天有效。如果尚未收到我們的聯繫，也歡迎主動私訊哩來官方 LINE。</p></div></div>
       <div className="ldc-faq__item" data-faq="q5"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q5-btn" aria-expanded="false" aria-controls="ldc-faq-q5">看完重播，就可以直接預約免費諮詢嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q5" role="region" aria-labelledby="ldc-faq-q5-btn"><p>觀看完畢後，請再次聯繫哩來學長姐團隊確認。符合免費諮詢資格者，將由團隊提供專屬預約連結。重播觀看是以你的回覆為準，系統不會自動判定。</p></div></div>
       <div className="ldc-faq__item" data-faq="q8"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q8-btn" aria-expanded="false" aria-controls="ldc-faq-q8">星巴克飲料券是預約成功就送嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q8" role="region" aria-labelledby="ldc-faq-q8-btn"><p>不是。活動期間前 20 位符合資格且實際完成首次免費一對一諮詢者，才能獲得星巴克 $155 星享飲料券，於 2027 年 1 月統一派發。完成評估或預約諮詢，不代表已保留贈禮名額。</p></div></div>
       <div className="ldc-faq__item" data-faq="q13"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q13-btn" aria-expanded="false" aria-controls="ldc-faq-q13">可以跳過免費評估，直接報名語校嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q13" role="region" aria-labelledby="ldc-faq-q13-btn"><p>可以。已準備好出發的學生，可直接了解語校方案及報名方式。2026/12/31 前完成訂金支付並繳交學校報名資料、經哩來核對符合資格者，可以參加 GO 抽獎（共 3 位，每位全家 $1,000 禮物卡）。</p></div></div>
-      <div className="ldc-faq__item" data-faq="q14"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q14-btn" aria-expanded="false" aria-controls="ldc-faq-q14">如果對獎品與抽獎規則有疑問，該如何聯絡哩來？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q14" role="region" aria-labelledby="ldc-faq-q14-btn"><p>可以直接私訊<a data-ldc-line="ready" href={ctaEnabled ? departureConfig.officialLineUrl : undefined} aria-disabled={!ctaEnabled || undefined} data-ldc-href="officialLineUrl" target="_blank" rel="noopener" data-track="official_line_click" data-track-location="faq">哩來官方 LINE</a>，或寫信到 <a href="mailto:lilaiireland@gmail.com">lilaiireland@gmail.com</a>、到 Instagram <a href="https://www.instagram.com/lilaiireland/" target="_blank" rel="noopener">@lilaiireland</a> 私訊我們。</p>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・OFFICIAL_LINE_URL</span>}</div></div>
+      <div className="ldc-faq__item" data-faq="q14"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q14-btn" aria-expanded="false" aria-controls="ldc-faq-q14">如果對獎品與抽獎規則有疑問，該如何聯絡哩來？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q14" role="region" aria-labelledby="ldc-faq-q14-btn"><p>可以直接私訊<a data-ldc-line="ready" href={ctaEnabled ? departureConfig.officialLineUrl : undefined} aria-disabled={!ctaEnabled || undefined} data-ldc-href="officialLineUrl" target="_blank" rel="noopener" data-track="official_line_click" data-track-location="faq">哩來官方 LINE</a>，或寫信到 <a href="mailto:lilaiireland@gmail.com">lilaiireland@gmail.com</a>、到 Instagram <a href="https://www.instagram.com/lilaiireland/" target="_blank" rel="noopener">@lilaiireland</a> 私訊我們。</p></div></div>
       <div className="ldc-faq__moreblock"><button type="button" className="ldc-faq__more" data-faq="more" aria-expanded="false" aria-controls="ldc-faq-morelist">查看更多常見問題（8）</button><div className="ldc-faq__morelist" hidden id="ldc-faq-morelist">
         <div className="ldc-faq__item" data-faq="q6"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q6-btn" aria-expanded="false" aria-controls="ldc-faq-q6">一定要提供 LINE ID 和 IG 帳號嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q6" role="region" aria-labelledby="ldc-faq-q6-btn"><p>不需要同時提供兩種聯絡方式。建議至少提供一個可聯繫的管道，也可以直接透過<a data-ldc-line="ready" href={ctaEnabled ? departureConfig.officialLineUrl : undefined} aria-disabled={!ctaEnabled || undefined} data-ldc-href="officialLineUrl" target="_blank" rel="noopener" data-track="official_line_click" data-track-location="faq">哩來官方 LINE</a>主動聯繫。</p></div></div>
         <div className="ldc-faq__item" data-faq="q6b"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q6b-btn" aria-expanded="false" aria-controls="ldc-faq-q6b">加入哩來官方 LINE 好友，就算完成聯繫了嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q6b" role="region" aria-labelledby="ldc-faq-q6b-btn"><p>還不算。加入好友後，請傳訊息給我們，例如「我已完成免費出發評估，想領取說明分享會重播」。學長姐回覆並用你評估時的 Email 核對資料後，才算聯繫上。</p></div></div>
         <div className="ldc-faq__item" data-faq="q7"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q7-btn" aria-expanded="false" aria-controls="ldc-faq-q7">免費諮詢可以直接從官網預約嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q7" role="region" aria-labelledby="ldc-faq-q7-btn"><p>免費諮詢採資格確認制，符合條件的學生會由哩來學長姐團隊提供預約連結。</p></div></div>
         <div className="ldc-faq__item" data-faq="q9"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q9-btn" aria-expanded="false" aria-controls="ldc-faq-q9">如果前 20 位已額滿怎麼辦？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q9" role="region" aria-labelledby="ldc-faq-q9-btn"><p>額滿後就不再提供新的星巴克贈禮資格。前 20 位只是贈禮名額，不是免費諮詢的名額，仍歡迎了解適合你的諮詢方式。頁面不會顯示即時剩餘名額。</p></div></div>
-        <div className="ldc-faq__item" data-faq="q10"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q10-btn" aria-expanded="false" aria-controls="ldc-faq-q10">星巴克飲料券什麼時候發送？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q10" role="region" aria-labelledby="ldc-faq-q10-btn"><p>2027 年 1 月統一派發，每人限領一次。</p>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・星巴克飲料券派發管道</span>}</div></div>
-        <div className="ldc-faq__item" data-faq="q11"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q11-btn" aria-expanded="false" aria-controls="ldc-faq-q11">成功報名語校如何認定？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q11" role="region" aria-labelledby="ldc-faq-q11-btn"><p>2026/12/31 前完成訂金支付，並繳交學校報名所需資料，經哩來核對符合資格，即視為成功報名。</p>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・正式活動辦法與條款審核</span>}</div></div>
-        <div className="ldc-faq__item" data-faq="q12"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q12-btn" aria-expanded="false" aria-controls="ldc-faq-q12">GO 的 $3,000 是一個人拿到嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q12" role="region" aria-labelledby="ldc-faq-q12-btn"><p>不是。GO 總獎額 NT$3,000，共抽 3 位得獎者，每位獲得一張全家 NT$1,000 禮物卡；不是一位得獎者拿 3 張，也不是每位報名者都會收到。2027/01/15 抽獎，以 Email 通知。</p></div></div>
-        <div className="ldc-faq__item" data-faq="q15"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q15-btn" aria-expanded="false" aria-controls="ldc-faq-q15">中獎後怎麼領獎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q15" role="region" aria-labelledby="ldc-faq-q15-btn"><p>我們會以 Email 通知中獎者，得獎名單以暱稱或去識別化姓名公布（例如「夏○皓」）。正取需於通知後 7 日內回覆；PLAN 與 GO 各設一位備取，正取逾期未回覆時依正式辦法通知備取，備取也未回覆則該獎項不再遞補。獎品透過 LINE 禮物發送。</p>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・備取回覆期限起訖、獎品發放日期、LINE 禮物收件資訊、公告方式</span>}</div></div>
+        <div className="ldc-faq__item" data-faq="q10"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q10-btn" aria-expanded="false" aria-controls="ldc-faq-q10">星巴克飲料券什麼時候發送？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q10" role="region" aria-labelledby="ldc-faq-q10-btn"><p>2027 年 1 月統一派發，由團隊透過 LINE 禮物人工發送，每人限領一次。</p></div></div>
+        <div className="ldc-faq__item" data-faq="q11"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q11-btn" aria-expanded="false" aria-controls="ldc-faq-q11">成功報名語校如何認定？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q11" role="region" aria-labelledby="ldc-faq-q11-btn"><p>2026/12/31 前完成訂金支付，並繳交學校報名所需資料，經哩來核對符合資格，即視為成功報名。</p></div></div>
+        <div className="ldc-faq__item" data-faq="q12"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q12-btn" aria-expanded="false" aria-controls="ldc-faq-q12">GO 的 $3,000 是一個人拿到嗎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q12" role="region" aria-labelledby="ldc-faq-q12-btn"><p>不是。GO 總獎額 NT$3,000，共抽 3 位得獎者，每位獲得一張全家 NT$1,000 禮物卡；不是一位得獎者拿 3 張，也不是每位報名者都會收到。{drawAnnouncement}</p></div></div>
+        <div className="ldc-faq__item" data-faq="q15"><h3 className="ldc-faq__h"><button type="button" className="ldc-faq__btn" id="ldc-faq-q15-btn" aria-expanded="false" aria-controls="ldc-faq-q15">中獎後怎麼領獎？</button></h3><div className="ldc-faq__a" hidden id="ldc-faq-q15" role="region" aria-labelledby="ldc-faq-q15-btn"><p>{winnerNotice}</p><p>{claimRules}</p><p>{giftDelivery}</p></div></div>
       </div></div>
     </div>
   </div>
@@ -268,19 +274,21 @@ export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
     <div className="ldc-sechead"><span className="ldc-eyebrow">OFFICIAL TERMS</span><h2 className="ldc-h2" id="ldc-terms-h">活動辦法與注意事項</h2></div>
     <p className="ldc-disclaimer">本活動由哩來愛爾蘭自行舉辦，並非星巴克或全家便利商店官方合作活動。</p>
     <dl className="ldc-terms">
-      <div><dt>主辦單位</dt><dd><span>哩來愛爾蘭 Lilai Ireland</span>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・正式主辦公司名稱</span>}</dd></div>
-      <div><dt>活動期間</dt><dd><span>2026/12/1–12/31</span></dd></div>
-      <div><dt>活動參加資格</dt><dd><span>PLAN：2026/12/1 起完成符合資格的免費出發評估，每人限一次，以姓名與 Email 核對重複紀錄。TALK：依下方免費諮詢資格流程。GO：2026/12/31 前完成訂金支付並繳交學校報名所需資料，經哩來核對符合資格，不需先完成免費評估或免費諮詢。</span>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・個資與活動條款最終審核</span>}</dd></div>
-      <div><dt>免費評估贈品與抽獎規則</dt><dd><span>完成符合資格的免費出發評估，可免費領取《冒險資金計算機》Excel 工具（以 Email 寄送），並取得全家 NT$500 虛擬禮物卡抽獎資格；共抽 2 位，非每人皆得。</span>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・計算機正式交付檔案版本與寄送時程</span>}</dd></div>
-      <div><dt>免費諮詢資格與前 20 位認定標準</dt><dd><span>免費一對一諮詢採資格確認制：完成免費出發評估並與哩來取得聯繫、提供觀看用的 Gmail 帳號後，由學長姐團隊人工開放 YouTube 說明分享會重播，觀看權限自開放起 7 天有效；觀看後回覆確認，經團隊確認資格者取得專屬預約連結。星巴克 $155 星享飲料券限本次活動前 20 位符合資格且實際完成首次免費一對一諮詢者，依諮詢實際完成時間排序（非評估或預約順序），每人限一次，2027 年 1 月統一派發；額滿後不再提供新的贈禮資格。</span>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・免費諮詢資格條件是否對外說明</span>}</dd></div>
-      <div><dt>成功報名認定標準</dt><dd><span>2026/12/31 前完成訂金支付，並繳交學校報名所需資料，經哩來核對符合資格。</span>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・條款審核；GO 獎項變更是否影響先前公開承諾</span>}</dd></div>
-      <div><dt>抽獎得獎人數</dt><dd><span>PLAN：共 2 位，每位全家 NT$500 虛擬禮物卡。GO：共 3 位，每位全家 NT$1,000 虛擬禮物卡（總獎額 NT$3,000）。PLAN 與 GO 各另設 1 位備取。</span></dd></div>
-      <div><dt>抽獎日期</dt><dd><span>2027/01/15，PLAN 與 GO 統一抽獎。</span></dd></div>
-      <div><dt>得獎通知方式</dt><dd><span>以 Email 通知中獎者；得獎名單以暱稱或去識別化姓名公布（例如「夏○皓」）。</span><span className="ldc-tbd">（待補：得獎名單公布管道與日期）</span>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION</span>}</dd></div>
-      <div><dt>領獎期限與方法</dt><dd><span>正取須於通知後 7 日內回覆；逾期未回覆，依正式辦法通知備取；備取也未回覆，該獎項不再遞補。獎品透過 LINE 禮物發送。</span><span className="ldc-tbd">（待補：備取回覆期限起訖、獎品發放日期、LINE 禮物收件資訊）</span>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・備取通知及發獎完整細則</span>}</dd></div>
-      <div><dt>禮券使用與有效期限</dt><dd><span className="ldc-tbd">（待補）</span>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION</span>}</dd></div>
-      <div><dt>個人資料使用與隱私告知</dt><dd><span>網站隱私權政策：<a href="https://lilaiireland.com/agreement/">lilaiireland.com/agreement</a></span>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION・本活動的個資使用說明</span>}</dd></div>
-      <div><dt>稅務與依法應遵守事項</dt><dd><span className="ldc-tbd">（待補）</span>{event.status === "draft" && <span data-ldc-draft-only className="ldc-note">NEEDS_CONFIRMATION</span>}</dd></div>
+      <div><dt>主辦單位及聯絡資訊</dt><dd><span>築夢愛爾國際留遊學顧問（品牌：哩來愛爾蘭 Lilai Ireland）。Email：<a href="mailto:lilaiireland@gmail.com">lilaiireland@gmail.com</a>；Instagram：{instagramLink}；<a href={departureConfig.officialLineUrl} target="_blank" rel="noopener noreferrer">官方 LINE</a>。</span></dd></div>
+      <div><dt>活動期間</dt><dd><span>2026/12/01 至 2026/12/31，台灣時間，包含 12/31 當天。</span></dd></div>
+      <div><dt>活動參加資格</dt><dd><span>PLAN：活動期間完成符合資格的免費出發評估，每人限一次，以姓名與 Email 核對重複紀錄。TALK：依下方免費諮詢資格流程。GO：2026/12/31 前完成訂金支付並繳交學校報名所需資料，經團隊核對符合資格，不需先完成 PLAN 或 TALK。</span></dd></div>
+      <div><dt>免費評估贈品與抽獎規則</dt><dd><span>完成符合資格的免費出發評估，即可領取《冒險資金計算機》Excel 工具，由團隊透過 Email 人工交付，並取得全家 NT$500 禮物卡抽獎資格；共抽 2 位，每位 NT$500，非每人皆得。</span></dd></div>
+      <div><dt>免費諮詢資格與前 20 位認定標準</dt><dd><span>完成免費出發評估並與哩來取得聯繫、提供觀看用 Gmail 帳號後，由團隊人工開通 YouTube 重播，觀看權限自開通起七天有效。觀看完成後由學生回覆，團隊確認資格後提供諮詢預約連結。前 20 位符合資格且實際完成首次免費一對一諮詢者，贈送星巴克 NT$155 飲料券，依實際完成諮詢時間排序，非填寫評估或預約順序。每人限領一次，額滿後不再提供新的贈禮資格；星巴克飲料券於 2027 年 1 月統一派發，由團隊透過 LINE 禮物人工發送。</span></dd></div>
+      <div><dt>成功報名認定標準</dt><dd><span>2026/12/31 前完成訂金支付及學校報名所需資料繳交，經團隊核對符合資格，即可參加 GO 抽獎，不需要先完成 PLAN 或 TALK。</span></dd></div>
+      <div><dt>抽獎得獎人數</dt><dd><span>PLAN：共 2 位，每位全家 NT$500 禮物卡。GO：共 3 位，每位全家 NT$1,000 禮物卡，總獎額 NT$3,000。PLAN 與 GO 各設一位備取。</span></dd></div>
+      <div><dt>抽獎日期</dt><dd><span>PLAN 與 GO 統一抽獎，日期待公布，請關注我們的{instagramLink}。</span></dd></div>
+      <div><dt>得獎通知方式</dt><dd><span>{winnerNotice}</span></dd></div>
+      <div><dt>領獎期限與備取規則</dt><dd><span>{claimRules}</span></dd></div>
+      <div><dt>獎品發送</dt><dd><span>{giftDelivery}</span></dd></div>
+      <div><dt>禮券使用與有效期限</dt><dd><span>獎品之使用方式、適用門市、使用限制及有效期限，依實際發送之電子禮券所載資訊及發行商適用規定為準。</span></dd></div>
+      <div><dt>報名取消及退款</dt><dd><span>報名取消及退款事宜，依雙方既有報名契約及適用法令辦理。</span></dd></div>
+      <div><dt>個人資料使用與隱私告知</dt><dd><span>參加者提供的姓名、Email、聯絡方式、觀看重播所需 Gmail 帳號及領獎所需資訊，將於本活動必要範圍內，用於資格核對、活動聯繫、重播觀看權限管理、抽獎、得獎通知及獎品發送。相關個人資料之處理依適用法令及<a href="https://lilaiireland.com/agreement/">哩來愛爾蘭網站隱私權政策</a>辦理。</span></dd></div>
+      <div><dt>稅務與依法應遵守事項</dt><dd><span>本活動相關稅務事項及其他依法應遵守之義務，依適用法令辦理。</span></dd></div>
     </dl>
   </div>
 </section>
@@ -301,7 +309,7 @@ export function DecemberDepartureCampaign({ event }: { event: EventContent }) {
 <div className="ldc-sticky">
   <a className="ldc-btn ldc-btn--primary" href={ctaEnabled ? departureConfig.planUrl : undefined} aria-disabled={!ctaEnabled || undefined} data-ldc-href="planUrl" data-track="plan_cta_click" data-track-location="sticky">免費出發評估</a>
   <a className="ldc-sticky__link" href="#rewards">查看三份應援</a>
-  {event.status === "draft" && <span data-ldc-draft-only className="ldc-sticky__safe" aria-hidden="true">LINE／<br />Cookie<br />保留區</span>}
+
 </div>
 </div>
   </DecemberDepartureInteractions>;

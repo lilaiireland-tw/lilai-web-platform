@@ -4,13 +4,16 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs
 import { resolve } from "node:path";
 import { baseline, platformConfig, backendConfig, scriptPath, api, github,
   run, save, read, capture, assertSource, assertInfrastructure, assertCiRun, uploadedVersion,
-  assertAttributionRelease, assertVersionBinding } from "./lib.mjs";
+  assertAttributionRelease, assertVersionBinding, routerConfig, releaseStages, assertCandidate,
+  assertWorkerVersions, assertReleaseProgress } from "./lib.mjs";
 import { preflightSmoke, publicSmoke, bindingSmoke, request } from "./smoke.mjs";
 import { withPlatformSecrets, assertPlatformSecrets } from "./platform-secrets.mjs";
 import { assertGoogleRelease, assertGoogleBuild, verifyGooglePages } from "./google-release.mjs";
 
 const directory = ".cloudflare/release";
 const first = process.env.RELEASE_MODE === "first-cutover";
+const includeRouter = process.env.INCLUDE_ROUTER === "true";
+const identity = { commit: process.env.GITHUB_SHA, runId: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT };
 const message = `git:${process.env.GITHUB_SHA};run:${process.env.GITHUB_RUN_ID};attempt:${process.env.GITHUB_RUN_ATTEMPT}`;
 function command(command, args) {
   const result = spawnSync(command, args, { stdio: "inherit" });
@@ -52,22 +55,23 @@ async function lastVerified() {
       if (runInfo.conclusion !== "success") continue;
       const record = read(`${directory}/verified.json`);
       assert.equal(record.status, "verified");
+      if (record.release) {
+        assert.equal(record.release.commit, runInfo.head_sha);
+        assert.equal(record.release.runId, String(runInfo.id));
+        assert.equal(record.release.attempt, String(runInfo.run_attempt));
+      }
       return record;
     }
     if (result.artifacts.length < 100) break;
   }
   throw new Error("No retained verified release: first-cutover or separately reviewed baseline recovery required");
 }
-function samePair(actual, expected) {
-  for (const name of [baseline.platform, baseline.backend, baseline.router]) {
-    assert.equal(actual.workers[name].version, expected.workers[name].version, `${name}: external deployment drift`);
-  }
-}
+const samePair = assertWorkerVersions;
 async function preflight() {
   assertGoogleBuild();
   assertAttributionRelease();
   assert(["first-cutover", "release"].includes(process.env.RELEASE_MODE));
-  assert.equal(process.env.COMPATIBILITY_APPROVED, "true", "Review adjacent frontend/backend and Queue payload compatibility");
+  assert.equal(process.env.COMPATIBILITY_APPROVED, "true", "Review adjacent Router/Platform/Backend and Queue payload compatibility");
   await sourceAndProtection();
   const token = await api(`accounts/${baseline.account_id}/tokens/verify`);
   assert.equal(token.status, "active", "Cloudflare token is inactive");
@@ -81,6 +85,7 @@ async function preflight() {
     samePair(snapshot, previous);
     snapshot.commit = previous.commit;
   }
+  snapshot.release = { ...identity, includeRouter };
   snapshot.legacy = first;
   snapshot.smoke = await preflightSmoke();
   snapshot.status = "verified-before";
@@ -93,15 +98,21 @@ async function deploy(name, config, env = []) {
   assert.equal(read(".next/attribution-entry/manifest.json").release, attributionRelease,
     "Platform/WP shared bundle was not built with the approved release marker");
   await sourceAndProtection({ currentMain: false });
+  assert.equal(process.env.COMPATIBILITY_APPROVED, "true", "Review adjacent Router/Platform/Backend compatibility");
   const before = read(`${directory}/before.json`);
-  const current = await capture();
-  // Backend is still legacy during first-cutover, including after Platform activation.
-  assertInfrastructure(current, first);
+  assert.deepEqual(before.release, { ...identity, includeRouter }, "Preflight identity/options changed");
+  const plan = releaseStages(includeRouter);
+  const index = plan.findIndex(stage => stage[0] === name);
+  assert(index >= 0, "Worker not included in this release");
   const expected = structuredClone(before);
-  if (name === baseline.backend) {
-    assert(existsSync(`${directory}/platform.json`), "Platform deployment/probe must finish first");
-    expected.workers[baseline.platform].version = read(`${directory}/platform.json`).version;
+  for (const [priorName, file] of plan.slice(0, index)) {
+    const record = read(`${directory}/${file}.json`);
+    assertCandidate(record, identity);
+    assert.equal(record.status, "verified", "Previous stage/probe did not finish");
+    expected.workers[priorName].version = record.version;
   }
+  const current = await capture();
+  assertInfrastructure(current, first);
   samePair(current, expected);
   const output = `${directory}/${name}-upload.ndjson`;
   writeFileSync(output, "");
@@ -117,36 +128,59 @@ async function deploy(name, config, env = []) {
   assert.equal(uploaded.annotations?.["workers/message"], message, "Uploaded version does not match commit/run");
   if (name === baseline.backend) assertVersionBinding(uploaded, "ATTRIBUTION_RELEASE", attributionRelease);
   if (name === baseline.platform) assertPlatformSecrets(uploaded);
-  // Activation only. Never invoke deploy (which reconciles Routes/Consumers/Cron).
+  if (name === baseline.router) {
+    assert.deepEqual(uploaded.resources?.bindings?.map(({ name, type, service, environment }) => ({ name, type, service, ...(environment ? { environment } : {}) })),
+      [{ name: "PLATFORM", type: "service", service: baseline.platform }], "Router binding changed");
+  }
+  const file = plan[index][1];
+  const record = { version, ...identity, status: "uploaded" };
+  // Persist the validated candidate BEFORE activation, including ambiguous API failures.
+  save(`${directory}/${file}.json`, record);
+  const ready = await capture();
+  assertInfrastructure(ready, first);
+  samePair(ready, expected);
   await api(`${scriptPath(name)}/deployments`, {
     strategy: "percentage", versions: [{ version_id: version, percentage: 100 }],
     annotations: { "workers/message": message },
-  });
-  save(`${directory}/${name === baseline.platform ? "platform" : "backend"}.json`, { version, commit: process.env.GITHUB_SHA });
+  }, { includeRouter: name === baseline.router && includeRouter });
+  expected.workers[name].version = version;
+  const after = await capture();
+  assertInfrastructure(after, first && name !== baseline.backend);
+  samePair(after, expected);
   if (name === baseline.platform) await bindingSmoke({ platformOnly: true });
+  const completed = await capture();
+  assertInfrastructure(completed, first && name !== baseline.backend);
+  samePair(completed, expected);
+  record.status = "verified";
+  save(`${directory}/${file}.json`, record);
 }
 async function verify() {
   const before = read(`${directory}/before.json`);
+  assert.deepEqual(before.release, { ...identity, includeRouter });
   const snapshot = await capture();
   assertInfrastructure(snapshot);
-  assert.equal(snapshot.workers[baseline.router].version, before.workers[baseline.router].version, "Router changed during release");
-  for (const [name, file] of [[baseline.platform, "platform"], [baseline.backend, "backend"]]) {
+  const expected = structuredClone(before);
+  for (const [name, file] of releaseStages(includeRouter)) {
     const recorded = read(`${directory}/${file}.json`);
-    assert.equal(recorded.commit, process.env.GITHUB_SHA);
-    assert.equal(snapshot.workers[name].version, recorded.version);
+    assertCandidate(recorded, identity);
+    assert.equal(recorded.status, "verified");
+    expected.workers[name].version = recorded.version;
     const version = await api(`${scriptPath(name)}/versions/${recorded.version}`);
+    assert.equal(version.id, recorded.version);
     assert.equal(version.annotations?.["workers/message"], message, "Worker version does not match commit/run");
   }
+  samePair(snapshot, expected);
   snapshot.smoke = await publicSmoke({ previous: before.smoke });
   snapshot.googleConsentPages = await verifyGooglePages(request);
   const final = await capture();
   assertInfrastructure(final);
   samePair(final, snapshot);
+  snapshot.release = { ...identity, includeRouter };
   snapshot.legacy = false;
   snapshot.commit = process.env.GITHUB_SHA;
   snapshot.status = "verified";
   save(`${directory}/verified.json`, snapshot);
-  console.log("PASS both Workers verified against the same main commit");
+  console.log("PASS selected Workers verified against the same main commit");
 }
 async function rollback() {
   await sourceAndProtection();
@@ -163,18 +197,60 @@ async function rollback() {
   // Accept partial forward deploys, but never infrastructure/schema drift.
   const currentLegacy = !current.workers[baseline.backend].bindings.some(b => b.name === "PLATFORM");
   assertInfrastructure(current, currentLegacy);
-  assert.equal(current.workers[baseline.router].version, target.workers[baseline.router].version, "Router drift: separate review required");
+  let routerRecoveryAuthorized = false;
+  if (target.release) {
+    assert.equal(target.release.commit, source.runInfo.head_sha);
+    assert.equal(target.release.runId, String(process.env.SOURCE_RUN_ID));
+  }
+  if (targetType === "before" && target.release) {
+    routerRecoveryAuthorized = target.release.includeRouter;
+    const candidates = {};
+    if ([baseline.router, baseline.platform, baseline.backend].some(name => current.workers[name].version !== target.workers[name].version)) {
+      const results = await downloadRecord(process.env.SOURCE_RUN_ID, "production-results");
+      for (const [name, file] of releaseStages(target.release.includeRouter)) {
+        const nested = `${results.directory}/.cloudflare/release/${file}.json`;
+        const path = existsSync(nested) ? nested : `${results.directory}/${file}.json`;
+        if (!existsSync(path)) continue;
+        const record = read(path);
+        assertCandidate(record, target.release);
+        const version = await api(`${scriptPath(name)}/versions/${record.version}`);
+        assert.equal(version.id, record.version);
+        assert.equal(version.annotations?.["workers/message"], `git:${record.commit};run:${record.runId};attempt:${record.attempt}`, "Recovery candidate identity mismatch");
+        candidates[file] = record;
+      }
+    }
+    assertReleaseProgress(current, target, candidates);
+  } else if (targetType === "verified") {
+    // A successful trusted predecessor authorizes the current triple, never external drift.
+    const latest = await lastVerified();
+    samePair(current, latest);
+    routerRecoveryAuthorized = Boolean(latest.release);
+  } else {
+    // Historical records have no Router opt-in or candidate provenance.
+    assert.equal(current.workers[baseline.router].version, target.workers[baseline.router].version, "Router drift: separate review required");
+  }
+  const restoreRouter = current.workers[baseline.router].version !== target.workers[baseline.router].version;
+  assert(!restoreRouter || routerRecoveryAuthorized, "Artifact cannot authorize Router recovery");
   save(`${directory}/rollback-before.json`, current);
-  for (const name of [baseline.platform, baseline.backend]) {
+  const order = [...(target.legacy ? [baseline.backend, baseline.platform] : [baseline.platform, baseline.backend]), ...(restoreRouter ? [baseline.router] : [])].filter(name => current.workers[name].version !== target.workers[name].version);
+  for (const name of order) {
     const version = await api(`${scriptPath(name)}/versions/${target.workers[name].version}`);
     assert.equal(version.id, target.workers[name].version, "Rollback version unavailable");
   }
-  // Legacy carries its own assets; restore it before replacing Platform assets.
-  const order = target.legacy ? [baseline.backend, baseline.platform] : [baseline.platform, baseline.backend];
-  for (const name of order) await api(`${scriptPath(name)}/deployments`, {
-    strategy: "percentage", versions: [{ version_id: target.workers[name].version, percentage: 100 }],
-    annotations: { "workers/message": `rollback:${process.env.SOURCE_RUN_ID};${message}` },
-  });
+  const expected = structuredClone(current);
+  for (const name of order) {
+    const prior = await capture();
+    assertInfrastructure(prior, !prior.workers[baseline.backend].bindings.some(b => b.name === "PLATFORM"));
+    samePair(prior, expected);
+    await api(`${scriptPath(name)}/deployments`, {
+      strategy: "percentage", versions: [{ version_id: target.workers[name].version, percentage: 100 }],
+      annotations: { "workers/message": `rollback:${process.env.SOURCE_RUN_ID};${message}` },
+    }, { includeRouter: name === baseline.router && restoreRouter });
+    expected.workers[name].version = target.workers[name].version;
+    const after = await capture();
+    assertInfrastructure(after, !after.workers[baseline.backend].bindings.some(b => b.name === "PLATFORM"));
+    samePair(after, expected);
+  }
   const restored = await capture();
   assertInfrastructure(restored, target.legacy);
   samePair(restored, target);
@@ -183,6 +259,7 @@ async function rollback() {
   const final = await capture();
   assertInfrastructure(final, target.legacy);
   samePair(final, restored);
+  restored.release = { ...identity, includeRouter: restoreRouter };
   restored.commit = target.commit;
   restored.legacy = target.legacy;
   restored.status = "verified";
@@ -196,7 +273,7 @@ function summary() {
   for (const file of ["before", "verified"]) if (existsSync(`${directory}/${file}.json`)) {
     const record = read(`${directory}/${file}.json`);
     lines.push(`\n${file} (${record.commit}):`);
-    for (const name of [baseline.platform, baseline.backend]) lines.push(`- ${name}: ${record.workers[name].version}`);
+    for (const name of [baseline.router, baseline.platform, baseline.backend]) lines.push(`- ${name}: ${record.workers[name].version}`);
   }
   if (!success) lines.push("Inspect production-evidence; restore its verified-before pair with Production Rollback if needed. No automatic rollback occurred.");
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
@@ -215,8 +292,9 @@ if (action === "ci") {
 }
 else if (action === "summary") summary();
 else if (action === "preflight") await preflight();
+else if (action === "router") await deploy(baseline.router, routerConfig);
 else if (action === "platform") await deploy(baseline.platform, platformConfig);
 else if (action === "backend") await deploy(baseline.backend, backendConfig, ["--env", "production"]);
 else if (action === "verify") await verify();
 else if (action === "rollback") await rollback();
-else throw new Error("Expected ci, preflight, platform, backend, verify, rollback, summary");
+else throw new Error("Expected ci, preflight, router, platform, backend, verify, rollback, summary");
