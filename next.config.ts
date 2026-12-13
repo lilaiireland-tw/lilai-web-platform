@@ -14,7 +14,8 @@ const nextConfig: NextConfig = {
     return [
       // Anchor the bare path so Next's optional slash match cannot redirect the canonical to itself.
       { source: "/:signup(language-school-signup$)", destination: "/language-school-signup/", permanent: true },
-      { source: "/:path((?!language-school-signup/$).+)/", destination: "/:path", permanent: true },
+      { source: "/:campaign(december-departure-2026$)", destination: "/december-departure-2026/", permanent: true },
+      { source: "/:path((?!(?:language-school-signup|december-departure-2026)/$).+)/", destination: "/:path", permanent: true },
     ];
   },
   images: {

@@ -1,6 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { EventPage } from "@/components/events/EventPage";
-import { eventRegistry } from "@/lib/events/event-registry";
+import { eventRegistry, eventPath } from "@/lib/events/event-registry";
 import { buildEventMetadata } from "@/lib/events/event-metadata";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -15,6 +15,7 @@ export async function generateMetadata({ params }: Props) {
 export default async function CampaignPage({ params }: Props) {
   const registration = eventRegistry.resolve((await params).slug);
   if (!registration) notFound();
+  if (registration.event.slug === "december-departure-2026") permanentRedirect(eventPath(registration.event.slug));
   const nextEvent = registration.event.nextEventSlug ? eventRegistry.resolve(registration.event.nextEventSlug)?.event : undefined;
   return <EventPage registration={registration} nextEvent={nextEvent} />;
 }

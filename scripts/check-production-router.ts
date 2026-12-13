@@ -97,7 +97,7 @@ async function main() {
 
   const wordpressSitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://lilaiireland.com/about/</loc></url></urlset>`;
   const wordpressSitemapIndexXml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://lilaiireland.com/page-sitemap.xml</loc></sitemap></sitemapindex>`;
-  const platformEventSitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://lilaiireland.com/events</loc></url></urlset>`;
+  const platformEventSitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://lilaiireland.com/events/fixture-active</loc></url></urlset>`;
   const assertXmlResponse = async (response: Response, root: "urlset" | "sitemapindex", expectedBody: string, path: string) => {
     assert.equal(response.status, 200, `${path} must return a successful sitemap response`);
     assert.match(response.headers.get("content-type") ?? "", /(?:application|text)\/xml/i, `${path} must have an XML content type`);

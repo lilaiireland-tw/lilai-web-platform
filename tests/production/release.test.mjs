@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { baseline, production, migrationHashes, assertMigrations, assertInfrastructure, activeVersion, assertConfigs, api, root, assertCiRun, uploadedVersion } from "../../scripts/production/lib.mjs";
+import { baseline, production, migrationHashes, assertMigrations, assertInfrastructure, activeVersion, assertConfigs, api, root, assertCiRun, uploadedVersion, releaseStages, assertCandidate, assertWorkerVersions, assertReleaseProgress } from "../../scripts/production/lib.mjs";
 import { assetPaths, assertPage, preflightSmoke, publicSmoke, request } from "../../scripts/production/smoke.mjs";
 import probe from "../../cloudflare/production-release-probe.js";
 
@@ -149,8 +149,55 @@ test("workflow saves recovery evidence before activation; release code never rec
   assert.match(source, /run\(\["versions", "upload"/);
   assert.doesNotMatch(source, /run\(\["deploy"|migrations.*apply|secret.*put/);
   const workflow = readFileSync(".github/workflows/production-deploy.yml", "utf8");
-  const steps = ["name: Validate", "name: Preflight", "name: production-evidence", "name: Deploy Platform", "name: Deploy Signup Backend", "name: Verify Production", "name: production-verified", "name: Release Summary"];
+  assert.match(workflow, /include_router:[\s\S]*?type: boolean\s+default: false/);
+  assert.match(workflow, /name: Deploy Router\s+if: inputs.include_router/);
+  const steps = ["name: Validate", "name: Preflight", "name: production-evidence", "name: Deploy Router", "name: Deploy Platform", "name: Deploy Signup Backend", "name: Verify Production", "name: production-verified", "name: Release Summary"];
   const positions = steps.map(step => workflow.indexOf(step));
   assert(positions.every(p => p >= 0));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+});
+
+test("Router opt-in progress accepts only this release's ordered candidates and exact identities", () => {
+  const identity = { commit: "a".repeat(40), runId: "77", attempt: "1" };
+  const before = { release: { ...identity, includeRouter: true }, workers: Object.fromEntries(Object.entries(baseline.versions).map(([name, version]) => [name, { version }])) };
+  const candidates = Object.fromEntries(releaseStages(true).map(([name, file], i) => [file, { ...identity, version: `${String(i + 1).repeat(8)}-1111-1111-1111-111111111111` }]));
+  const current = structuredClone(before);
+  for (const [name, file] of releaseStages(true)) {
+    assertReleaseProgress(current, before, candidates);
+    current.workers[name].version = candidates[file].version;
+  }
+  assertReleaseProgress(current, before, candidates);
+  assertWorkerVersions(current, current);
+  const unknown = structuredClone(current); unknown.workers[baseline.router].version = "external";
+  assert.throws(() => assertReleaseProgress(unknown, before, candidates), /unknown release version/);
+  assert.throws(() => assertWorkerVersions(unknown, current), /external deployment drift/);
+  for (const key of ["commit", "runId", "attempt"]) assert.throws(() => assertCandidate({ ...candidates.router, [key]: "wrong" }, identity));
+  assert.throws(() => assertCandidate({ ...candidates.router, version: "invalid" }, identity));
+  const unchanged = { ...before, release: { ...identity, includeRouter: false } };
+  assertReleaseProgress(unchanged, unchanged, {});
+  assert.throws(() => assertReleaseProgress(current, unchanged, candidates), /Router drift/);
+  const missingPredecessor = structuredClone(before); missingPredecessor.workers[baseline.platform].version = candidates.platform.version;
+  assert.throws(() => assertReleaseProgress(missingPredecessor, before, candidates), /not reachable/);
+  const interruptedRollback = structuredClone(current);
+  interruptedRollback.workers[baseline.platform].version = before.workers[baseline.platform].version;
+  assert.doesNotThrow(() => assertReleaseProgress(interruptedRollback, before, candidates));
+  const impossibleRollback = structuredClone(interruptedRollback);
+  impossibleRollback.workers[baseline.router].version = before.workers[baseline.router].version;
+  assert.throws(() => assertReleaseProgress(impossibleRollback, before, candidates), /not reachable/);
+});
+
+test("Router activation is opt-in and does not widen other API mutations", async () => {
+  const original = globalThis.fetch;
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  process.env.CLOUDFLARE_API_TOKEN = "mock-token";
+  const calls = [];
+  globalThis.fetch = async (url, init) => { calls.push({ url, init }); return Response.json({ success: true, result: {} }); };
+  try {
+    const path = `${root}/workers/scripts/${baseline.router}/deployments`;
+    await assert.rejects(() => api(path, {}), /Forbidden API mutation/);
+    await api(path, { strategy: "percentage", versions: [{ version_id: baseline.versions[baseline.router], percentage: 100 }] }, { includeRouter: true });
+    await assert.rejects(() => api(`${root}/workers/scripts/unknown/deployments`, {}, { includeRouter: true }), /Forbidden API mutation/);
+    await assert.rejects(() => api(`${root}/queues`, {}, { includeRouter: true }), /Forbidden API mutation/);
+    assert.equal(calls.length, 1);
+  } finally { globalThis.fetch = original; if (token === undefined) delete process.env.CLOUDFLARE_API_TOKEN; else process.env.CLOUDFLARE_API_TOKEN = token; }
 });

@@ -43,6 +43,7 @@ jobs:
       - run: npm run check:production-route-safety
       - run: npm run check:production-routing
       - run: npm run check:production-router
+      - run: npx tsx scripts/check-december-departure.ts
       - run: npm run check:production-integration
       - run: npm run cf:build:production-platform
       - run: npm run check:production-packaging

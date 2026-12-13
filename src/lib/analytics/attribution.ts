@@ -75,6 +75,7 @@ export function createAttributionTracker(environment: Environment, policy: Attri
   };
 }
 let browserTracker: ReturnType<typeof createAttributionTracker> | undefined;
+let lastEntry: { url: URL; handled: boolean } | undefined;
 export function getAttributionTracker() {
   browserTracker ??= createAttributionTracker({ storage: {
     getItem: key => window.localStorage.getItem(key), setItem: (key, value) => window.localStorage.setItem(key, value), removeItem: key => window.localStorage.removeItem(key),
@@ -82,8 +83,21 @@ export function getAttributionTracker() {
   return browserTracker;
 }
 export function captureAttributionEntry(tracker = getAttributionTracker()) {
-  const handled = tracker.capture(new URL(window.location.href), !!window.history.state?.lilaiAttributionHandled);
-  if (handled) window.history.replaceState({ ...window.history.state, lilaiAttributionHandled: true }, "");
+  const url = new URL(window.location.href);
+  const entryUrl = url.href.split("#", 1)[0];
+  // Native hash/back navigation can create state without our marker; the same document is not a new arrival.
+  const sameEntry = lastEntry?.handled && lastEntry.url.href.split("#", 1)[0] === entryUrl;
+  const stateHandled = window.history.state?.lilaiAttributionHandled &&
+    (window.history.state.lilaiAttributionUrl === entryUrl || (!lastEntry && !window.history.state.lilaiAttributionUrl));
+  const handled = tracker.capture(url, !!stateHandled || !!sameEntry);
+  if (handled) window.history.replaceState({ ...window.history.state, lilaiAttributionHandled: true, lilaiAttributionUrl: entryUrl }, "");
+  lastEntry = { url, handled };
+}
+export function syncAttributionEntryUrl() {
+  if (!lastEntry) return;
+  const url = new URL(window.location.href);
+  lastEntry = { ...lastEntry, url };
+  if (lastEntry.handled) window.history.replaceState({ ...window.history.state, lilaiAttributionHandled: true, lilaiAttributionUrl: url.href.split("#", 1)[0] }, "");
 }
 export function startAttributionCapture(tracker = getAttributionTracker()) {
   const sync = () => captureAttributionEntry(tracker);

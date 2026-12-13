@@ -13,6 +13,10 @@ on:
         type: boolean
         required: true
         default: false
+      include_router:
+        description: Include the existing backward-compatible Router in this protected release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +49,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       RELEASE_MODE: ${{ inputs.mode }}
       COMPATIBILITY_APPROVED: ${{ inputs.compatibility_approved }}
+      INCLUDE_ROUTER: ${{ inputs.include_router }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,7 +77,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      # Persist the verified recovery pair BEFORE the first version activation.
+      # Persist all three recovery versions BEFORE the first activation.
       - uses: actions/upload-artifact@v4
         with:
           name: production-evidence
@@ -80,6 +85,12 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 90
+      - name: Deploy Router
+        if: inputs.include_router
+        run: node scripts/production/release.mjs router
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Deploy Platform
         run: node scripts/production/release.mjs platform
         env:

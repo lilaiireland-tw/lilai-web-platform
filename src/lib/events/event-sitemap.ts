@@ -1,8 +1,9 @@
 import { eventAbsoluteUrl } from "./event-metadata";
 import type { EventContent } from "./event-types";
+import { eventPath } from "./event-registry";
 
 export function buildEventSitemapUrls(events: readonly EventContent[]) {
-  return ["/events", ...events.map(event => `/events/${event.slug}`)].map(eventAbsoluteUrl);
+  return events.filter(event => event.slug !== "december-departure-2026").map(event => eventPath(event.slug)).map(eventAbsoluteUrl);
 }
 
 export function buildEventSitemapXml(events: readonly EventContent[]) {
