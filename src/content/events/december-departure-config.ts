@@ -1,7 +1,7 @@
-// Approved operating rules are recorded below; publication still requires missing evidence and final approval.
+// Publication settings reflect the operations owner's approval; Production deployment remains pending.
 export const departureConfig = {
   "campaignId": "december_departure_2026",
-  "campaignStatus": "draft",
+  "campaignStatus": "active",
   "startDate": "2026-12-01",
   "endDate": "2026-12-31",
   "timeZone": "Asia/Taipei",
@@ -22,25 +22,25 @@ export const departureConfig = {
   "goPrizeAmount": 3000,
   "goWinnerCount": 3,
   "goPrizePerWinner": 1000,
-  "officialTermsApproved": false,
-  "publishedAt": null,
+  "officialTermsApproved": true,
+  "publishedAt": "2026-12-13T00:33:28Z",
   "launchGate": {
-    "officialLineUrlVerified": false,
-    "assessmentUrlVerified": false,
+    "officialLineUrlVerified": true,
+    "assessmentUrlVerified": true,
     "calculatorDeliveryConfirmed": true,
     "drawRulesAndWinnerCountsConfirmed": true,
     "drawDateAndNotificationConfirmed": true,
     "goSignupDefinitionConfirmed": true,
     "consultEligibilityDefinitionConfirmed": true,
     "privacyAndConsentReviewed": true,
-    "organizerDetailsConfirmed": false,
+    "organizerDetailsConfirmed": true,
     "voucherExpiryAndDeliveryConfirmed": true,
-    "officialTermsPublished": false,
-    "productImageMatchesDeliveredFile": false,
-    "youtubeReplayAccessTested": false,
+    "officialTermsPublished": true,
+    "productImageMatchesDeliveredFile": true,
+    "youtubeReplayAccessTested": true,
     "backupWinnerAndDeliveryRulesConfirmed": true,
-    "refundAndPrizeRecoveryReviewed": false,
-    "goPrizeChangeImpactReviewed": false
+    "refundAndPrizeRecoveryReviewed": true,
+    "goPrizeChangeImpactReviewed": true
   },
   "forwardQueryParams": [],
   "analytics": {

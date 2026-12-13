@@ -1,6 +1,78 @@
 # December Departure 2026 — Ticket 01
 
+## Latest release candidate — 2026-12-13
+
+This release-settings update is based on `origin/develop` commit
+`d88d9ccad438e0087686ca898a2a91bc3c7be9f8`, which includes merged PR #114.
+PR #114's final head `275c18892149b7e4e6dfeca2d2a7b56f8256c461` passed Production
+validation, Cloudflare staging verification, and Signup backend verification.
+The user has approved the current frontend UI, layout and public copy; this
+release-settings change does not modify frontend components, styles, assets,
+SEO, tracking, routing, or the expiry guard.
+
+### Publication settings and approval basis
+
+- `campaignStatus=active`, `officialTermsApproved=true`, and
+  `publishedAt=2026-12-13T00:33:28Z`. This is the actual UTC approval-effective
+  time for this candidate, not the Production deployment time. The timestamp is
+  before the force-static candidate build; the Production deployment record
+  must separately record when the release goes live.
+- The operations owner/user manually confirmed all 16 Launch Gates listed below.
+  This records that human confirmation; it does not claim Codex performed
+  real-device testing, operational testing, or legal review.
+- `officialTermsPublished=true` at this stage means the formal terms are approved
+  and included in this release candidate. Confirm actual online publication
+  after deployment.
+- The complete gate set is true:
+  `officialLineUrlVerified`, `assessmentUrlVerified`,
+  `calculatorDeliveryConfirmed`, `drawRulesAndWinnerCountsConfirmed`,
+  `drawDateAndNotificationConfirmed`, `goSignupDefinitionConfirmed`,
+  `consultEligibilityDefinitionConfirmed`, `privacyAndConsentReviewed`,
+  `organizerDetailsConfirmed`, `voucherExpiryAndDeliveryConfirmed`,
+  `officialTermsPublished`, `productImageMatchesDeliveredFile`,
+  `youtubeReplayAccessTested`, `backupWinnerAndDeliveryRulesConfirmed`,
+  `refundAndPrizeRecoveryReviewed`, and `goPrizeChangeImpactReviewed`.
+- Unchanged settings include `startDate=2026-12-01`, `endDate=2026-12-31`,
+  `timeZone=Asia/Taipei`, `talkQuotaFull=false`, `talkGiftQuota=20`, and
+  `analytics.sendInDraft=false`. `getStatus()` and its fail-closed checks are
+  unchanged.
+
+### Staging acceptance and release handoff
+
+After this PR is merged to `develop`, the existing staging workflow deploys with
+`SITE_DEPLOYMENT_ENV=staging`, `EVENT_DEPLOYMENT_ENV=preview`, and
+`EVENTS_INCLUDE_DRAFTS=false`. The existing Staging host is protected by its
+current Cloudflare Access configuration; no access or workflow setting changes
+are part of this candidate. Use these URLs for acceptance:
+
+- Campaign: <https://lilai-web-platform-staging.lilaiireland.workers.dev/december-departure-2026/>
+- Campaign alias: <https://lilai-web-platform-staging.lilaiireland.workers.dev/events/december-departure-2026/>
+- Events Index: <https://lilai-web-platform-staging.lilaiireland.workers.dev/events/>
+- Homepage and Top Strip: <https://lilai-web-platform-staging.lilaiireland.workers.dev/>
+
+Expected behavior remains the approved existing implementation: the campaign
+returns 200, the alias resolves to its canonical campaign URL, the campaign is
+`noindex, follow` and excluded from sitemaps, and the Events Index remains 200
+with `noindex, follow`. No public navigation entry is added. The active Top Strip
+shows “12 月出發應援計畫｜完成諮詢，哩來請你喝星巴克，再抽全家禮物卡！立即了解 →”
+and links to the canonical campaign URL. At the
+existing expiry boundary (Taipei 2027-01-01 00:00:00 / UTC 2026-12-31 16:00:00),
+both campaign routes redirect to the homepage and the Top Strip returns to
+“馬上填寫免費出發評估！” linking to `/consult`. No routing or tracking code
+changes are included.
+
+After Staging acceptance, the user will separately authorize the develop-to-main
+release PR and Production Deploy. Use the existing protected workflow on `main`
+with `mode=release` and `include_router=true`; set
+`compatibility_approved=true` only after confirming the actual adjacent-version
+and rollback compatibility. The existing preflight, version evidence, Router →
+Platform → Signup Backend sequence, and rollback protections remain in force.
+No Production deploy or online acceptance is complete in this PR.
+
 ## Ticket 04 — 核准條款與 Router 發布候選（尚未部署）
+
+> Historical pre-final-approval snapshot below. Its gate values and blocker list
+> are superseded by “Latest release candidate — 2026-12-13” above.
 
 沿用 PR #114／`feature/109-ticket-04-release`，基於 PR #113 merge
 `8d730deacbef91bf7007aac1cc55f3ab49869818`。本節取代先前 Ticket 04 的
