@@ -199,10 +199,39 @@ function consentUi(jar: ReturnType<typeof cookieJar>, release: string) {
     const item = node as Node;
     return [item, ...nodes(item.props?.children)];
   }
-  return { render, meta: meta.exports, events, nodes: () => nodes(render()), click(index: number) {
+  return { render, meta: meta.exports, events, reopen: () => listeners.get(consentContract.CONSENT_OPEN_EVENT)?.(), nodes: () => nodes(render()), click(index: number) {
     nodes(render()).filter(node => node.type === "button")[index].props.onClick();
   } };
 }
+
+test("original three actions dismiss completely after saving and footer settings reopen the three purposes", () => {
+  for (const release of ["disabled", "assessment.v1"]) for (const action of ["reject", "custom", "accept"]) {
+    const jar = cookieJar();
+    const ui = consentUi(jar, release);
+    const buttons = () => ui.nodes().filter(node => node.type === "button").map(node => node.props.children);
+    assert.deepEqual(buttons(), ["拒絕非必要", "自訂設定", "接受全部"]);
+    if (action === "custom") {
+      ui.click(1);
+      assert.deepEqual(buttons(), ["拒絕非必要", "儲存我的選擇", "接受全部"]);
+      assert.equal(ui.nodes().filter(node => node.type === "input").length, 3);
+      ui.nodes().find(node => node.type === "input")!.props.onChange({ target: { checked: true } });
+    }
+    ui.click(action === "reject" ? 0 : action === "custom" ? 1 : 2);
+    assert.equal(ui.render(), null); // No residual floating entry or overlay.
+    assert.equal(readGoogleConsentCookie(jar.document.cookie)?.analytics, action !== "reject");
+    if (release === "disabled") assert.equal(jar.values.has("lilai_meta_assessment"), false);
+    ui.reopen(); // The existing footer dispatches CONSENT_OPEN_EVENT.
+    assert.deepEqual(buttons(), ["拒絕非必要", "儲存我的選擇", "接受全部"]);
+    assert.equal(ui.nodes().filter(node => node.type === "input").length, 3);
+    ui.click(0); // Withdrawal remains available after reopening.
+    assert.equal(ui.render(), null);
+    assert.equal(readGoogleConsentCookie(jar.document.cookie)?.advertising, false);
+    assert.equal(readMetaAssessmentConsent(jar.document.cookie), false);
+  }
+  assert.match(readFileSync("src/components/layout/Footer.tsx", "utf8"), /<CookieSettingsButton /);
+  assert.match(readFileSync("src/components/analytics/CookieSettingsButton.tsx", "utf8"), /dispatchEvent\(new Event\(CONSENT_OPEN_EVENT\)\)/);
+  assert.doesNotMatch(readFileSync("src/components/analytics/CookieConsent.tsx", "utf8"), /維持原有設定|若要新增 Meta 量測/);
+});
 
 test("incremental UI preserves denied users and requires an explicit new advertising selection", () => {
   for (const bits of ["000", "100"]) {
@@ -241,11 +270,14 @@ test("Meta-only storage failure preserves Google cookies and authorization; Goog
   assert.equal(jar.values.get("_gcl_aw"), "synthetic");
   assert(!ui.events.includes(googleConsentContract.CONSENT_STORAGE_ERROR_EVENT));
   assert.equal(ui.meta.metaAssessmentRequestAllowed(), false);
+  assert.ok(ui.render());
   assert(ui.nodes().some(node => node.props.role === "alert"));
   const blocked = cookieJar(); blocked.block("lilai_consent_v1=");
   const failed = consentUi(blocked, "assessment.v1"); failed.click(2);
   assert(failed.events.includes(googleConsentContract.CONSENT_STORAGE_ERROR_EVENT));
   assert.equal(failed.meta.metaAssessmentRequestAllowed(), false);
+  assert.ok(failed.render());
+  assert(failed.nodes().some(node => node.props.role === "alert"));
 });
 
 

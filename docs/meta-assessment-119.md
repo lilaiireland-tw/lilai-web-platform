@@ -5,7 +5,9 @@ PLAN／TALK／GO 已獨立獲准營運，不等待 Meta 啟用、送達或去重
 
 ## 最終 Cookie 文案
 
-既有 Cookie Banner 的標題、三個用途、接受全部／拒絕非必要／自訂設定／儲存我的選擇及頁尾入口保持原有操作。
+既有 Cookie Banner 的視覺、排版、桌面／平板／手機操作不變。主介面只有「拒絕非必要」「自訂設定」「接受全部」三個按鈕；自訂模式以「儲存我的選擇」取代「自訂設定」，仍只有網站分析、廣告量測、個人化廣告三個用途。成功儲存後 Banner 完全消失；儲存失敗保留必要錯誤提示。設定入口僅保留既有頁尾，不新增浮動按鈕、圖示、標籤或常駐元件。
+
+不新增第四個按鈕、「維持原有設定」、Meta Checkbox、第二個 Banner、Meta 提醒視窗或額外增量授權提醒段落。Google Ads、Meta Pixel／CAPI 整合至既有廣告量測用途，由正常 Cookie 告知及隱私政策說明。
 
 主告知：
 
@@ -23,11 +25,11 @@ PLAN／TALK／GO 已獨立獲准營運，不等待 Meta 啟用、送達或去重
 
 僅 Meta Notice 保存失敗時顯示「Google 偏好已儲存；Meta 新版確認尚未完成，Meta 量測保持停止。你的有效 Google 授權不受此錯誤影響，請允許本站儲存 Cookie 後重試。」此錯誤不發送 Google `CONSENT_STORAGE_ERROR_EVENT`。
 
-增量確認時顯示「原有 Google 授權持續有效。若要新增 Meta 量測，請按『接受全部』，或在自訂設定主動選擇廣告量測後儲存；關閉或繼續瀏覽不會授權 Meta。」自訂設定不預勾新的廣告／個人化選擇；未按儲存前原 Google 偏好不變。
+增量確認僅沿用原 Banner，不另加提醒段落或操作流程。自訂設定不預勾新的廣告／個人化選擇；未作出新選擇前原 Google 偏好與歷史資料不變，Meta 關閉，不阻止瀏覽或服務。繼續瀏覽、關閉介面、預先勾選及僅發布新版政策均不構成新增 Meta 同意。
 
 ## 隱私權政策補充段落（待營運確認並發布至 WordPress `/agreement/`）
 
-以下為本次範圍內的完整補充草稿，尚未發布或取得發布核准，不取代原有 Google、服務個資及 Email 行銷條款：
+以下為本次範圍內的完整補充草稿，保留供營運團隊審查後更新 WordPress `/agreement/`；公開政策可由 V3.0 升級至 V3.1，不修改內部 CRM Consent、Google Consent 或 Attribution 資料契約版本。尚未發布或取得發布核准，不取代原有 Google、服務個資及 Email 行銷條款：
 
 > **廣告量測與 Meta 資料處理**
 >
@@ -68,7 +70,29 @@ Google 儲存失敗與僅 Meta Notice 儲存失敗分開處理；後者不觸發
 
 新版共用元件在掛載、跨分頁通知、pageshow／focus 與短期輪詢時，將可觀測到的撤回、失效或用途不符 Meta Notice 刪除；之後舊 WordPress 僅重新授權相同 v2／v3 位元，不會重建已刪除的 Notice。關閉 Meta Release 不會重設 Google 或合法 Attribution。
 
-**無法由目前固定格式辨識的歷史仍是正式啟用限制：**若所有新版觀測器均未執行（例如只開舊 Bundle，或完整 Rollback），舊介面先撤回、又在下一次新版讀取前寫回完全相同的 v2／v3 Cookie，新版只看見最終相同值，無法知道中間撤回。固定 Cookie 位元不含世代／時間戳，Server 也無撤回歷史；本 PR 不宣稱能推斷不存在的資訊。250ms 輪詢不能消除這個窗口。正式啟用前必須確保所有授權寫入介面與回滾候選都能持續失效 Meta Notice，或另行核准共用授權世代／撤回紀錄機制；舊 Bundle／未相容回滾期間 Meta 必須維持 disabled。本次未修改舊部署、資料格式或新增後端紀錄，因此此條件尚未完成，不得宣稱跨舊版全面防復活已驗收。
+## 已接受的發布與回滾 SOP
+
+**已知技術限制：**若只執行不支援 Meta 的舊 Bundle／不相容 Rollback，在沒有任何新版程式觀測前先撤回廣告授權，再寫回完全相同的 v2／v3 Cookie，現有格式無法辨識中間撤回歷史。250ms 輪詢不能完全消除此限制。使用者已接受以發布／回滾管理處理；此限制不阻擋 Meta disabled 狀態合併 develop，但仍是正式 Meta 啟用的安全管理條件。
+
+不新增 Consent Generation、撤回歷史資料庫、授權 API、Worker／Queue／Cron；不改 CRM／Google Consent 格式、Attribution 或 GAS。保留現有 Notice 驗證、撤回偵測、跨分頁同步與失效機制。
+
+### 正常發布
+
+官網由 GitHub Actions 統一發布最新版本，不長期維護多個正式版本。正式啟用 Meta 前，須確認 Next.js 正式站已使用新版授權元件、WordPress 共用 Cookie Bundle 已同步更新、Signup 使用相容共用元件，且所有實際授權寫入介面均與新版機制相容；須確認舊快取及既有分頁不會錯誤恢復已撤回的 Meta 授權。未確認前保持 `NEXT_PUBLIC_META_ASSESSMENT_RELEASE=disabled`。一般更新不需更改 Meta Notice Version，也不強制所有既有使用者重新同意。
+
+### 相容版本 Rollback
+
+回滾目標若支援相同 Meta Notice 及撤回機制，可在核對相容性後沿用既有有效授權。
+
+### 不相容版本 Rollback
+
+1. 確保 Meta Pixel 及 CAPI 停用。
+2. 保留有效 Google／CRM 授權及合法歷史資料。
+3. 恢復新版網站時，不直接沿用可能已失效的舊 Meta Notice。
+4. 正式重新啟用 Meta 前，更新 Meta 專屬 Notice Version，例如 `meta-assessment.notice.v1` → `meta-assessment.notice.v2`。
+5. 透過既有 Cookie Banner 取得必要的新版 Meta 授權。
+
+不得因此變更 Google Consent Version、GA4 Client ID、CRM Consent 或 Attribution History。重新確認不延長歷史 Touch 的 180 天／Click ID 的 90 天期限，不回溯或重送既有轉換。本次僅記錄已核准 SOP，沒有變更現行 `meta-assessment.notice.v1` 或啟用 Meta。
 
 ## 事件、資料與相容性
 
@@ -102,6 +126,8 @@ Token 不加入 public env、bundle、HTML、回應、PR、artifact 或明文 lo
 
 依本次指示，未執行任何本地測試、Build、Lint、Typecheck、瀏覽器或額外 QA；不沿用舊 SHA 的通過紀錄宣稱本次已驗證。
 更新既有 consent／Attribution／Proxy／Secret／upload fixture 測試，並在既有 Production validation workflow 執行 consent、Attribution 與 Proxy 隔離測試，所有外部呼叫皆為 mocks。本輪追加實際元件 handler 與量測 runtime 的隔離測試：有效 Google Client ID／廣告 Cookie 保留、拒絕者不彈窗、不預勾新增 Meta、disabled 不寫證據、Meta-only storage error 與 Google error 隔離、可觀測舊 WP 撤回後同位元重授不復活、同頁 page_view／UTM Touch／Google 及 Meta 轉換不重送，以及完整歷史及原 180／90 天到期時間不延長。這些測試尚未本地執行，不代表未觀測撤回窗口已解決。
+
+最終收尾另補三個主要操作／自訂儲存成功後完全消失、disabled 不寫 Meta 證據、頁尾事件重開三用途並撤回，以及不含額外增量提醒的直接回歸。自動化驗證由 GitHub Actions 執行，ChatGPT 負責獨立 Code Review；本地不執行測試或額外 QA。
 
 發布前仍須：GitHub Actions 通過、ChatGPT 獨立 Review、使用者核准合併 develop、Staging 驗收、營運核准並發布新版 Cookie／WordPress 政策與共用 entry、安全 Secret 注入及受控 Meta Test Events 安排；之後依原流程核准 develop→main、Main CI、Production Deploy 與正式驗收。
 

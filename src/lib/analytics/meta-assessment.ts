@@ -34,7 +34,7 @@ export function invalidateMetaAssessmentNotice(documentRef: { cookie: string }) 
 
 // Old shared interfaces can change only CRM/Google cookies. Observe them even
 // when Meta is disabled; only a new explicit confirmation can mint a receipt.
-// shortcut: unobserved old-bundle revoke/regrant needs a shared consent generation before Meta release.
+// shortcut: unobserved old-bundle revoke/regrant is indistinguishable; rotate the Meta notice before re-enabling after incompatible rollback.
 export function startMetaAssessmentConsent() {
   const sync = () => {
     try { if (!readMetaAssessmentConsent(document.cookie)) invalidateMetaAssessmentNotice(document); }

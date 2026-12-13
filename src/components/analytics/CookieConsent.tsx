@@ -21,7 +21,6 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
   const [customize, setCustomize] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [metaSaveError, setMetaSaveError] = useState(false);
-  const [metaUpgrade, setMetaUpgrade] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [preferences, setPreferences] = useState<ConsentPreferences>({ ...REJECTED_PREFERENCES });
@@ -34,7 +33,6 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
     if (saved || (previous && !previous.analytics && !previous.advertising)) {
       setPreferences(saved ?? { ...REJECTED_PREFERENCES });
       if (META_ASSESSMENT_RELEASE && saved?.advertising && !readMetaAssessmentNotice(document.cookie)) {
-        setMetaUpgrade(true);
         // Existing Google purposes remain effective; no preselected new Meta grant.
         setPreferences({ ...saved, advertising: false, personalization: false });
         setOpen(true);
@@ -50,7 +48,6 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
       setPreferences(upgrading ? { ...current!, advertising: false, personalization: false } : current ?? { ...REJECTED_PREFERENCES });
       setSaveError(false);
       setMetaSaveError(false);
-      setMetaUpgrade(upgrading);
       setOpen(true);
       setCustomize(true);
     };
@@ -100,7 +97,6 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
     window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
     setPreferences(normalized);
     setMetaSaveError(metaFailed);
-    setMetaUpgrade(false);
     if (metaFailed) { setSaveError(false); return; }
     setCustomize(false);
     setOpen(false);
@@ -127,7 +123,6 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
           詳情請參閱 <a href="/agreement/" target="_blank" rel="noopener noreferrer">隱私權政策</a>。
         </p>
         <p className={styles.note}>{customize && ATTRIBUTION_NOTICE}舊版同意不會自動延伸為新版用途授權。</p>
-        {metaUpgrade && <p className={styles.note}>原有 Google 授權持續有效。若要新增 Meta 量測，請按「接受全部」，或在自訂設定主動選擇廣告量測後儲存；關閉或繼續瀏覽不會授權 Meta。</p>}
         {customize && (
           <fieldset className={styles.preferences}>
             <legend>選擇允許的用途</legend>
