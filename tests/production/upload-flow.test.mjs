@@ -26,8 +26,22 @@ test("actual release orchestration guards uploads, Router opt-in and artifact-ba
     return { path, sha256: createHash("sha256").update(ext).digest("hex") };
   });
   writeFileSync(join(directory, ".next/attribution-entry/manifest.json"), JSON.stringify({ release: "agreement-reference.v2.1", googleConsentRelease: "google.v3", nextBuildId: "fixture-build", files }));
+  const routerBindingCases = {
+    "router-no-environment": {},
+    "router-staging-environment": { environment: "staging" },
+    "router-preview-environment": { environment: "preview" },
+    "router-other-environment": { environment: "other" },
+    "router-null-environment": { environment: null },
+    "router-empty-environment": { environment: "" },
+    "router-wrong-service": { service: "wrong-worker" },
+    "router-wrong-binding-name": { name: "OTHER" },
+    "router-wrong-binding-type": { type: "plain_text" },
+    "router-extra-binding": {},
+    "router-duplicate-binding": {},
+    "router-missing-binding": {},
+  };
   try {
-    for (const mode of ["failure", "mismatch", "candidate-mismatch", "missing-marker", "wrong-marker", "missing-google-marker", "wrong-google-marker", "missing-secret", "invalid-endpoint", "short-credential", "invalid-key", "missing-binding", "duplicate-binding", "plain-binding", "success", "router-success", "router-failure", "router-mismatch", "router-activation-failure", "router-drift", "rollback-router-only", "rollback-platform-partial", "rollback-unknown-router", "rollback-legacy", "rollback-historical-verified", "rollback-ambiguous-router", "rollback-platform-failure", "rollback-backend-failure", "no-router-drift"]) {
+    for (const mode of ["failure", "mismatch", "candidate-mismatch", "missing-marker", "wrong-marker", "missing-google-marker", "wrong-google-marker", "missing-secret", "invalid-endpoint", "short-credential", "invalid-key", "missing-binding", "duplicate-binding", "plain-binding", "success", "router-success", ...Object.keys(routerBindingCases), "router-failure", "router-mismatch", "router-activation-failure", "router-drift", "rollback-router-only", "rollback-platform-partial", "rollback-unknown-router", "rollback-legacy", "rollback-historical-verified", "rollback-ambiguous-router", "rollback-platform-failure", "rollback-backend-failure", "no-router-drift"]) {
       const includeRouter = mode.startsWith("router-") || ["rollback-router-only", "rollback-platform-partial", "rollback-unknown-router", "rollback-historical-verified", "rollback-ambiguous-router", "rollback-platform-failure", "rollback-backend-failure"].includes(mode);
       for (const file of readdirSync(join(directory, ".cloudflare/release"))) rmSync(join(directory, ".cloudflare/release", file), { recursive: true, force: true });
       const platformBindings = ["CONSULT_GAS_ENDPOINT", "CONSULT_GAS_CREDENTIAL", "CONSULT_UNSUBSCRIBE_SECRET"]
@@ -57,7 +71,12 @@ test("actual release orchestration guards uploads, Router opt-in and artifact-ba
             }
             const mismatch=${JSON.stringify(mode === "mismatch" ? "platform" : mode === "router-mismatch" ? "router" : "none")}===file;
             const version=path.split('/').at(-1);
-            return {id:version,annotations:{'workers/message':mismatch?'wrong-commit':'git:'+process.env.GITHUB_SHA+';run:77;attempt:1'},resources:{bindings:name===baseline.router?[{name:'PLATFORM',type:'service',service:baseline.platform}]:name===baseline.backend?[{name:'ATTRIBUTION_RELEASE',type:'plain_text',text:${JSON.stringify(mode === "candidate-mismatch" ? "agreement-reference.v1" : "agreement-reference.v2.1")}}]:${JSON.stringify(platformBindings)}}};
+            const routerBindings=[{name:'PLATFORM',type:'service',service:baseline.platform,environment:'production',...${JSON.stringify(routerBindingCases[mode] ?? {})}}];
+            if (${JSON.stringify(mode)}==='router-no-environment') delete routerBindings[0].environment;
+            if (${JSON.stringify(mode)}==='router-extra-binding') routerBindings.push({name:'OTHER',type:'plain_text',text:'extra'});
+            if (${JSON.stringify(mode)}==='router-duplicate-binding') routerBindings.push({...routerBindings[0]});
+            if (${JSON.stringify(mode)}==='router-missing-binding') routerBindings.length=0;
+            return {id:version,annotations:{'workers/message':mismatch?'wrong-commit':'git:'+process.env.GITHUB_SHA+';run:77;attempt:1'},resources:{bindings:name===baseline.router?routerBindings:name===baseline.backend?[{name:'ATTRIBUTION_RELEASE',type:'plain_text',text:${JSON.stringify(mode === "candidate-mismatch" ? "agreement-reference.v1" : "agreement-reference.v2.1")}}]:${JSON.stringify(platformBindings)}}};
           };
         `;
       const code = `
@@ -159,7 +178,10 @@ test("actual release orchestration guards uploads, Router opt-in and artifact-ba
         "rollback-legacy": {failed:false,calls:["upload:platform","activation:platform","upload:backend","activation:backend","activation:backend","activation:platform"]},
         "rollback-historical-verified": {failed:false,calls:["upload:router","activation:router","upload:platform","activation:platform","upload:backend","activation:backend","activation:backend","activation:platform","activation:router"]},
       };
-      assert.deepEqual(actual, routerExpected[mode] ?? expected);
+      const bindingExpected = mode in routerBindingCases
+        ? mode === "router-no-environment" ? routerExpected["router-success"] : {failed:true,calls:["upload:router"]}
+        : undefined;
+      assert.deepEqual(actual, bindingExpected ?? routerExpected[mode] ?? expected, mode);
       for (const file of readdirSync(join(directory, ".cloudflare/release"))) {
         if (!statSync(join(directory, ".cloudflare/release", file)).isFile()) continue;
         assert.doesNotMatch(readFileSync(join(directory, ".cloudflare/release", file), "utf8"), /synthetic-secret|synthetic-jwt|abababab/);
