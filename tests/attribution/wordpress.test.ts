@@ -9,6 +9,7 @@ import * as schema from "../../src/lib/analytics/attribution-schema";
 
 const origin = "https://lilaiireland.com";
 const taggedArticle = origin + "/wordpress-article/?utm_source=facebook&utm_medium=paid_social&utm_campaign=123&utm_content=456&utm_term=789&gclid=synthetic";
+const metaAdArticle = origin + "/wordpress-article/?utm_source=ig&utm_medium=paid_social&utm_campaign=120210123456789&utm_content=120230987654321&utm_term=120220123456789&fbclid=synthetic_fbclid";
 function sharedBrowser(bits = "") {
   const cookies = new Map<string, string>(bits ? [["lilai_consent_v1", "v2." + bits], ["lilai_google_consent", "v3." + bits], ["_ga", "GA1.1.synthetic.123"], ["_gcl_aw", "synthetic"]] : []);
   const storage = new Map<string, string>();
@@ -151,10 +152,78 @@ test("WordPress functional URLs/commerce/sensitive pages remain intact and unmea
   assert.equal(page.tags().length, 0); assert.equal(shared.writes.length, 0);
 });
 
+test("Meta long-ID UTM with fbclid measures safely and continues through native consult/signup", () => {
+  for (const bits of ["100", "110"]) {
+    const shared = sharedBrowser();
+    const wp = shared.page(bits === "110" ? metaAdArticle + "&gclid=synthetic_gclid" : metaAdArticle);
+    wp.grant(bits);
+    assert.equal(wp.pageViews().length, 1);
+    assert.equal(wp.tags().length, 1);
+    const touch = JSON.parse(shared.storage.get("lilai_attribution_v1")!).touches[0];
+    for (const [key, value] of Object.entries({ utm_source: "ig", utm_medium: "paid_social", utm_campaign: "120210123456789", utm_content: "120230987654321", utm_term: "120220123456789" })) assert.equal(touch[key], value);
+    assert(!JSON.stringify(touch).includes("fbclid"));
+    const config = wp.commands().find(command => command[0] === "config" && command[1] === "G-06M3GS0WS0")!;
+    const configParams = config[2] as Record<string, string>;
+    assert.equal(configParams.campaign_name, "120210123456789");
+    assert.equal(configParams.campaign_source, "ig");
+    assert.equal(configParams.campaign_medium, "paid_social");
+    assert.equal(configParams.campaign_content, "120230987654321");
+    assert.equal(configParams.campaign_term, "120220123456789");
+    assert(!wp.window.location.href.includes("fbclid"));
+    const google = wp.commands().filter(command => command[0] === "set" || command[0] === "config" || command[0] === "event");
+    assert(!JSON.stringify(google).includes("fbclid"));
+    assert.equal(JSON.stringify(google).includes("synthetic_gclid"), bits[1] === "1");
+    const campaign = JSON.stringify(google);
+    for (const value of ["120210123456789", "120230987654321", "120220123456789"]) assert(campaign.includes(value));
+    if (bits === "100") assert(!campaign.includes("synthetic_gclid"), "Analytics only must not expose Google Ads click IDs");
+    shared.cookies.set("_ga", "GA1.1.existing.123");
+    if (bits === "110") shared.cookies.set("_gcl_aw", "existing_ad_cookie");
+    const original = shared.storage.get("lilai_attribution_v1");
+    const validCookies = [...shared.cookies].filter(([key]) => key.startsWith("_ga") || key.startsWith("_gcl_"));
+    wp.sync(); wp.sync();
+    assert.equal(wp.pageViews().length, 1);
+    assert.equal(JSON.parse(shared.storage.get("lilai_attribution_v1")!).touches.length, 1);
+    const consult = shared.page(origin + "/consult", true, wp.window.location.href);
+    assert.equal(consult.pageViews().length, 1);
+    const signup = shared.page(origin + "/language-school-signup/?intent=consultation", true, origin + "/consult");
+    assert.equal(signup.pageViews().length, 1);
+    assert.equal(shared.storage.get("lilai_attribution_v1"), original);
+    assert.equal(JSON.parse(original!).touches.length, 1);
+    assert.deepEqual([...shared.cookies].filter(([key]) => key.startsWith("_ga") || key.startsWith("_gcl_")), validCookies);
+    assert(!JSON.stringify([...shared.storage]).includes("fbclid"));
+  }
+  const denied = sharedBrowser();
+  const wp = denied.page(metaAdArticle);
+  assert.equal(wp.pageViews().length, 0);
+  assert.equal(wp.tags().length, 0);
+  wp.grant("000");
+  assert.equal(wp.pageViews().length, 0);
+  assert.equal(wp.tags().length, 0);
+  assert.equal(denied.storage.size, 0);
+  const analyticsOnly = sharedBrowser();
+  const clickIdPage = analyticsOnly.page(metaAdArticle + "&gclid=synthetic_gclid");
+  clickIdPage.grant("100");
+  assert.equal(clickIdPage.pageViews().length, 0, "An unapproved Google click ID keeps the WordPress page unmeasured");
+  assert.equal(clickIdPage.tags().length, 0);
+  assert(!JSON.stringify(clickIdPage.commands()).includes("synthetic_gclid"));
+  for (const path of ["/consult", "/language-school-signup/?intent=consultation"]) {
+    const native = sharedBrowser("110").page(origin + path + (path.includes("?") ? "&" : "?") + "utm_source=ig&utm_medium=paid_social&utm_campaign=120210123456789&utm_content=120230987654321&utm_term=120220123456789&fbclid=synthetic_fbclid");
+    assert.equal(native.pageViews().length, 1);
+    const config = native.commands().find(command => command[0] === "config" && command[1] === "G-06M3GS0WS0")![2] as Record<string, string>;
+    assert.equal(config.campaign_name, "120210123456789");
+    assert.equal(config.campaign_source, "ig");
+    assert.equal(config.campaign_medium, "paid_social");
+    assert.equal(config.campaign_content, "120230987654321");
+    assert.equal(config.campaign_term, "120220123456789");
+    assert(!JSON.stringify(native.commands()).includes("fbclid"));
+  }
+});
+
 test("standalone entry mounts once after body and never on native Next/Signup", () => {
   const code = ts.transpileModule(readFileSync("src/integrations/attribution-entry.tsx", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
+  const mountEntry = runInNewContext(`(function(exports, module, require, document, window) { ${code}\n })`, {} ) as Function;
   for (const native of [false, true]) {
     let roots = 0, captures = 0;
     const ids = new Set(native ? ["lilai-google-consent-default"] : []);
@@ -168,7 +237,8 @@ test("standalone entry mounts once after body and never on native Next/Signup", 
       if (name.endsWith("tokens.css") || name.endsWith("fonts.css")) return {};
       throw new Error("unexpected dependency " + name);
     } };
-    runInNewContext(code, context); runInNewContext(code, context);
+    mountEntry({}, { exports: {} }, context.require, document, context.window);
+    mountEntry({}, { exports: {} }, context.require, document, context.window);
     assert.equal(roots, native ? 0 : 1); assert.equal(captures, native ? 0 : 1);
   }
 });

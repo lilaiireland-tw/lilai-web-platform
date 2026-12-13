@@ -18,6 +18,12 @@ function marketingValue(value: string, identifier = false) {
     (identifier || !/(?:^|\D)\+?\d[\d ()-]{8,}\d(?:\D|$)/.test(value));
 }
 
+function campaignValue(params: URLSearchParams, key: string, value: string) {
+  const metaAdId = ["utm_campaign", "utm_content", "utm_term"].includes(key) && params.get("utm_medium") === "paid_social" &&
+    ["facebook", "instagram", "meta", "fb", "ig"].includes(params.get("utm_source") ?? "") && /^\d{15,20}$/.test(value);
+  return marketingValue(value, key === "utm_id" || metaAdId);
+}
+
 // Only the explicitly selected contact fields enter Google's official user_data.
 export function googleUserData(contact?: GoogleContactData) {
   const email = contact?.email?.trim().toLowerCase();
@@ -44,7 +50,7 @@ function safeDocumentReferrer(referrer: string): boolean {
       !/(?:^|\.)(?:localhost|local|internal|private|account|mail|email|login|auth|admin)(?:\.|$)/i.test(url.hostname) &&
       !/^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|\[)/.test(url.hostname) &&
       [...url.searchParams].every(([key, value]) => !/token|password|email|phone|name|answer|auth|secret/i.test(key) &&
-        (key === "_gl" ? /^[a-zA-Z0-9*_.~-]{1,1024}$/.test(value) : AD_URL_FIELDS.includes(key as typeof AD_URL_FIELDS[number]) ? !!attributionTag(value, true) : marketingValue(value, key === "utm_id"))) &&
+        (key === "_gl" ? /^[a-zA-Z0-9*_.~-]{1,1024}$/.test(value) : AD_URL_FIELDS.includes(key as typeof AD_URL_FIELDS[number]) ? !!attributionTag(value, true) : campaignValue(url.searchParams, key, value))) &&
       (!url.hash || /^[#\p{L}\p{N}_-]{1,101}$/u.test(decodeURIComponent(url.hash)));
   } catch { return false; }
 }
@@ -54,7 +60,7 @@ function marketingUrl(href: string, preferences = { analytics: true, advertising
   for (const key of new Set(url.searchParams.keys())) {
     const value = url.searchParams.get(key)!;
     const keep = url.searchParams.getAll(key).length === 1 && (
-      ((preferences.analytics || preferences.advertising) && CAMPAIGN_FIELDS.includes(key as typeof CAMPAIGN_FIELDS[number]) && marketingValue(value, key === "utm_id")) ||
+      ((preferences.analytics || preferences.advertising) && CAMPAIGN_FIELDS.includes(key as typeof CAMPAIGN_FIELDS[number]) && campaignValue(url.searchParams, key, value)) ||
       (preferences.advertising && AD_URL_FIELDS.includes(key as typeof AD_URL_FIELDS[number]) && !!attributionTag(value, true)) ||
       (["p", "page_id"].includes(key) && /^[1-9]\d{0,9}$/.test(value)) ||
       (key === "s" && marketingValue(value)) ||
@@ -174,7 +180,12 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
     // WordPress owns functional URLs and commerce. Skip measurement rather than
     // rewrite unknown parameters/anchors or load a vendor on WooCommerce templates.
     if (standalone && (document.body?.classList?.contains("woocommerce") || document.body?.classList?.contains("woocommerce-page") ||
-        (preferences && preparedGoogleUrl(preferences).href !== window.location.href))) context = null;
+        (preferences && (() => {
+          const original = new URL(window.location.href);
+          const prepared = preparedGoogleUrl(preferences);
+          original.searchParams.delete("fbclid");
+          return prepared.href !== original.href;
+        })()))) context = null;
     const allowed = {
       analytics: !!(!storageFailed && preferences?.analytics && context && /^G-[A-Z0-9]+$/.test(GA4_MEASUREMENT_ID)),
       advertising: !!(!storageFailed && preferences?.advertising && context),

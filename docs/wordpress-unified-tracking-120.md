@@ -79,7 +79,7 @@ Repository 無正式主題模板，不能猜 selector。維運於 WordPress 目�
 
 WordPress 掛載容器只識別 standalone，不改資料契約。安全公開文章可在對應授權後載入一份 Google Tag、每文件一筆 GA4 PageView；廣告／分析用途分開。不新增 WooCommerce purchase／add_to_cart 轉換或 Meta 全站事件。
 
-現有 Google 會在允許載入 SDK 前處理不安全 URL；WordPress 的 URL 屬於原站功能，本票採保守處理：**若清理會改變目前 query／anchor，該文件不載入量測，也不改網址。** 既有安全 `p`／`page_id`／`s`／UTM 等規則不放寬，安全 referrer 規則保留。不安全來源、登入／帳戶／付款／結帳路徑仍不量測。WooCommerce `woocommerce`／`woocommerce-page` body 模板保持不量測；包含商品變體、購物車、分頁等未知功能參數的文件亦不量測，功能參數保持原樣。自訂 commerce 模板的實際 class／URL 仍須維運盤點，不宣稱涵蓋所有第三方 checkout。
+現有 Google 會在允許載入 SDK 前處理不安全 URL；WordPress 的 URL 屬於原站功能，本票採保守處理：**若清理會改變目前 query／anchor，該文件不載入量測，也不改網址；唯一例外是已知廣告專用 `fbclid`，會在 Google 載入前移除，且不會傳給 Google，單獨移除此參數不阻止 PageView。** 既有安全 `p`／`page_id`／`s`／UTM 等規則不放寬，安全 referrer 規則保留。不安全來源、登入／帳戶／付款／結帳路徑仍不量測。WooCommerce `woocommerce`／`woocommerce-page` body 模板保持不量測；包含商品變體、購物車、分頁等未知功能參數的文件亦不量測，功能參數保持原樣。自訂 commerce 模板的實際 class／URL 仍須維運盤點，不宣稱涵蓋所有第三方 checkout。
 
 一個結果是：WordPress 廣告入口若帶 raw Google Click ID，但使用者僅允許分析，該文件會先不載入 Google（不能移除功能網址，也不能把未授權 raw ID 暴露給 SDK）；安全的後續完整導航可恢復已授權分析。這是資料最小化限制，不是擴大授權。
 
@@ -159,7 +159,7 @@ await (async () => {
 1. CI 與獨立 Review 通過、依既有流程核准 main／Production Deploy；核對實際 manifest commit、Next Build ID、pair hashes、release markers、MIME、cache／零 redirect、未知檔案 404。不得只看 WordPress script tag 出現便宣稱整合成功。Next／Signup 必須原生 owner、無 standalone 下載／第二個容器。
 2. 人工盤點每種 WP 模板的 sender／GTM Kit／Data Layer／功能與 namespace 碰撞，保留 Rank Math Analytics Code OFF／llms snippet／其他功能。確認真正頁尾位置及鍵盤接線，再安裝上述 Header／頁尾 HTML、清相關快取。
 3. 全新無痕文章：未選擇／拒絕時無 Google vendor／collection／非必要 cookies；三操作三用途正確；成功儲存後 Banner 完全消失，無浮動入口。頁尾可重開／撤回，blocked cookie 儲存保留錯誤而非假成功。接受分析才有允許的 PageView；僅廣告不送 GA4 PageView，個人化依原相依。
-4. 使用隔離合成來源 WordPress 文章附五欄 UTM／既有 Google Click ID → 接受對應用途 → `/consult` → `/language-school-signup/?intent=consultation`／`direct_application`。在 DevTools Application 私下比較原有效 cookies／ID、同一 localStorage envelope、touch_id／UTC／First／Last；無 UTM 站內跳轉／重整／返回不新增 Touch，不延長 180／90 天；不提交正式表單。不把站內來源當新的外部 campaign，不新增自然搜尋 CRM 資料。
+4. 使用隔離合成來源 WordPress 文章附五欄 UTM／既有 Google Click ID → 接受對應用途 → `/consult` → `/language-school-signup/?intent=consultation`／`direct_application`。另以 `utm_source=ig&utm_medium=paid_social&utm_campaign=120210123456789&utm_content=120230987654321&utm_term=120220123456789&fbclid=synthetic_fbclid` 驗證真實 Meta 參數形狀：五個 UTM 可進 Attribution 與 GA4 Campaign，WordPress PageView 正常，URL 清理只移除 `fbclid`；Touch 只建立一次，內部跳轉不覆蓋來源，原有效 Google Cookies 保留。確認 `fbclid` 不在 Google payload、Attribution History 或任何提交資料；僅分析授權不得把未獲廣告授權的 gclid／其他 Click ID 傳給 Google。另驗既有廣告授權下 gclid 仍可用。拒絕／撤回不送未授權量測，並回歸敏感 URL／個資、登入與帳戶頁、搜尋／分頁／商品變體／購物車／結帳功能參數。DevTools Application 僅檢視合成資料；不提交正式表單。不把站內來源當新的外部 campaign，不新增自然搜尋 CRM 資料。
 5. 既有有效 v2／v3 使用者先進 WP，無不必要 Banner／cookie 重寫／ID reset；頁尾主動改用途／撤回後停止並依目的清理，後續導航不復活撤回資料。Meta disabled 時無新 Notice 或 Pixel／CAPI 事件。
 6. 真實搜尋、分頁、錨點、商品變體、加入購物車、結帳、帳戶、付款、登入及公開文章功能回歸：網址／hash 不被改寫、原 Data Layer 保留，敏感／不安全頁面不量測。驗收不送出付款、不提交正式客戶資料；第三方晚載 sender 必須另外確認。既有 Google withdrawal CSP 會停止本文件 vendor；含其他第三方腳本的文章模板仍需確認必要功能不受影響，Woo 模板不載 vendor。
 7. 1440／768／390／375／320px：原 Banner 排版、換行／overflow、focus-visible、三選擇、頁尾重開、console／hydration；WordPress theme 全域樣式／canonical tokens 的實際相容性待確認，不能以合成 DOM 代替真實視覺驗收。
