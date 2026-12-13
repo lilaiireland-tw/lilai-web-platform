@@ -23,9 +23,14 @@ test("actual release orchestration guards uploads, Router opt-in and artifact-ba
   const files = ["js", "css"].map(ext => {
     const path = `.next/attribution-entry/attribution-entry.${ext}`;
     writeFileSync(join(directory, path), ext);
-    return { path, sha256: createHash("sha256").update(ext).digest("hex") };
+    return { path, bytes: Buffer.byteLength(ext), sha256: createHash("sha256").update(ext).digest("hex") };
   });
-  writeFileSync(join(directory, ".next/attribution-entry/manifest.json"), JSON.stringify({ release: "agreement-reference.v2.1", googleConsentRelease: "google.v3", nextBuildId: "fixture-build", files }));
+  writeFileSync(join(directory, ".next/attribution-entry/manifest.json"), JSON.stringify({ commit: "a".repeat(40), release: "agreement-reference.v2.1", googleConsentRelease: "google.v3", metaAssessmentRelease: "disabled", ga4MeasurementId: "G-06M3GS0WS0", nextBuildId: "fixture-build", files }));
+  mkdirSync(join(directory, ".open-next/assets"), { recursive: true });
+  const packaged = spawnSync(process.execPath, [resolve("scripts/production/tracking-assets.mjs")], {
+    cwd: directory, encoding: "utf8", env: { ...process.env, GITHUB_SHA: "a".repeat(40), NEXT_PUBLIC_ATTRIBUTION_RELEASE: "agreement-reference.v2.1", NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE: "google.v3", NEXT_PUBLIC_META_ASSESSMENT_RELEASE: "disabled" },
+  });
+  assert.equal(packaged.status, 0, packaged.stderr);
   const routerBindingCases = {
     "router-no-environment": {},
     "router-staging-environment": { environment: "staging" },

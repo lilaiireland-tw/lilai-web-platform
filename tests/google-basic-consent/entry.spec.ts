@@ -47,11 +47,13 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
         await noFloatingUi(page);
         const expected = choice === "接受全部" ? "v2.111" : choice === "自訂" ? "v2.100" : "v2.000";
         expect((await page.context().cookies()).find(cookie => cookie.name === "lilai_consent_v1")?.value).toBe(expected);
-        await expect(page.locator("#lilai-google-gtag")).toHaveCount(Number(expected !== "v2.000"));
+        // Standalone preserves the WP URL; analytics-only cannot expose the raw gclid.
+        const expectedTags = choice === "接受全部" ? 1 : 0;
+        await expect(page.locator("#lilai-google-gtag")).toHaveCount(expectedTags);
         if (choice !== "拒絕非必要") await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lilai_attribution_v1") ?? "null")?.touches?.length)).toBe(1);
         await page.evaluate(() => { const script = document.createElement("script"); script.type = "module"; script.src = "/entry.js?duplicate"; document.body.append(script); });
         await expect(page.locator("#lilai-shared-consent")).toHaveCount(1);
-        await expect(page.locator("#lilai-google-gtag")).toHaveCount(Number(expected !== "v2.000"));
+        await expect(page.locator("#lilai-google-gtag")).toHaveCount(expectedTags);
         await page.reload();
         await expect(settings(page)).toBeVisible();
         await noFloatingUi(page);

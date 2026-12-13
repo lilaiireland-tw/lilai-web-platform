@@ -71,6 +71,7 @@ jobs:
           npm run cf:build:production-platform
           npm run check:production-packaging
           npm run audit:production-assets
+          node scripts/production/tracking-assets.mjs check
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Preflight
