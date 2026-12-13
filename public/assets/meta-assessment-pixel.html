@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://connect.facebook.net; img-src https://www.facebook.com; connect-src https://www.facebook.com; base-uri 'none'; form-action 'none'">
+  <title>Meta assessment measurement</title>
+</head>
+<body>
+<script>
+  if (window.parent !== window) {
+    const parentOrigin = "https://lilaiireland.com";
+    const receiveAssessment = (message) => {
+      if (message.origin !== parentOrigin || message.source !== window.parent) return;
+      const eventId = message.data?.eventId;
+      if (typeof eventId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(eventId)) return;
+      window.removeEventListener("message", receiveAssessment);
+
+      const fbq = window.fbq = function () {
+        if (fbq.callMethod) fbq.callMethod.apply(fbq, arguments);
+        else fbq.queue.push(arguments);
+      };
+      window._fbq = fbq;
+      fbq.push = fbq;
+      fbq.loaded = true;
+      fbq.version = "2.0";
+      fbq.queue = [];
+      const pixelId = "1479187930273929";
+      fbq("set", "autoConfig", false, pixelId);
+      fbq("init", pixelId);
+      fbq("trackSingleCustom", pixelId, "assessment_completed", {}, { eventID: eventId });
+
+      const tag = document.createElement("script");
+      tag.async = true;
+      tag.referrerPolicy = "no-referrer";
+      tag.src = "https://connect.facebook.net/en_US/fbevents.js";
+      document.head.append(tag);
+    };
+    window.addEventListener("message", receiveAssessment);
+    window.parent.postMessage("lilai:meta-pixel-ready", parentOrigin);
+  }
+</script>
+</body>
+</html>
