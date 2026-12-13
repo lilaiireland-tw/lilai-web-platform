@@ -3,6 +3,7 @@ import { DISCOVERY_CODES } from "../../src/lib/discovery";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { proxyConsultation } from "../../src/lib/consult/proxy";
 import { CONSULT_SUBMISSIONS_PATH, CONSULT_FEEDBACK_PATH } from "../../src/lib/consult/ack";
 import { assessmentFormContract } from "../../src/components/consult/consult-content";
@@ -10,6 +11,7 @@ import { productionRouteOwner } from "../../cloudflare/production-routing-policy
 import { routeProductionRequest } from "../../cloudflare/production-router";
 import { runConsultationSubmission } from "../../src/lib/consult/submission";
 import { requestConsultation } from "../../src/lib/consult/request";
+import { prepareMetaAssessment, sendMetaAssessment } from "../../src/lib/analytics/meta-assessment-server";
 
 process.env.CONSULT_GAS_CREDENTIAL = "controlled-test-credential-only-32-bytes";
 
@@ -26,6 +28,76 @@ function request(body: unknown = payload, headers: Record<string, string> = {}) 
   } });
 }
 const respond = (value: unknown, status = 200): typeof fetch => async () => Response.json(value, { status });
+
+test("Meta uses the first confirmed receipt, explicit Meta opt-in and a minimal payload", async () => {
+  const cookie = "lilai_meta_assessment=v1.1";
+  const headers = { Cookie: cookie, "User-Agent": "Synthetic browser", Referer: "https://lilaiireland.com/consult?email=qa@example.test" };
+  const cfg = { enabled: true, accessToken: "test-token" };
+  const accepted = request(payload, headers);
+  const event = prepareMetaAssessment(accepted, id, cfg, 123_456);
+  assert.ok(event);
+  assert.deepEqual(event, { data: [{
+    event_name: "assessment_completed", event_id: id, event_time: 123, action_source: "website",
+    event_source_url: "https://lilaiireland.com/consult", user_data: { client_user_agent: "Synthetic browser" },
+  }] });
+  let delivered = 0;
+  await sendMetaAssessment(event, cfg.accessToken, async (url, init) => {
+    assert.equal(url, "https://graph.facebook.com/v25.0/1479187930273929/events");
+    assert.deepEqual(JSON.parse(String(init?.body)), event);
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer test-token");
+    delivered++;
+    return Response.json({ events_received: 1 });
+  });
+  assert.equal(delivered, 1);
+  for (const denied of ["", "lilai_google_consent=v3.111; lilai_consent_v1=v2.111",
+    "lilai_meta_assessment=v1.0", `${cookie}; lilai_meta_assessment=v1.0`]) {
+    assert.equal(prepareMetaAssessment(request(payload, { ...headers, Cookie: denied }), id, cfg), null);
+  }
+  assert.equal(prepareMetaAssessment(accepted, id, { ...cfg, enabled: false }), null);
+  assert.equal(prepareMetaAssessment(accepted, id, { enabled: true }), null);
+  assert.equal(prepareMetaAssessment(accepted, "bad-id", cfg), null);
+  assert.equal(prepareMetaAssessment(new Request("https://staging.example.test/consult", { headers }), id, cfg), null);
+
+  let recorded = 0;
+  const capture = (submissionId: string) => { assert.equal(submissionId, id); recorded++; return true; };
+  for (const receipt of [{ ...ack, accepted: false }, { ...ack, deduplicated: true }, ack]) {
+    const response = await proxyConsultation(request(payload, headers), false, endpoint, respond(receipt), undefined, capture);
+    const result = await response.json();
+    assert.equal(result.metaAssessmentEventId, receipt === ack ? id : undefined);
+  }
+  assert.equal(recorded, 1);
+});
+
+test("the isolated Pixel sends only the same custom event and ID from the trusted parent", () => {
+  const html = readFileSync(new URL("../../public/assets/meta-assessment-pixel.html", import.meta.url), "utf8");
+  const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
+  assert.ok(script);
+  const listeners = new Map<string, (message: unknown) => void>();
+  const sent: unknown[] = [];
+  const tags: unknown[] = [];
+  const parent = { postMessage: (...data: unknown[]) => sent.push(data) };
+  const window = {
+    parent,
+    addEventListener: (name: string, listener: (message: unknown) => void) => listeners.set(name, listener),
+    removeEventListener: (name: string) => listeners.delete(name),
+  };
+  const document = { createElement: () => ({}), head: { append: (tag: unknown) => tags.push(tag) } };
+  runInNewContext(script, { window, document });
+  assert.deepEqual(sent, [["lilai:meta-pixel-ready", "https://lilaiireland.com"]]);
+  listeners.get("message")?.({ source: parent, origin: "https://elsewhere.test", data: { eventId: id } });
+  listeners.get("message")?.({ source: parent, origin: "https://lilaiireland.com", data: { eventId: "invalid" } });
+  assert.equal(tags.length, 0);
+  listeners.get("message")?.({ source: parent, origin: "https://lilaiireland.com", data: { eventId: id, email: "qa@example.test" } });
+  const fbq = (window as typeof window & { fbq: { queue: ArrayLike<unknown>[] } }).fbq;
+  const queue = fbq.queue.map(args => Array.from(args));
+  assert.deepEqual(JSON.parse(JSON.stringify(queue)), [
+    ["set", "autoConfig", false, "1479187930273929"],
+    ["init", "1479187930273929"],
+    ["trackSingleCustom", "1479187930273929", "assessment_completed", {}, { eventID: id }],
+  ]);
+  assert.equal(tags.length, 1);
+  assert.equal(listeners.has("message"), false);
+});
 
 test("existing ACK; four opt-ins preserve the complete payload, false and unanswered survey", async () => {
   for (const contactConsent of [false, true]) for (const marketingConsent of [false, true]) {
