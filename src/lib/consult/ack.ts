@@ -10,7 +10,7 @@ export function isSubmissionId(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
-export type ConsultationAck = { status: "ok"; accepted: true; jobId: string; submissionId?: string };
+export type ConsultationAck = { status: "ok"; accepted: true; jobId: string; submissionId?: string; metaAssessmentEventId?: string };
 
 export function validFeedbackAck(value: unknown, submissionId: string): value is { status: "ok" } {
   if (!value || typeof value !== "object") return false;
