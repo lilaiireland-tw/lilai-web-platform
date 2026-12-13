@@ -24,6 +24,7 @@ async function main() {
     jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE": JSON.stringify(process.env.NEXT_PUBLIC_ATTRIBUTION_RELEASE ?? ""),
       "process.env.NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE": JSON.stringify(process.env.NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE ?? ""),
+      "process.env.NEXT_PUBLIC_META_ASSESSMENT_RELEASE": '""',
       "process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID": JSON.stringify(process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID ?? "") },
     minify: true,
     metafile: true,
