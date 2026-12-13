@@ -60,7 +60,7 @@ test("workflow supplies secrets only to the gated Platform step and never artifa
 
 test("each uploaded secret must be unique and secret_text; errors omit binding contents", () => {
   const bindings = platformSecretNames.map(name => ({ name, type: "secret_text" }));
-  assertPlatformSecrets({ resources: { bindings } });
+  assertPlatformSecrets({ resources: { bindings } }, { NEXT_PUBLIC_META_ASSESSMENT_RELEASE: "disabled" });
   assert.throws(() => assertPlatformSecrets({}), /secret_text binding/);
   for (const binding of bindings) {
     for (const replacement of [[], [binding, binding], [{ ...binding, type: "plain_text", text: "synthetic-secret" }]]) {
@@ -72,4 +72,25 @@ test("each uploaded secret must be unique and secret_text; errors omit binding c
       });
     }
   }
+});
+
+
+test("Meta release requires a private token and uploaded secret binding only when enabled", () => {
+  const enabled = { ...secrets, NEXT_PUBLIC_META_ASSESSMENT_RELEASE: "assessment.v1" };
+  for (const token of [undefined, "", " ", "synthetic-token\n"]) {
+    assert.throws(() => withPlatformSecrets(() => assert.fail("must not upload"), { ...enabled, META_ASSESSMENT_ACCESS_TOKEN: token }), /META_ASSESSMENT_ACCESS_TOKEN/);
+  }
+  withPlatformSecrets(file => {
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).META_ASSESSMENT_ACCESS_TOKEN, "synthetic-token");
+  }, { ...enabled, META_ASSESSMENT_ACCESS_TOKEN: "synthetic-token" });
+  withPlatformSecrets(file => {
+    assert(!("META_ASSESSMENT_ACCESS_TOKEN" in JSON.parse(readFileSync(file, "utf8"))));
+  }, { ...enabled, NEXT_PUBLIC_META_ASSESSMENT_RELEASE: "disabled" });
+  const bindings = platformSecretNames.map(name => ({ name, type: "secret_text" }));
+  assert.throws(() => assertPlatformSecrets({ resources: { bindings } }, enabled), /META_ASSESSMENT_ACCESS_TOKEN/);
+  assertPlatformSecrets({ resources: { bindings: [...bindings, { name: "META_ASSESSMENT_ACCESS_TOKEN", type: "secret_text" }] } }, enabled);
+  const workflow = readFileSync(".github/workflows/production-deploy.yml", "utf8");
+  const platformStep = workflow.slice(workflow.indexOf("      - name: Deploy Platform"), workflow.indexOf("      - name: Deploy Signup Backend"));
+  assert(platformStep.includes("META_ASSESSMENT_ACCESS_TOKEN: ${{ secrets.META_ASSESSMENT_ACCESS_TOKEN }}"));
+  assert.equal(workflow.split("META_ASSESSMENT_ACCESS_TOKEN").length - 1, 2);
 });

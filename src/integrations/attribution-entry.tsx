@@ -2,10 +2,12 @@ import { createRoot } from "react-dom/client";
 import { CookieConsent } from "../components/analytics/CookieConsent";
 import { startAttributionCapture } from "../lib/analytics/attribution";
 import { APPROVED_ATTRIBUTION_POLICY } from "../lib/analytics/attribution-schema";
+import "../styles/fonts.css";
 import "../styles/tokens.css";
 
 // One owner for consent and purpose-gated Google runtimes on the same host.
-if (!document.getElementById("lilai-shared-consent")) {
+if (document.body &&
+    !document.getElementById("lilai-google-consent-default") && !document.getElementById("lilai-shared-consent")) {
   const container = document.createElement("div");
   container.id = "lilai-shared-consent";
   document.body.append(container);

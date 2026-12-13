@@ -1,0 +1,289 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
+import * as consent from "../../src/lib/analytics/consent";
+import * as googleConsent from "../../src/lib/analytics/google-consent";
+import * as schema from "../../src/lib/analytics/attribution-schema";
+
+const origin = "https://lilaiireland.com";
+const taggedArticle = origin + "/wordpress-article/?utm_source=facebook&utm_medium=paid_social&utm_campaign=123&utm_content=456&utm_term=789&gclid=synthetic";
+const metaAdArticle = origin + "/wordpress-article/?utm_source=ig&utm_medium=paid_social&utm_campaign=120210123456789&utm_content=120230987654321&utm_term=120220123456789&fbclid=synthetic_fbclid";
+function sharedBrowser(bits = "") {
+  const cookies = new Map<string, string>(bits ? [["lilai_consent_v1", "v2." + bits], ["lilai_google_consent", "v3." + bits], ["_ga", "GA1.1.synthetic.123"], ["_gcl_aw", "synthetic"]] : []);
+  const storage = new Map<string, string>();
+  const writes: string[] = [];
+  let time = Date.parse("2026-12-13T10:00:00.000Z");
+  function page(href: string, native = false, referrer = "", commerce = false, externalSender = false) {
+    let url = new URL(href);
+    const elements: any[] = [];
+    const listeners = new Map<string, Array<() => void>>();
+    const on = (name: string, listener: () => void) => listeners.set(name, [...(listeners.get(name) ?? []), listener]);
+    const document = {
+      get cookie() { return [...cookies].map(([key, value]) => key + "=" + value).join("; "); },
+      set cookie(value: string) {
+        writes.push(value);
+        const [key, content] = value.split(";")[0].split("=");
+        if (value.includes("Max-Age=0;")) cookies.delete(key); else cookies.set(key, content);
+      },
+      referrer, title: "Synthetic public article", body: { classList: { contains: () => commerce } },
+      getElementById: (id: string) => id === (native ? "lilai-google-consent-default" : "lilai-shared-consent") ? {} : elements.find(element => element.id === id) ?? null,
+      querySelector: () => externalSender ? {} : null,
+      createElement: (tag: string) => ({ tag, dataset: {} }),
+      head: { append: (element: any) => elements.push(element) }, addEventListener: on,
+    };
+    const window: any = { document,
+      location: { get href() { return url.href; }, get origin() { return url.origin; }, get hostname() { return url.hostname; }, get search() { return url.search; } },
+      localStorage: { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value), removeItem: (key: string) => storage.delete(key) },
+      history: { state: null as object | null, replaceState(state: object, _title: string, next?: string) { this.state = state; if (next) url = new URL(next, url); } },
+      dataLayer: [{ event: "woocommerce_fixture", ecommerce: { preserved: true } }],
+      addEventListener: on, removeEventListener() {}, setInterval() {},
+    };
+    const compile = (path: string) => ts.transpileModule(readFileSync(path, "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    }).outputText;
+    const attribution = {} as typeof import("../../src/lib/analytics/attribution");
+    const measurement = {} as typeof import("../../src/lib/analytics/google-measurement");
+    const context = { document, window, URL, crypto, console, Date: class extends Date { static now() { return time; } },
+      process: { env: { NEXT_PUBLIC_GA4_MEASUREMENT_ID: "G-06M3GS0WS0" } },
+      require(name: string) {
+        if (name === "./consent") return consent;
+        if (name === "./google-consent") return { ...googleConsent, GOOGLE_CONSENT_RELEASE_ENABLED: true };
+        if (name === "./attribution-schema") return { ...schema, APPROVED_ATTRIBUTION_POLICY: { ...schema.APPROVED_ATTRIBUTION_POLICY, enabled: true } };
+        if (name === "./attribution-history") return schema;
+        if (name === "./attribution") return attribution;
+        if (name === "../deployment") return { PUBLIC_SITE_URL: origin };
+        throw new Error("unexpected dependency " + name);
+      } };
+    runInNewContext(compile("src/lib/analytics/attribution.ts"), { ...context, exports: attribution });
+    runInNewContext(compile("src/lib/analytics/google-measurement.ts"), { ...context, exports: measurement });
+    attribution.startAttributionCapture();
+    measurement.startGoogleMeasurement(true);
+    const sync = () => listeners.get(consent.CONSENT_CHANGE_EVENT)?.forEach(listener => listener());
+    const commands = (): unknown[][] => window.dataLayer.filter((item: any) => typeof item[0] === "string").map((item: IArguments) => Array.from(item));
+    return { document, window, elements, sync, commands, attribution,
+      pageViews: () => commands().filter((command: any[]) => command[0] === "event" && command[1] === "page_view"),
+      tags: () => elements.filter(element => element.id === "lilai-google-gtag"),
+      grant(bits: string) { googleConsent.saveGoogleConsentCookie(document, consent.parseConsent("v2." + bits)!); sync(); },
+    };
+  }
+  return { page, cookies, storage, writes, advance: (ms: number) => { time += ms; } };
+}
+
+test("WordPress tagged entry → native consult → Signup keeps consent, Google ID and original history without repeated touches/pages/tags", () => {
+  const shared = sharedBrowser();
+  const wp = shared.page(taggedArticle);
+  assert.equal(wp.tags().length, 0); assert.equal(wp.pageViews().length, 0);
+  assert.equal(shared.storage.size, 0);
+  wp.grant("110");
+  assert.equal(wp.tags().length, 1); assert.equal(wp.pageViews().length, 1);
+  const view = wp.pageViews()[0][2] as Record<string, string>;
+  assert.equal(view.page_location, taggedArticle); assert.equal(view.page_referrer, "");
+  const original = shared.storage.get("lilai_attribution_v1")!;
+  const touch = JSON.parse(original).touches[0];
+  for (const [key, value] of Object.entries({ utm_source: "facebook", utm_medium: "paid_social", utm_campaign: "123", utm_content: "456", utm_term: "789", gclid: "synthetic" })) assert.equal(touch[key], value);
+  wp.sync(); wp.sync();
+  assert.equal(wp.tags().length, 1); assert.equal(wp.pageViews().length, 1);
+  shared.cookies.set("_ga", "GA1.1.synthetic.123"); shared.cookies.set("_gcl_aw", "synthetic");
+  const before = [...shared.cookies];
+  const writes = shared.writes.length;
+  let referrer = taggedArticle;
+  for (const path of ["/consult", "/language-school-signup/?intent=consultation", "/language-school-signup/?intent=direct_application"]) {
+    shared.advance(86400000);
+    const page = shared.page(origin + path, true, referrer);
+    page.sync(); page.sync();
+    assert.equal(page.tags().length, 1); assert.equal(page.pageViews().length, 1);
+    assert.equal(shared.storage.get("lilai_attribution_v1"), original);
+    assert.deepEqual([...shared.cookies], before); assert.equal(shared.writes.length, writes);
+    referrer = origin + path;
+  }
+  shared.advance(90 * 86400000);
+  const expiredClick = shared.page(origin + "/wordpress-article/");
+  const history = expiredClick.attribution.getAttributionTracker().sync();
+  assert.equal(history.touches[0].touch_id, touch.touch_id);
+  assert.equal(history.touches[0].source_captured_at, touch.source_captured_at);
+  assert.equal(history.touches[0].gclid, null);
+  shared.advance(90 * 86400000);
+  shared.page(origin + "/consult", true);
+  assert.equal(shared.storage.has("lilai_attribution_v1"), false);
+});
+
+test("existing effective users and separated purposes reuse the same Google runtime; rejection/withdrawal stop without deleting Woo Data Layer", () => {
+  for (const bits of ["000", "100", "010", "110", "111"]) {
+    const shared = sharedBrowser(bits);
+    const wp = shared.page(origin + "/wordpress-article/?utm_source=google&utm_medium=cpc");
+    const allowed = bits !== "000";
+    assert.equal(wp.tags().length, allowed ? 1 : 0);
+    assert.equal(wp.pageViews().length, bits[0] === "1" ? 1 : 0);
+    assert(shared.writes.every(value => !value.startsWith("lilai_")), "No consent reset/renewal on mount");
+    const configs = wp.commands().filter(command => command[0] === "config").map(command => command[1]);
+    assert.equal(configs.includes("G-06M3GS0WS0"), bits[0] === "1");
+    assert.equal(configs.includes("AW-17610996814"), bits[1] === "1");
+    wp.sync(); assert.equal(wp.tags().length, allowed ? 1 : 0);
+    if (allowed) wp.tags()[0].onerror();
+    assert.deepEqual(wp.window.dataLayer.find((item: any) => item.event === "woocommerce_fixture"), { event: "woocommerce_fixture", ecommerce: { preserved: true } });
+    wp.grant("000");
+    assert.equal(shared.cookies.has("_ga"), false); assert.equal(shared.cookies.has("_gcl_aw"), false);
+    assert.equal(shared.storage.size, 0);
+    const next = shared.page(origin + "/consult", true);
+    assert.equal(next.tags().length, 0); assert.equal(shared.storage.size, 0);
+    assert.equal(shared.cookies.has("lilai_meta_assessment"), false);
+  }
+});
+
+test("WordPress functional URLs/commerce/sensitive pages remain intact and unmeasured without deleting valid Google cookies", () => {
+  for (const path of ["/?s=ireland&paged=2", "/article/?page=2#part", "/product/course/?attribute_pa_duration=25&variation_id=123", "/?add-to-cart=123", "/checkout/?key=private", "/wp-admin/", "/wp-login.php", "/my-account/", "/article/?email=private%40example.test", "/article/#unknown-anchor"]) {
+    const shared = sharedBrowser("111");
+    const before = [...shared.cookies];
+    const wp = shared.page(origin + path);
+    assert.equal(wp.window.location.href, origin + path);
+    assert.equal(wp.tags().length, 0); assert.equal(wp.pageViews().length, 0);
+    assert.deepEqual([...shared.cookies], before); assert.equal(shared.writes.length, 0);
+  }
+  for (const commerce of [true, false]) {
+    const shared = sharedBrowser("111");
+    const wp = shared.page(origin + "/product/course/", false, "", commerce, !commerce);
+    assert.equal(wp.tags().length, 0); assert.equal(shared.writes.length, 0);
+    assert.equal(wp.window.dataLayer[0].event, "woocommerce_fixture");
+  }
+  const shared = sharedBrowser("111");
+  const page = shared.page(origin + "/article/", false, "https://outside.example/?email=private@example.test");
+  assert.equal(page.tags().length, 0); assert.equal(shared.writes.length, 0);
+});
+
+test("Meta long-ID UTM with fbclid measures safely and continues through native consult/signup", () => {
+  for (const bits of ["100", "110"]) {
+    const shared = sharedBrowser();
+    const wp = shared.page(bits === "110" ? metaAdArticle + "&gclid=synthetic_gclid" : metaAdArticle);
+    wp.grant(bits);
+    assert.equal(wp.pageViews().length, 1);
+    assert.equal(wp.tags().length, 1);
+    const touch = JSON.parse(shared.storage.get("lilai_attribution_v1")!).touches[0];
+    for (const [key, value] of Object.entries({ utm_source: "ig", utm_medium: "paid_social", utm_campaign: "120210123456789", utm_content: "120230987654321", utm_term: "120220123456789" })) assert.equal(touch[key], value);
+    assert(!JSON.stringify(touch).includes("fbclid"));
+    const config = wp.commands().find(command => command[0] === "config" && command[1] === "G-06M3GS0WS0")!;
+    const configParams = config[2] as Record<string, string>;
+    assert.equal(configParams.campaign_name, "120210123456789");
+    assert.equal(configParams.campaign_source, "ig");
+    assert.equal(configParams.campaign_medium, "paid_social");
+    assert.equal(configParams.campaign_content, "120230987654321");
+    assert.equal(configParams.campaign_term, "120220123456789");
+    assert(!wp.window.location.href.includes("fbclid"));
+    const google = wp.commands().filter(command => command[0] === "set" || command[0] === "config" || command[0] === "event");
+    assert(!JSON.stringify(google).includes("fbclid"));
+    assert.equal(JSON.stringify(google).includes("synthetic_gclid"), bits[1] === "1");
+    const campaign = JSON.stringify(google);
+    for (const value of ["120210123456789", "120230987654321", "120220123456789"]) assert(campaign.includes(value));
+    if (bits === "100") assert(!campaign.includes("synthetic_gclid"), "Analytics only must not expose Google Ads click IDs");
+    shared.cookies.set("_ga", "GA1.1.existing.123");
+    if (bits === "110") shared.cookies.set("_gcl_aw", "existing_ad_cookie");
+    const original = shared.storage.get("lilai_attribution_v1");
+    const validCookies = [...shared.cookies].filter(([key]) => key.startsWith("_ga") || key.startsWith("_gcl_"));
+    wp.sync(); wp.sync();
+    assert.equal(wp.pageViews().length, 1);
+    assert.equal(JSON.parse(shared.storage.get("lilai_attribution_v1")!).touches.length, 1);
+    const consult = shared.page(origin + "/consult", true, wp.window.location.href);
+    assert.equal(consult.pageViews().length, 1);
+    const signup = shared.page(origin + "/language-school-signup/?intent=consultation", true, origin + "/consult");
+    assert.equal(signup.pageViews().length, 1);
+    assert.equal(shared.storage.get("lilai_attribution_v1"), original);
+    assert.equal(JSON.parse(original!).touches.length, 1);
+    assert.deepEqual([...shared.cookies].filter(([key]) => key.startsWith("_ga") || key.startsWith("_gcl_")), validCookies);
+    assert(!JSON.stringify([...shared.storage]).includes("fbclid"));
+  }
+  const denied = sharedBrowser();
+  const wp = denied.page(metaAdArticle);
+  assert.equal(wp.pageViews().length, 0);
+  assert.equal(wp.tags().length, 0);
+  wp.grant("000");
+  assert.equal(wp.pageViews().length, 0);
+  assert.equal(wp.tags().length, 0);
+  assert.equal(denied.storage.size, 0);
+  const analyticsOnly = sharedBrowser();
+  const clickIdPage = analyticsOnly.page(metaAdArticle + "&gclid=synthetic_gclid");
+  clickIdPage.grant("100");
+  assert.equal(clickIdPage.pageViews().length, 0, "An unapproved Google click ID keeps the WordPress page unmeasured");
+  assert.equal(clickIdPage.tags().length, 0);
+  assert(!JSON.stringify(clickIdPage.commands()).includes("synthetic_gclid"));
+  for (const path of ["/consult", "/language-school-signup/?intent=consultation"]) {
+    const native = sharedBrowser("110").page(origin + path + (path.includes("?") ? "&" : "?") + "utm_source=ig&utm_medium=paid_social&utm_campaign=120210123456789&utm_content=120230987654321&utm_term=120220123456789&fbclid=synthetic_fbclid");
+    assert.equal(native.pageViews().length, 1);
+    const config = native.commands().find(command => command[0] === "config" && command[1] === "G-06M3GS0WS0")![2] as Record<string, string>;
+    assert.equal(config.campaign_name, "120210123456789");
+    assert.equal(config.campaign_source, "ig");
+    assert.equal(config.campaign_medium, "paid_social");
+    assert.equal(config.campaign_content, "120230987654321");
+    assert.equal(config.campaign_term, "120220123456789");
+    assert(!JSON.stringify(native.commands()).includes("fbclid"));
+  }
+  for (const source of ["msg", "an"]) {
+    const placement = sharedBrowser().page(metaAdArticle.replace("utm_source=ig", "utm_source=" + source));
+    placement.grant("100");
+    assert.equal(placement.pageViews().length, 1, source);
+    const config = placement.commands().find(command => command[0] === "config" && command[1] === "G-06M3GS0WS0")![2] as Record<string, string>;
+    assert.equal(config.campaign_source, source);
+    assert.equal(config.campaign_name, "120210123456789");
+  }
+});
+
+test("unsafe raw referrers fail closed before Google can inspect document.referrer", () => {
+  const first = sharedBrowser();
+  const wp = first.page(metaAdArticle);
+  assert.equal(wp.tags().length, 0);
+  const consultAfterFbclid = first.page(origin + "/consult", true, wp.window.location.href);
+  consultAfterFbclid.grant("100");
+  assert.equal(consultAfterFbclid.tags().length, 0);
+  assert.equal(consultAfterFbclid.pageViews().length, 0);
+  assert.equal(first.storage.size, 0);
+
+  const analyticsOnly = sharedBrowser();
+  const source = analyticsOnly.page(origin + "/wordpress-article/?utm_source=ig&utm_medium=paid_social&utm_campaign=source_a");
+  source.grant("100");
+  const history = analyticsOnly.storage.get("lilai_attribution_v1");
+  analyticsOnly.cookies.set("_ga", "GA1.1.existing.123");
+  const googleConsent = analyticsOnly.cookies.get("lilai_google_consent");
+  const googleClickReferrer = analyticsOnly.page(origin + "/consult", true, "https://google.example/search?utm_source=google&gclid=synthetic_gclid");
+  assert.equal(googleClickReferrer.tags().length, 0);
+  assert.equal(googleClickReferrer.pageViews().length, 0);
+  assert(analyticsOnly.cookies.has("_ga"), "The existing authorized analytics cookie remains");
+  assert.equal(analyticsOnly.cookies.get("lilai_google_consent"), googleConsent);
+  assert.equal(analyticsOnly.storage.get("lilai_attribution_v1"), history);
+  assert.equal(JSON.stringify(googleClickReferrer.commands()).includes("synthetic_gclid"), false);
+
+  const safeMetaReferrer = "https://lilaiireland.com/wordpress-article/?utm_source=ig&utm_medium=paid_social&utm_campaign=120210123456789&utm_content=120230987654321&utm_term=120220123456789";
+  const cleanNavigation = sharedBrowser("100").page(origin + "/consult", true, safeMetaReferrer);
+  assert.equal(cleanNavigation.pageViews().length, 1);
+  assert.equal((cleanNavigation.pageViews()[0][2] as Record<string, string>).page_referrer, safeMetaReferrer);
+  const naturalSearch = sharedBrowser("100").page(origin + "/consult", true, "https://www.google.com/search?q=ireland");
+  assert.equal(naturalSearch.pageViews().length, 1);
+  assert.equal((naturalSearch.pageViews()[0][2] as Record<string, string>).page_referrer, "https://www.google.com/search?q=ireland");
+
+  const advertising = sharedBrowser("110").page(origin + "/consult", true, "https://google.example/search?utm_source=google&gclid=synthetic_gclid");
+  assert.equal(advertising.pageViews().length, 1);
+  assert.equal((advertising.pageViews()[0][2] as Record<string, string>).page_referrer, "https://google.example/search?utm_source=google&gclid=synthetic_gclid");
+});
+
+test("standalone entry mounts once after body and never on native Next/Signup", () => {
+  const code = ts.transpileModule(readFileSync("src/integrations/attribution-entry.tsx", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const mountEntry = runInNewContext(`(function(exports, module, require, document, window) { ${code}\n })`, {} ) as Function;
+  for (const native of [false, true]) {
+    let roots = 0, captures = 0;
+    const ids = new Set(native ? ["lilai-google-consent-default"] : []);
+    const document = { body: { append: (node: { id: string }) => ids.add(node.id) }, getElementById: (id: string) => ids.has(id), createElement: () => ({ id: "" }) };
+    const context = { exports: {}, document, window: { location: { origin } }, require(name: string) {
+      if (name === "react-dom/client") return { createRoot: () => { roots++; return { render() {} }; } };
+      if (name === "react/jsx-runtime") return { jsx() {} };
+      if (name.endsWith("CookieConsent")) return { CookieConsent() {} };
+      if (name.endsWith("/attribution")) return { startAttributionCapture: () => captures++ };
+      if (name.endsWith("attribution-schema")) return { APPROVED_ATTRIBUTION_POLICY: { enabled: true } };
+      if (name.endsWith("tokens.css") || name.endsWith("fonts.css")) return {};
+      throw new Error("unexpected dependency " + name);
+    } };
+    mountEntry({}, { exports: {} }, context.require, document, context.window);
+    mountEntry({}, { exports: {} }, context.require, document, context.window);
+    assert.equal(roots, native ? 0 : 1); assert.equal(captures, native ? 0 : 1);
+  }
+});
