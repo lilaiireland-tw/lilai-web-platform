@@ -3,7 +3,14 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { ACCEPTED_PREFERENCES, encodeConsent, parseConsent, readCurrentConsentCookie } from "../../src/lib/analytics/consent";
 import { readGoogleConsentCookie, saveGoogleConsentCookie } from "../../src/lib/analytics/google-consent";
-import { readMetaAssessmentConsent, readMetaAssessmentNotice, saveMetaAssessmentConsent, isMetaAssessmentPage } from "../../src/lib/analytics/meta-assessment";
+import { readMetaAssessmentConsent, readMetaAssessmentNotice, isMetaAssessmentPage } from "../../src/lib/analytics/meta-assessment";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
+import * as consentContract from "../../src/lib/analytics/consent";
+import * as googleConsentContract from "../../src/lib/analytics/google-consent";
+import { trackConsultationConversion } from "../../src/lib/analytics/google-ads";
+import * as attributionHistory from "../../src/lib/analytics/attribution-history";
+import * as ackContract from "../../src/lib/consult/ack";
 import { googlePageContext, googleUserData } from "../../src/lib/analytics/google-measurement";
 
 for (const bits of ["000", "001", "010", "011", "100", "101", "110", "111"]) test(`Google scope v3 requires explicit renewal: ${bits}`, () => {
@@ -70,8 +77,8 @@ test("shared WP/Next three-purpose preferences require a new notice and honor wi
     assert.equal(readMetaAssessmentConsent(document.cookie), false);
     jar.set("lilai_meta_assessment", "v1.1");
     assert.equal(readMetaAssessmentConsent(document.cookie), false);
-    saveMetaAssessmentConsent(document, preferences);
-    assert.equal(readMetaAssessmentNotice(document.cookie), true);
+    metaRuntime("assessment.v1").exports.saveMetaAssessmentConsent(document, preferences);
+    assert.equal(readMetaAssessmentNotice(document.cookie), preferences.advertising);
     assert.equal(readMetaAssessmentConsent(document.cookie), preferences.advertising);
     // Existing WordPress withdrawal may update only the CRM projection.
     jar.set("lilai_consent_v1", "v2.000");
@@ -80,7 +87,7 @@ test("shared WP/Next three-purpose preferences require a new notice and honor wi
     assert.equal(readMetaAssessmentConsent(document.cookie), false);
   }
   const blocked = { get cookie() { return ""; }, set cookie(_value: string) {} };
-  saveMetaAssessmentConsent(blocked, ACCEPTED_PREFERENCES);
+  metaRuntime("assessment.v1").exports.saveMetaAssessmentConsent(blocked, ACCEPTED_PREFERENCES);
   assert.equal(readMetaAssessmentNotice(blocked.cookie), false);
   const ui = readFileSync("src/components/analytics/CookieConsent.tsx", "utf8");
   assert.equal((ui.match(/type="checkbox"/g) ?? []).length, 3);
@@ -90,4 +97,193 @@ test("shared WP/Next three-purpose preferences require a new notice and honor wi
   for (const path of ["/consult", "/consult/"]) assert.equal(isMetaAssessmentPage("https://lilaiireland.com", path), true);
   for (const path of ["/consult/child", "/december-departure-2026/"]) assert.equal(isMetaAssessmentPage("https://lilaiireland.com", path), false);
   assert.equal(isMetaAssessmentPage("https://staging.example.test", "/consult"), false);
+});
+
+
+function metaRuntime(release: string, document: { cookie: string } = { cookie: "" }) {
+  const listeners = new Map<string, () => void>();
+  let poll = () => {};
+  const window = {
+    addEventListener(name: string, handler: () => void) { listeners.set(name, handler); },
+    removeEventListener(name: string) { listeners.delete(name); },
+    setInterval(handler: () => void) { poll = handler; return 1; }, clearInterval() {},
+  };
+  const exports = {} as typeof import("../../src/lib/analytics/meta-assessment");
+  const js = ts.transpileModule(readFileSync("src/lib/analytics/meta-assessment.ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  runInNewContext(js, { exports, document, window, process: { env: { NEXT_PUBLIC_META_ASSESSMENT_RELEASE: release } },
+    require(name: string) {
+      if (name === "./consent") return consentContract;
+      if (name === "./google-consent") return googleConsentContract;
+      if (name === "../consult/ack") return ackContract;
+      throw new Error("unexpected dependency");
+    } });
+  return { exports, listeners, poll: () => poll() };
+}
+
+function cookieJar(initial = "") {
+  const values = new Map(initial.split("; ").filter(Boolean).map(part => part.split("=") as [string, string]));
+  const writes: string[] = [];
+  let block = "";
+  const document = { get cookie() { return [...values].map(([key, value]) => key + "=" + value).join("; "); },
+    set cookie(value: string) {
+      writes.push(value);
+      if (block && value.startsWith(block)) return;
+      const [key, content] = value.split(";")[0].split("=");
+      if (value.includes("Max-Age=0;")) values.delete(key); else values.set(key, content);
+    } };
+  return { document, values, writes, block: (name: string) => { block = name; } };
+}
+
+test("Meta notice has an independent release-gated version; observed old UI withdrawal cannot revive on same-bit regrant", () => {
+  const jar = cookieJar("lilai_consent_v1=v2.111; lilai_google_consent=v3.111; _ga=GA1.1.synthetic.123; _gcl_aw=synthetic");
+  const disabled = metaRuntime("disabled", jar.document);
+  disabled.exports.saveMetaAssessmentConsent(jar.document, ACCEPTED_PREFERENCES);
+  assert.equal(jar.writes.length, 0);
+  const meta = metaRuntime("assessment.v1", jar.document);
+  meta.exports.saveMetaAssessmentConsent(jar.document, ACCEPTED_PREFERENCES);
+  assert.equal(jar.values.get("lilai_meta_assessment"), "meta-assessment.notice.v1.v2.111");
+  const stop = meta.exports.startMetaAssessmentConsent();
+  for (const observe of [() => meta.listeners.get("storage")?.(), () => meta.poll(), () => meta.listeners.get("pageshow")?.()]) {
+    meta.exports.saveMetaAssessmentConsent(jar.document, ACCEPTED_PREFERENCES);
+    jar.values.set("lilai_consent_v1", "v2.000"); // Old WP only changes CRM.
+    observe();
+    assert.equal(jar.values.has("lilai_meta_assessment"), false);
+    saveGoogleConsentCookie(jar.document, ACCEPTED_PREFERENCES); // Old UI regrant.
+    assert.equal(meta.exports.metaAssessmentRequestAllowed(), false);
+  }
+  assert.equal(jar.values.get("_ga"), "GA1.1.synthetic.123");
+  assert.equal(jar.values.get("_gcl_aw"), "synthetic");
+  stop();
+  assert.equal(meta.listeners.size, 0);
+});
+
+
+function consentUi(jar: ReturnType<typeof cookieJar>, release: string) {
+  const meta = metaRuntime(release, jar.document);
+  const states: unknown[] = [];
+  const effects: Array<() => void> = [];
+  const events: string[] = [];
+  const listeners = new Map<string, () => void>();
+  let cursor = 0;
+  let mounted = false;
+  type Node = { type: unknown; props: Record<string, any> };
+  const jsx = (type: unknown, props: Record<string, any>) => ({ type, props });
+  const exports = {} as { CookieConsent: (props: { productionDeployment: boolean }) => Node | null };
+  const js = ts.transpileModule(readFileSync("src/components/analytics/CookieConsent.tsx", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  runInNewContext(js, { exports, document: jar.document, Event, window: {
+    addEventListener(name: string, handler: () => void) { listeners.set(name, handler); }, removeEventListener() {},
+    dispatchEvent(event: Event) { events.push(event.type); listeners.get(event.type)?.(); }, localStorage: { setItem() {} },
+  }, require(name: string) {
+    if (name === "react") return {
+      useState(initial: unknown) { const i = cursor++; if (!(i in states)) states[i] = initial;
+        return [states[i], (value: unknown) => { states[i] = typeof value === "function" ? value(states[i]) : value; }]; },
+      useRef() { return { current: null }; }, useEffect(effect: () => void) { if (!mounted) effects.push(effect); },
+    };
+    if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
+    if (name.endsWith("/consent")) return consentContract;
+    if (name.endsWith("/google-consent")) return googleConsentContract;
+    if (name.endsWith("/meta-assessment")) return meta.exports;
+    if (name.endsWith("/google-measurement")) return { startGoogleMeasurement: () => () => {} };
+    if (name.endsWith(".css")) return { default: {} };
+    throw new Error("unexpected dependency " + name);
+  } });
+  const render = () => { cursor = 0; return exports.CookieConsent({ productionDeployment: true }); };
+  render(); mounted = true; effects.forEach(effect => effect());
+  function nodes(node: unknown): Node[] {
+    if (Array.isArray(node)) return node.flatMap(nodes);
+    if (!node || typeof node !== "object") return [];
+    const item = node as Node;
+    return [item, ...nodes(item.props?.children)];
+  }
+  return { render, meta: meta.exports, events, nodes: () => nodes(render()), click(index: number) {
+    nodes(render()).filter(node => node.type === "button")[index].props.onClick();
+  } };
+}
+
+test("incremental UI preserves denied users and requires an explicit new advertising selection", () => {
+  for (const bits of ["000", "100"]) {
+    const jar = cookieJar(`lilai_consent_v1=v2.${bits}; lilai_google_consent=v3.${bits}`);
+    const ui = consentUi(jar, "assessment.v1");
+    assert.equal(ui.render(), null);
+    assert.equal(jar.writes.length, 0);
+  }
+  const jar = cookieJar("lilai_consent_v1=v2.111; lilai_google_consent=v3.111; _ga=GA1.1.synthetic.123; _gcl_aw=synthetic");
+  const ui = consentUi(jar, "assessment.v1");
+  assert.ok(ui.render());
+  assert.equal(jar.writes.length, 0); // Opening/continuing is never Meta consent.
+  ui.click(1); // Customize.
+  const checkboxes = ui.nodes().filter(node => node.type === "input");
+  assert.equal(checkboxes.length, 3);
+  assert.equal(checkboxes[1].props.checked, false);
+  ui.click(2); // Explicit accept all.
+  assert.equal(ui.render(), null);
+  assert.equal(readMetaAssessmentConsent(jar.document.cookie), true);
+  assert.equal(jar.values.get("_ga"), "GA1.1.synthetic.123");
+  assert.equal(jar.values.get("_gcl_aw"), "synthetic");
+  assert(jar.writes.every(value => value.startsWith("lilai_meta_assessment=")));
+  const disabled = cookieJar("lilai_consent_v1=v2.111; lilai_google_consent=v3.111");
+  const beforeApproval = consentUi(disabled, "disabled");
+  assert.equal(beforeApproval.render(), null);
+  assert.equal(disabled.writes.length, 0);
+});
+
+test("Meta-only storage failure preserves Google cookies and authorization; Google storage failure keeps its safety event", () => {
+  const jar = cookieJar("lilai_consent_v1=v2.111; lilai_google_consent=v3.111; _ga=GA1.1.synthetic.123; _gcl_aw=synthetic");
+  jar.block("lilai_meta_assessment=");
+  const ui = consentUi(jar, "assessment.v1");
+  ui.click(2);
+  assert.deepEqual(readGoogleConsentCookie(jar.document.cookie), ACCEPTED_PREFERENCES);
+  assert.equal(jar.values.get("_ga"), "GA1.1.synthetic.123");
+  assert.equal(jar.values.get("_gcl_aw"), "synthetic");
+  assert(!ui.events.includes(googleConsentContract.CONSENT_STORAGE_ERROR_EVENT));
+  assert.equal(ui.meta.metaAssessmentRequestAllowed(), false);
+  assert(ui.nodes().some(node => node.props.role === "alert"));
+  const blocked = cookieJar(); blocked.block("lilai_consent_v1=");
+  const failed = consentUi(blocked, "assessment.v1"); failed.click(2);
+  assert(failed.events.includes(googleConsentContract.CONSENT_STORAGE_ERROR_EVENT));
+  assert.equal(failed.meta.metaAssessmentRequestAllowed(), false);
+});
+
+
+test("same-page notice reconfirmation preserves Google client ID and does not replay page_view or a completed conversion", () => {
+  const jar = cookieJar("lilai_consent_v1=v2.111; lilai_google_consent=v3.111; _ga=GA1.1.synthetic.123; _gcl_aw=synthetic");
+  const listeners = new Map<string, () => void>();
+  const document = { get cookie() { return jar.document.cookie; }, set cookie(value: string) { jar.document.cookie = value; },
+    referrer: "", title: "Assessment", getElementById: () => null, createElement: () => ({ dataset: {} }),
+    head: { append() {} }, addEventListener() {} };
+  const window = { document, location: { hostname: "lilaiireland.com", href: "https://lilaiireland.com/consult", search: "" },
+    dataLayer: [] as ArrayLike<unknown>[],
+    addEventListener(name: string, handler: () => void) { listeners.set(name, handler); }, setInterval() {},
+  } as unknown as Window;
+  const js = ts.transpileModule(readFileSync("src/lib/analytics/google-measurement.ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const exports = {} as typeof import("../../src/lib/analytics/google-measurement");
+  runInNewContext(js, { exports, document, window, URL, process: { env: { NEXT_PUBLIC_GA4_MEASUREMENT_ID: "G-06M3GS0WS0" } },
+    require(name: string) {
+      if (name === "./consent") return consentContract;
+      if (name === "./google-consent") return { ...googleConsentContract, GOOGLE_CONSENT_RELEASE_ENABLED: true };
+      if (name === "./attribution-schema") return { APPROVED_ATTRIBUTION_POLICY: { enabled: true } };
+      if (name === "./attribution-history") return attributionHistory;
+      if (name === "./attribution") return { getAttributionTracker: () => ({ sync() {} }), captureAttributionEntry() {}, syncAttributionEntryUrl() {} };
+      throw new Error("unexpected dependency");
+    } });
+  exports.startGoogleMeasurement(true);
+  const guard = { sent: false };
+  const id = "11111111-1111-4111-8111-111111111111";
+  assert.equal(trackConsultationConversion(guard, { productionDeployment: true, browserWindow: window }, id), true);
+  for (let count = 0; count < 3; count++) {
+    listeners.get(consentContract.CONSENT_CHANGE_EVENT)?.();
+    assert.equal(trackConsultationConversion(guard, { productionDeployment: true, browserWindow: window }, id), false);
+  }
+  const events = window.dataLayer!.map(command => Array.from(command as IArguments));
+  assert.equal(events.filter(command => command[0] === "event" && command[1] === "page_view").length, 1);
+  assert.equal(events.filter(command => command[0] === "event" && command[1] === "conversion").length, 1);
+  assert.equal(jar.values.get("_ga"), "GA1.1.synthetic.123");
+  assert.equal(jar.values.get("_gcl_aw"), "synthetic");
+  assert.equal(jar.writes.length, 0);
 });

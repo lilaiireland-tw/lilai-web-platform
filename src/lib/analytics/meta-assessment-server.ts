@@ -2,6 +2,7 @@ import {
   META_ASSESSMENT_DATASET,
   META_ASSESSMENT_EVENT,
   META_ASSESSMENT_URL,
+  META_ASSESSMENT_NOTICE_VERSION,
   readMetaAssessmentConsent,
 } from "./meta-assessment";
 import { isSubmissionId } from "../consult/ack";
@@ -11,7 +12,7 @@ type MetaAssessmentOptions = { enabled: boolean; accessToken?: string };
 export function prepareMetaAssessment(request: Request, eventId: string, options: MetaAssessmentOptions, now = Date.now()) {
   const clientUserAgent = request.headers.get("user-agent")?.trim();
   if (!options.enabled || !options.accessToken || !isSubmissionId(eventId) ||
-      request.headers.get("X-Meta-Assessment-Notice") !== "v2" ||
+      request.headers.get("X-Meta-Assessment-Notice") !== META_ASSESSMENT_NOTICE_VERSION ||
       new URL(request.url).origin !== new URL(META_ASSESSMENT_URL).origin ||
       !clientUserAgent || clientUserAgent.length > 512 ||
       readMetaAssessmentConsent(request.headers.get("cookie") ?? "") !== true) return null;

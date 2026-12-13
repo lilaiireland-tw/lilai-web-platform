@@ -7,12 +7,13 @@ export const META_ASSESSMENT_EVENT = "assessment_completed";
 export const META_ASSESSMENT_DATASET = "1479187930273929";
 export const META_ASSESSMENT_URL = "https://lilaiireland.com/consult";
 const COOKIE = "lilai_meta_assessment";
+export const META_ASSESSMENT_NOTICE_VERSION = "meta-assessment.notice.v1";
 
 // A notice receipt is bound to the unchanged shared preferences, not another purpose.
 export function readMetaAssessmentNotice(cookieHeader: string): boolean {
   const preferences = readGoogleConsentCookie(cookieHeader);
   const matches = cookieHeader.split(";").map(value => value.trim()).filter(value => value.startsWith(COOKIE + "="));
-  return !!preferences && matches.length === 1 && matches[0] === COOKIE + "=" + encodeConsent(preferences);
+  return !!preferences && matches.length === 1 && matches[0] === COOKIE + "=" + META_ASSESSMENT_NOTICE_VERSION + "." + encodeConsent(preferences);
 }
 
 export function readMetaAssessmentConsent(cookieHeader: string): boolean {
@@ -20,7 +21,33 @@ export function readMetaAssessmentConsent(cookieHeader: string): boolean {
 }
 
 export function saveMetaAssessmentConsent(documentRef: { cookie: string }, preferences: ConsentPreferences) {
-  documentRef.cookie = `${COOKIE}=${encodeConsent(preferences)}; Path=/; Max-Age=${CONSENT_MAX_AGE_SECONDS}; SameSite=Lax; Secure`;
+  if (!META_ASSESSMENT_RELEASE || !preferences.advertising) return;
+  documentRef.cookie = `${COOKIE}=${META_ASSESSMENT_NOTICE_VERSION}.${encodeConsent(preferences)}; Path=/; Max-Age=${CONSENT_MAX_AGE_SECONDS}; SameSite=Lax; Secure`;
+  if (readMetaAssessmentNotice(documentRef.cookie)) storageFailed = false;
+}
+
+export function invalidateMetaAssessmentNotice(documentRef: { cookie: string }) {
+  if (!documentRef.cookie.split(";").some(part => part.trim().startsWith(COOKIE + "="))) return;
+  documentRef.cookie = `${COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure`;
+  if (documentRef.cookie.split(";").some(part => part.trim().startsWith(COOKIE + "="))) throw new Error("meta_notice_not_invalidated");
+}
+
+// Old shared interfaces can change only CRM/Google cookies. Observe them even
+// when Meta is disabled; only a new explicit confirmation can mint a receipt.
+// shortcut: unobserved old-bundle revoke/regrant needs a shared consent generation before Meta release.
+export function startMetaAssessmentConsent() {
+  const sync = () => {
+    try { if (!readMetaAssessmentConsent(document.cookie)) invalidateMetaAssessmentNotice(document); }
+    catch { suspendMetaAssessmentMeasurement(); }
+  };
+  sync();
+  const events = [CONSENT_CHANGE_EVENT, "storage", "pageshow", "focus"];
+  for (const event of events) window.addEventListener(event, sync);
+  const timer = window.setInterval(sync, 250);
+  return () => {
+    for (const event of events) window.removeEventListener(event, sync);
+    window.clearInterval(timer);
+  };
 }
 
 let storageFailed = false;

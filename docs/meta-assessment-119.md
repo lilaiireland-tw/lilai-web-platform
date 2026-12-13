@@ -19,7 +19,11 @@ PLAN／TALK／GO 已獨立獲准營運，不等待 Meta 啟用、送達或去重
 
 > 個人化廣告：允許 Google 受眾分析、個人化廣告及再行銷；同時允許分析時，也支援 Google Signals 與跨裝置分析。這與獨立的 Email 行銷選擇分開。
 
-既有 `ATTRIBUTION_NOTICE` 與「舊版同意不會自動延伸為新版用途授權」保留。保存失敗會顯示「無法儲存 Cookie 偏好，當頁 Google 與 Meta 量測已停止。請允許本站儲存 Cookie 後重試，確保撤回或變更可在後續頁面生效。你的選擇尚未成功儲存。」
+既有 `ATTRIBUTION_NOTICE` 與「舊版同意不會自動延伸為新版用途授權」保留。Google Consent 保存失敗仍顯示「無法儲存 Cookie 偏好，當頁 Google 與 Meta 量測已停止。請允許本站儲存 Cookie 後重試，確保撤回或變更可在後續頁面生效。你的選擇尚未成功儲存。」
+
+僅 Meta Notice 保存失敗時顯示「Google 偏好已儲存；Meta 新版確認尚未完成，Meta 量測保持停止。你的有效 Google 授權不受此錯誤影響，請允許本站儲存 Cookie 後重試。」此錯誤不發送 Google `CONSENT_STORAGE_ERROR_EVENT`。
+
+增量確認時顯示「原有 Google 授權持續有效。若要新增 Meta 量測，請按『接受全部』，或在自訂設定主動選擇廣告量測後儲存；關閉或繼續瀏覽不會授權 Meta。」自訂設定不預勾新的廣告／個人化選擇；未按儲存前原 Google 偏好不變。
 
 ## 隱私權政策補充段落（待營運確認並發布至 WordPress `/agreement/`）
 
@@ -37,7 +41,7 @@ PLAN／TALK／GO 已獨立獲准營運，不等待 Meta 啟用、送達或去重
 >
 > 本站 Cookie 偏好、新版告知確認及合法取得的來源接觸歷史保存最長 180 天；既有 Google Click ID 保存最長 90 天。這些是本站的保存期限，不代表 Meta 或 Google 的資料會於同日刪除。第三方保存期間依資料類別、用途、帳戶設定、法律義務及其政策而定，請參閱 [Meta 隱私政策](https://www.facebook.com/privacy/policy/)、[Meta Cookie 政策](https://www.facebook.com/privacy/policies/cookies/)及原有 Google 政策說明。
 >
-> 您可在 Cookie Banner 拒絕非必要用途，或隨時透過頁尾「Cookie 設定」撤回廣告量測。撤回後本站停止新的 Meta 事件；伺服器不會使用 CAPI 繞過拒絕或撤回。已送至第三方的資料不會因修改本站 Cookie 自動刪除，您可依其政策行使相關權利。若瀏覽器無法儲存選擇，本站會提示儲存失敗，當頁停止量測；請允許保存偏好後重試，讓撤回亦能在後續頁面生效。拒絕或撤回不影響完整評估結果、諮詢及報名服務。
+> 您可在 Cookie Banner 拒絕非必要用途，或隨時透過頁尾「Cookie 設定」撤回廣告量測。撤回後本站停止新的 Meta 事件；伺服器不會使用 CAPI 繞過拒絕或撤回。已送至第三方的資料不會因修改本站 Cookie 自動刪除，您可依其政策行使相關權利。若瀏覽器無法儲存 Google 偏好，本站會提示儲存失敗，當頁停止 Google 與 Meta 量測；若僅 Meta 新版確認無法儲存，只有 Meta 停止，原有效 Google 授權維持。請允許保存偏好後重試，讓撤回亦能在後續頁面生效。拒絕或撤回不影響完整評估結果、諮詢及報名服務。
 >
 > 使用 Meta 工具可能涉及於您所在國家／地區以外（包括美國及 Meta 營運地區）處理資料。適用的跨境處理依 Meta 隱私政策與相關服務條款進行；涉及歐洲經濟區等地區時，依適用情況採用相應的跨境保障機制，請參閱 [Meta 歐盟資料傳輸附加條款](https://www.facebook.com/legal/EU_data_transfer_addendum)。本站不因本次整合變更既有服務資料處理、Google Enhanced Conversions、Google Signals、User-Provided Data 或 Email 行銷授權。
 
@@ -54,11 +58,17 @@ PLAN／TALK／GO 已獨立獲准營運，不等待 Meta 啟用、送達或去重
 
 Google 各項仍以原有 Google Release 與有效 v3 授權為前提。
 CRM `lilai_consent_v1=v2.xxx`、Google `lilai_google_consent=v3.xxx` 及 Attribution `agreement-reference.v2.1` 均未遷移。
-內部 `lilai_meta_assessment=v2.xxx` 是與現行三用途偏好一致的新告知確認，不是第四個用途；舊 `v1.1` 不生效。
-正式 Meta Release 開啟後，未有新版確認的既有使用者透過原 Banner 確認；等待期間原 Google 範圍保持，Meta 關閉。
+內部 `lilai_meta_assessment=meta-assessment.notice.v1.v2.xxx` 使用明確獨立的告知識別 `meta-assessment.notice.v1`，再附上現行三用途偏好；不是第四個用途，舊 `v1.1` 或先前未具獨立告知版號的 `v2.xxx` 都不生效。
+正式 Meta Release 開啟後，只對有效同意廣告、但未有新版確認的既有使用者透過原 Banner 提供增量確認；原本拒絕廣告者不因 Meta 再次彈窗，直到正常到期或主動開啟設定。等待期間原 Google 範圍保持，Meta 關閉。Release 停用時不寫入可供啟用的新版證據；核准告知及政策發布前不得開啟 Release。
 WordPress／Signup 共用 entry 使用同一 CookieConsent 元件與 Release build 設定；重新發布該共用 JS/CSS 是人工發布條件。本 PR 未更改 WordPress 線上安裝。
 即使 WordPress 舊 entry 僅撤回 CRM v2 廣告位元，Browser／Server 重新讀取時亦拒絕 Meta，舊 Meta Cookie 不能單獨授權。
-Cookie 保存失敗會鎖住當頁 Meta；評估請求缺少 `X-Meta-Assessment-Notice: v2` 時 CAPI 不執行。這是 Proxy 量測 header，不轉送 GAS。
+Google 儲存失敗與僅 Meta Notice 儲存失敗分開處理；後者不觸發 Google 停止、不清除 Google Cookie。失敗會鎖住當頁 Meta；評估請求缺少 `X-Meta-Assessment-Notice: meta-assessment.notice.v1` 時 CAPI 不執行，舊 Bundle 的 `v2` header 亦不接受。這是 Proxy 量測 header，不轉送 GAS。
+
+本輪採 Backward-compatible Consent Upgrade，不做 Cookie／Attribution Reset。用途不變時跳過重寫有效 CRM／Google Consent；不修改 `_ga`／Google Client ID、Google 廣告 Cookie、`lilai_attribution_v1`、歷史 First／Last Touch、Click ID、提交或轉換識別碼。歷史 Touch 時間戳維持原值，180／90 天到期、撤回與無效資料的原處理仍適用。
+
+新版共用元件在掛載、跨分頁通知、pageshow／focus 與短期輪詢時，將可觀測到的撤回、失效或用途不符 Meta Notice 刪除；之後舊 WordPress 僅重新授權相同 v2／v3 位元，不會重建已刪除的 Notice。關閉 Meta Release 不會重設 Google 或合法 Attribution。
+
+**無法由目前固定格式辨識的歷史仍是正式啟用限制：**若所有新版觀測器均未執行（例如只開舊 Bundle，或完整 Rollback），舊介面先撤回、又在下一次新版讀取前寫回完全相同的 v2／v3 Cookie，新版只看見最終相同值，無法知道中間撤回。固定 Cookie 位元不含世代／時間戳，Server 也無撤回歷史；本 PR 不宣稱能推斷不存在的資訊。250ms 輪詢不能消除這個窗口。正式啟用前必須確保所有授權寫入介面與回滾候選都能持續失效 Meta Notice，或另行核准共用授權世代／撤回紀錄機制；舊 Bundle／未相容回滾期間 Meta 必須維持 disabled。本次未修改舊部署、資料格式或新增後端紀錄，因此此條件尚未完成，不得宣稱跨舊版全面防復活已驗收。
 
 ## 事件、資料與相容性
 
@@ -91,7 +101,7 @@ Token 不加入 public env、bundle、HTML、回應、PR、artifact 或明文 lo
 ## 測試與剩餘人工條件
 
 依本次指示，未執行任何本地測試、Build、Lint、Typecheck、瀏覽器或額外 QA；不沿用舊 SHA 的通過紀錄宣稱本次已驗證。
-更新既有 consent／Attribution／Proxy／Secret／upload fixture 測試，並在既有 Production validation workflow 執行 consent、Attribution 與 Proxy 隔離測試，所有外部呼叫皆為 mocks。
+更新既有 consent／Attribution／Proxy／Secret／upload fixture 測試，並在既有 Production validation workflow 執行 consent、Attribution 與 Proxy 隔離測試，所有外部呼叫皆為 mocks。本輪追加實際元件 handler 與量測 runtime 的隔離測試：有效 Google Client ID／廣告 Cookie 保留、拒絕者不彈窗、不預勾新增 Meta、disabled 不寫證據、Meta-only storage error 與 Google error 隔離、可觀測舊 WP 撤回後同位元重授不復活、同頁 page_view／UTM Touch／Google 及 Meta 轉換不重送，以及完整歷史及原 180／90 天到期時間不延長。這些測試尚未本地執行，不代表未觀測撤回窗口已解決。
 
 發布前仍須：GitHub Actions 通過、ChatGPT 獨立 Review、使用者核准合併 develop、Staging 驗收、營運核准並發布新版 Cookie／WordPress 政策與共用 entry、安全 Secret 注入及受控 Meta Test Events 安排；之後依原流程核准 develop→main、Main CI、Production Deploy 與正式驗收。
 

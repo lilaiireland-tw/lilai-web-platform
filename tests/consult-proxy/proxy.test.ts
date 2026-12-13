@@ -34,8 +34,8 @@ function request(body: unknown = payload, headers: Record<string, string> = {}) 
 const respond = (value: unknown, status = 200): typeof fetch => async () => Response.json(value, { status });
 
 test("Meta uses the first confirmed receipt, advertising consent and renewed notice and a minimal payload", async () => {
-  const cookie = "lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=v2.010";
-  const headers = { "X-Meta-Assessment-Notice": "v2", Cookie: cookie, "User-Agent": "Synthetic browser", Referer: "https://lilaiireland.com/consult?email=qa@example.test" };
+  const cookie = "lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=meta-assessment.notice.v1.v2.010";
+  const headers = { "X-Meta-Assessment-Notice": "meta-assessment.notice.v1", Cookie: cookie, "User-Agent": "Synthetic browser", Referer: "https://lilaiireland.com/consult?email=qa@example.test" };
   const cfg = { enabled: true, accessToken: "test-token" };
   const accepted = request(payload, headers);
   const event = prepareMetaAssessment(accepted, id, cfg, 123_456);
@@ -54,11 +54,11 @@ test("Meta uses the first confirmed receipt, advertising consent and renewed not
   });
   assert.equal(delivered, 1);
   for (const denied of ["", "lilai_google_consent=v3.111; lilai_consent_v1=v2.111",
-    "lilai_meta_assessment=v1.1", `${cookie}; lilai_meta_assessment=v2.000`,
-    "lilai_consent_v1=v2.000; lilai_google_consent=v3.010; lilai_meta_assessment=v2.010"]) {
+    "lilai_meta_assessment=v1.1", "lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=v2.010", `${cookie}; lilai_meta_assessment=meta-assessment.notice.v1.v2.000`,
+    "lilai_consent_v1=v2.000; lilai_google_consent=v3.010; lilai_meta_assessment=meta-assessment.notice.v1.v2.010"]) {
     assert.equal(prepareMetaAssessment(request(payload, { ...headers, Cookie: denied }), id, cfg), null);
   }
-  assert.equal(prepareMetaAssessment(request(payload, { ...headers, "X-Meta-Assessment-Notice": "" }), id, cfg), null);
+  for (const notice of ["", "v2"]) assert.equal(prepareMetaAssessment(request(payload, { ...headers, "X-Meta-Assessment-Notice": notice }), id, cfg), null);
   assert.equal(prepareMetaAssessment(accepted, id, { ...cfg, enabled: false }), null);
   assert.equal(prepareMetaAssessment(accepted, id, { enabled: true }), null);
   assert.equal(prepareMetaAssessment(accepted, "bad-id", cfg), null);
@@ -283,7 +283,7 @@ test("Meta scheduling errors and delivery failures never change the existing acc
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ...ack, submissionId: id });
   const event = prepareMetaAssessment(request(payload, {
-    "X-Meta-Assessment-Notice": "v2", Cookie: "lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=v2.010", "User-Agent": "Synthetic browser",
+    "X-Meta-Assessment-Notice": "meta-assessment.notice.v1", Cookie: "lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=meta-assessment.notice.v1.v2.010", "User-Agent": "Synthetic browser",
   }), id, { enabled: true, accessToken: "synthetic-token" })!;
   await sendMetaAssessment(event, "synthetic-token", async () => { throw new Error("synthetic network failure"); });
   await sendMetaAssessment(event, "synthetic-token", async () => new Response(null, { status: 500 }));
@@ -298,7 +298,7 @@ test("Pixel release, same ID dedup, slash paths, withdrawal and failed storage g
     const frames: Array<{ removed?: boolean; contentWindow: object }> = [];
     const sent: unknown[] = [];
     const document = {
-      cookie: "lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=v2.010",
+      cookie: "lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=meta-assessment.notice.v1.v2.010",
       createElement: () => ({ sandbox: { add(value: string) { assert.equal(value, "allow-scripts"); } },
         contentWindow: { postMessage(value: unknown) { sent.push(value); } }, remove() { Object.assign(this, { removed: true }); } }),
       body: { append(frame: typeof frames[number]) { frames.push(frame); } },
@@ -322,11 +322,14 @@ test("Pixel release, same ID dedup, slash paths, withdrawal and failed storage g
     if (!frames.length) continue;
     listeners.get("message")?.({ source: frames[0].contentWindow, origin: "null", data: "lilai:meta-pixel-ready" });
     assert.deepEqual(JSON.parse(JSON.stringify(sent)), [{ eventId: id }]);
-    document.cookie = "lilai_consent_v1=v2.000; lilai_google_consent=v3.010; lilai_meta_assessment=v2.010";
+    listeners.get(consentContract.CONSENT_CHANGE_EVENT)?.();
+    exports.trackMetaAssessmentPixel(id);
+    assert.equal(frames.length, 1); // Same consent confirmation never replays the conversion.
+    document.cookie = "lilai_consent_v1=v2.000; lilai_google_consent=v3.010; lilai_meta_assessment=meta-assessment.notice.v1.v2.010";
     listeners.get(consentContract.CONSENT_CHANGE_EVENT)?.();
     assert.equal(frames[0].removed, true);
     assert.equal(exports.metaAssessmentRequestAllowed(), false);
-    document.cookie = "lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=v2.010";
+    document.cookie = "lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=meta-assessment.notice.v1.v2.010";
     exports.suspendMetaAssessmentMeasurement();
     assert.equal(exports.metaAssessmentRequestAllowed(), false);
     exports.trackMetaAssessmentPixel(jobId);
