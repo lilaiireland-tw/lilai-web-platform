@@ -7,7 +7,10 @@
   max-width: 680px;
   margin: 0 auto;
   font-family: var(--font-sans);
+  line-height: normal;
+  letter-spacing: normal;
 }
+.positioner, .positioner * { box-sizing: border-box; }
 .panel {
   padding: 20px 24px;
   border: 1px solid var(--color-border);
@@ -35,6 +38,7 @@
 .preferences input:disabled { cursor: not-allowed; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .actions button {
+  font-family: inherit;
   cursor: pointer;
   border-radius: var(--radius-pill);
   font-size: 14px;

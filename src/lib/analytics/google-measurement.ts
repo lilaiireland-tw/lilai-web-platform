@@ -106,8 +106,7 @@ function stopGoogleNetwork() {
 
 // Capture consented CRM attribution before removing untrusted URL data from the
 // document Google can inspect. Keep functional Signup intent and official debug.
-function prepareGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>) {
-  captureAttributionEntry();
+function preparedGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>) {
   const original = new URL(window.location.href);
   const url = marketingUrl(original.href, preferences);
   url.hash = original.hash;
@@ -117,6 +116,12 @@ function prepareGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleC
       if (!/^[\p{L}\p{N}_-]{1,100}$/u.test(anchor) || !document.getElementById(anchor)) url.hash = "";
     } catch { url.hash = ""; }
   }
+  return url;
+}
+
+function prepareGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>) {
+  captureAttributionEntry();
+  const url = preparedGoogleUrl(preferences);
   if (url.href !== window.location.href) {
     window.history.replaceState(window.history.state, "", url.href);
     syncAttributionEntryUrl();
@@ -126,6 +131,11 @@ function prepareGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleC
 export function startGoogleMeasurement(productionDeployment: boolean) {
   if (!productionDeployment || !GOOGLE_CONSENT_RELEASE_ENABLED || !APPROVED_ATTRIBUTION_POLICY.enabled ||
       window.location.hostname !== "lilaiireland.com" || window.__lilaiGoogleSend) return () => {};
+  const standalone = !!document.getElementById("lilai-shared-consent");
+  if (standalone && document.querySelector('script[src*="googletagmanager.com/"], script[src*="google-analytics.com/"]')) {
+    console.warn("Shared Google measurement not started: another tag sender requires manual review.");
+    return () => {};
+  }
   // Prevent a subsequent document from inheriting a private same-origin URL.
   const referrerPolicy = document.createElement("meta");
   referrerPolicy.name = "referrer"; referrerPolicy.content = safeDocumentReferrer(window.location.href) ? "strict-origin-when-cross-origin" : "no-referrer"; document.head.append(referrerPolicy);
@@ -138,6 +148,7 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
   let previousConsent = "";
   let previousPage = "";
   let failed = false;
+  let storageFailed = false;
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function () { window.dataLayer!.push(arguments); };
   const gtag = window.gtag;
@@ -160,9 +171,13 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
     }
     getAttributionTracker().sync();
     let context = safeDocumentReferrer(document.referrer) ? googlePageContext(window.location.href, document.referrer, document.title) : null;
+    // WordPress owns functional URLs and commerce. Skip measurement rather than
+    // rewrite unknown parameters/anchors or load a vendor on WooCommerce templates.
+    if (standalone && (document.body?.classList?.contains("woocommerce") || document.body?.classList?.contains("woocommerce-page") ||
+        (preferences && preparedGoogleUrl(preferences).href !== window.location.href))) context = null;
     const allowed = {
-      analytics: !!(preferences?.analytics && context && /^G-[A-Z0-9]+$/.test(GA4_MEASUREMENT_ID)),
-      advertising: !!(preferences?.advertising && context),
+      analytics: !!(!storageFailed && preferences?.analytics && context && /^G-[A-Z0-9]+$/.test(GA4_MEASUREMENT_ID)),
+      advertising: !!(!storageFailed && preferences?.advertising && context),
     };
     const requestedConsent = toGoogleConsent({ ...allowed, personalization: !!preferences?.personalization });
     if (started && !stopped && (Object.keys(requestedConsent) as (keyof typeof requestedConsent)[])
@@ -178,7 +193,8 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
       if (command[0] === "event" && ((command[2]?.send_to === GA4_MEASUREMENT_ID && !allowed.analytics) ||
           (String(command[2]?.send_to).startsWith(ADS_TAG_ID + "/") && !allowed.advertising))) window.dataLayer!.splice(i, 1);
     }
-    for (const purpose of ["analytics", "advertising"] as const) if (!allowed[purpose]) clearCookies(purpose);
+    // An unmeasured page is not a withdrawal of still-valid consent.
+    for (const purpose of ["analytics", "advertising"] as const) if (!preferences?.[purpose] || storageFailed) clearCookies(purpose);
     if (!allowed.analytics) previousPage = "";
     Object.assign(window, { [`ga-disable-${GA4_MEASUREMENT_ID}`]: !allowed.analytics });
     const consent = toGoogleConsent({ ...allowed, personalization: !!preferences?.personalization });
@@ -207,7 +223,11 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
       // Do not automatically replay conversions after an ambiguous loader failure.
       loader.onerror = () => {
         failed = true;
-        window.dataLayer!.length = 0;
+        for (let i = window.dataLayer!.length - 1; i >= 0; i--) {
+          const command = window.dataLayer![i] as IArguments;
+          if (command[0] === "event" && (command[2]?.send_to === GA4_MEASUREMENT_ID ||
+              String(command[2]?.send_to).startsWith(ADS_TAG_ID + "/"))) window.dataLayer!.splice(i, 1);
+        }
         if (!stopped) { stopped = true; stopGoogleNetwork(); }
       };
       document.head.append(loader);
@@ -247,6 +267,7 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
   };
   sync();
   window.addEventListener(CONSENT_STORAGE_ERROR_EVENT, () => {
+    storageFailed = true;
     if (started && !stopped) { stopped = true; stopGoogleNetwork(); }
     sync();
   });

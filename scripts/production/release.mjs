@@ -9,6 +9,7 @@ import { baseline, platformConfig, backendConfig, scriptPath, api, github,
 import { preflightSmoke, publicSmoke, bindingSmoke, request } from "./smoke.mjs";
 import { withPlatformSecrets, assertPlatformSecrets } from "./platform-secrets.mjs";
 import { assertGoogleRelease, assertGoogleBuild, verifyGooglePages } from "./google-release.mjs";
+import { assertTrackingBuild, verifyTrackingAssets } from "./tracking-assets.mjs";
 
 const directory = ".cloudflare/release";
 const first = process.env.RELEASE_MODE === "first-cutover";
@@ -69,6 +70,7 @@ async function lastVerified() {
 const samePair = assertWorkerVersions;
 async function preflight() {
   assertGoogleBuild();
+  assertTrackingBuild();
   assertAttributionRelease();
   assert(["first-cutover", "release"].includes(process.env.RELEASE_MODE));
   assert.equal(process.env.COMPATIBILITY_APPROVED, "true", "Review adjacent Router/Platform/Backend and Queue payload compatibility");
@@ -84,6 +86,8 @@ async function preflight() {
     const previous = await lastVerified();
     samePair(snapshot, previous);
     snapshot.commit = previous.commit;
+    snapshot.trackingAssets = previous.trackingAssets ?? null;
+    if (snapshot.trackingAssets) await verifyTrackingAssets(request, snapshot.trackingAssets);
   }
   snapshot.release = { ...identity, includeRouter };
   snapshot.legacy = first;
@@ -94,6 +98,7 @@ async function preflight() {
 }
 async function deploy(name, config, env = []) {
   assertGoogleBuild();
+  assertTrackingBuild();
   const attributionRelease = assertAttributionRelease();
   assert.equal(read(".next/attribution-entry/manifest.json").release, attributionRelease,
     "Platform/WP shared bundle was not built with the approved release marker");
@@ -151,7 +156,7 @@ async function deploy(name, config, env = []) {
   const after = await capture();
   assertInfrastructure(after, first && name !== baseline.backend);
   samePair(after, expected);
-  if (name === baseline.platform) await bindingSmoke({ platformOnly: true });
+  if (name === baseline.platform) await bindingSmoke({ platformOnly: true, trackingAssets: assertTrackingBuild() });
   const completed = await capture();
   assertInfrastructure(completed, first && name !== baseline.backend);
   samePair(completed, expected);
@@ -176,6 +181,7 @@ async function verify() {
   samePair(snapshot, expected);
   snapshot.smoke = await publicSmoke({ previous: before.smoke });
   snapshot.googleConsentPages = await verifyGooglePages(request);
+  snapshot.trackingAssets = await verifyTrackingAssets(request, assertTrackingBuild());
   const final = await capture();
   assertInfrastructure(final);
   samePair(final, snapshot);
@@ -260,6 +266,9 @@ async function rollback() {
   samePair(restored, target);
   if (!target.legacy) await bindingSmoke();
   restored.smoke = await publicSmoke({ legacy: target.legacy, previous: target.smoke });
+  restored.trackingAssets = target.trackingAssets ?? null;
+  if (restored.trackingAssets) await verifyTrackingAssets(request, restored.trackingAssets);
+  else console.warn("Rollback target has no shared tracking asset evidence; coordinate WordPress snippet compatibility before restoring measurement.");
   const final = await capture();
   assertInfrastructure(final, target.legacy);
   samePair(final, restored);

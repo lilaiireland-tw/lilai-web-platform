@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { openSync, closeSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
+import { verifyTrackingAssets } from "./tracking-assets.mjs";
 
 const origin = "https://lilaiireland.com";
 export async function request(path, init = {}) {
@@ -18,6 +19,7 @@ export async function request(path, init = {}) {
       continue;
     }
     return { status: response.status, type: response.headers.get("content-type") ?? "",
+      cacheControl: response.headers.get("cache-control"),
       robots: response.headers.get("x-robots-tag"), body: await response.text(),
       path: url.pathname + url.search, redirects };
   }
@@ -89,7 +91,7 @@ export async function publicSmoke({ legacy = false, previous } = {}) {
   assert.equal(JSON.parse(refused.body).error.code, "turnstile_failed");
   return { ...smoke, legacy, checkedAssets: [...assets] };
 }
-export async function bindingSmoke({ platformOnly = false } = {}) {
+export async function bindingSmoke({ platformOnly = false, trackingAssets } = {}) {
   const log = openSync(".cloudflare/release/probe.log", "a");
   const child = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--config",
     "cloudflare/production-release-probe.jsonc", "--ip", "127.0.0.1", "--port", "8798",
@@ -110,6 +112,11 @@ export async function bindingSmoke({ platformOnly = false } = {}) {
       assertPage({ status: response.status, type: response.headers.get("content-type"), body }, "/language-school-signup/");
       assert(assetPaths(body).some(p => p.startsWith("/_next/static/")), `${target}: Next signup missing`);
     }
+    if (trackingAssets) await verifyTrackingAssets(async (path, init = {}) => {
+      const response = await fetch(`http://127.0.0.1:8798/platform${path}`, { ...init, redirect: "manual", signal: AbortSignal.timeout(30000) });
+      return { status: response.status, type: response.headers.get("content-type") ?? "", cacheControl: response.headers.get("cache-control"),
+        redirects: [], body: await response.text() };
+    }, trackingAssets);
   } finally {
     child.kill();
     closeSync(log);

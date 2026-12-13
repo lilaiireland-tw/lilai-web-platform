@@ -29,7 +29,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test tests/production/*.test.mjs
-      - run: node --import tsx --test tests/attribution/*.test.ts tests/consult-proxy/proxy.test.ts
+      - run: node --import tsx --test tests/attribution/*.test.ts tests/consult-proxy/proxy.test.ts tests/production/tracking-assets.test.ts
         env:
           NEXT_PUBLIC_ATTRIBUTION_RELEASE: disabled
           NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE: disabled
@@ -54,6 +54,7 @@ jobs:
       - run: npm run cf:build:production-platform
       - run: npm run check:production-packaging
       - run: npm run audit:production-assets
+      - run: node scripts/production/tracking-assets.mjs check
       - run: npx tsx scripts/check-shared-layout.ts
       - run: npx tsx scripts/check-design-system.ts
       - run: npm run build
