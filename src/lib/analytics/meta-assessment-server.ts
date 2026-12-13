@@ -36,7 +36,7 @@ export async function sendMetaAssessment(event: NonNullable<ReturnType<typeof pr
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify(event),
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(3500),
     });
     // Keep credentials, visitor data and the vendor response out of logs.
