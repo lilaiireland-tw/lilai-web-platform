@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { APPROVED_ATTRIBUTION_POLICY, ATTRIBUTION_STORAGE_KEY, CLICK_FIELDS, UTM_FIELDS, createAttributionTracker, legacySignupAttribution, readAttributionConsent } from "../../src/lib/analytics/attribution";
+import { APPROVED_ATTRIBUTION_POLICY, ATTRIBUTION_STORAGE_KEY, CLICK_FIELDS, UTM_FIELDS, createAttributionTracker, legacySignupAttribution, readAttributionConsent, captureAttributionEntry } from "../../src/lib/analytics/attribution";
 import { DISCOVERY_CODES } from "../../src/lib/discovery";
 
 const policy = { consentVersion: "v2", retentionMs: 180 * 86400000 };
@@ -149,4 +149,54 @@ test("candidate fixtures keep Dcard independent from real source; Signup payload
   assert.equal(legacySignupAttribution(f.tracker.snapshot()).landingPageUrl, "https://lilaiireland.com/ireland-25-plus-8");
   f.consent("v2.000");
   assert.ok(Object.entries(legacySignupAttribution(f.tracker.snapshot())).every(([key, value]) => key === "attributionHistory" || value === ""));
+});
+
+
+for (const source of ["facebook", "instagram", "meta", "fb", "ig"]) test(`existing UTM accepts ${source} paid social through campaign to assessment`, () => {
+  const f = fixture();
+  f.tracker.capture(new URL(`https://lilaiireland.com/december-departure-2026/?utm_source=${source}&utm_medium=paid_social&utm_campaign=123456789012&utm_content=234567890123&utm_term=345678901234&fbclid=excluded`));
+  const original = f.tracker.snapshot();
+  assert.equal(original.data?.utm_source, source);
+  assert.equal(original.data?.utm_medium, "paid_social");
+  assert.equal(original.data?.utm_campaign, "123456789012");
+  assert.equal(original.data?.utm_content, "234567890123");
+  assert.equal(original.data?.utm_term, "345678901234");
+  f.tracker.capture(new URL("https://lilaiireland.com/consult/"));
+  assert.deepEqual(f.tracker.snapshot().data, original.data);
+  assert(!JSON.stringify(original).includes("fbclid"));
+  f.advance(181 * 86400000);
+  assert.equal(f.tracker.snapshot().data, null);
+});
+
+
+test("same-purpose notice renewal preserves full history, first/last touch and original expiry without another UTM touch", () => {
+  const f = fixture();
+  f.tracker.capture(new URL(landing));
+  f.advance(86400000);
+  f.tracker.capture(new URL(landing.replace("ad_a", "ad_b")));
+  const original = f.tracker.snapshot();
+  const originalStorage = f.values.get(ATTRIBUTION_STORAGE_KEY);
+  const history = { state: { lilaiAttributionHandled: true, lilaiAttributionUrl: landing } as object, replaceState(value: object) { this.state = value; } };
+  const priorWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { location: { href: landing }, history } });
+  try {
+    captureAttributionEntry(f.tracker); // Existing document arrival is already marked.
+    assert.equal(f.values.get(ATTRIBUTION_STORAGE_KEY), originalStorage);
+    const before = f.values.get(ATTRIBUTION_STORAGE_KEY);
+    const snapshot = f.tracker.snapshot();
+    f.advance(86400000);
+    f.consent("v2.110");
+    captureAttributionEntry(f.tracker);
+    assert.equal(f.values.get(ATTRIBUTION_STORAGE_KEY), before);
+    assert.deepEqual(f.tracker.snapshot().history, snapshot.history);
+    assert.equal(f.tracker.snapshot().history.touches[0].source_captured_at, original.history.touches[0].source_captured_at);
+    f.advance(89 * 86400000);
+    assert.equal(f.tracker.snapshot().history.touches[0].gclid, null);
+    f.advance(90 * 86400000);
+    assert.equal(f.tracker.snapshot().data, null);
+  } finally {
+    if (priorWindow) Object.defineProperty(globalThis, "window", priorWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+  assert.ok(originalStorage);
 });

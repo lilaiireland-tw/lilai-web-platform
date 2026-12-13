@@ -128,6 +128,7 @@ test("actual release orchestration guards uploads, Router opt-in and artifact-ba
           return next(specifier,context);
         }});
         Object.assign(process.env,{GITHUB_SHA:'a'.repeat(40),GITHUB_RUN_ID:'77',COMPATIBILITY_APPROVED:'true',INCLUDE_ROUTER:String(includeRouter),GITHUB_RUN_ATTEMPT:'1',RELEASE_MODE:'first-cutover',NEXT_PUBLIC_ATTRIBUTION_RELEASE:${JSON.stringify(mode === "missing-marker" ? undefined : mode === "wrong-marker" ? "agreement-reference.v1" : "agreement-reference.v2.1")}});
+        process.env.NEXT_PUBLIC_META_ASSESSMENT_RELEASE='disabled';
         process.env.NEXT_PUBLIC_GOOGLE_CONSENT_RELEASE=${JSON.stringify(mode === "missing-google-marker" ? "" : mode === "wrong-google-marker" ? "disabled" : "google.v3")};
         Object.assign(process.env,{
           CONSULT_GAS_ENDPOINT:${JSON.stringify(mode==='invalid-endpoint'?'https://script.google.com/macros/s/synthetic/dev':'https://script.google.com/macros/s/synthetic-secret/exec')},
