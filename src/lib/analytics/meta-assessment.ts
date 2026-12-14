@@ -1,13 +1,14 @@
 import { CONSENT_CHANGE_EVENT, CONSENT_MAX_AGE_SECONDS, encodeConsent, type ConsentPreferences } from "./consent";
 import { readGoogleConsentCookie } from "./google-consent";
 import { isSubmissionId } from "../consult/ack";
+import { captureMetaLanding, clearMetaIdentifiers, forgetMetaLanding, syncMetaIdentifiers } from "./meta-identifiers";
 
 export const META_ASSESSMENT_RELEASE = process.env.NEXT_PUBLIC_META_ASSESSMENT_RELEASE === "assessment.v1";
 export const META_ASSESSMENT_EVENT = "assessment_completed";
 export const META_ASSESSMENT_DATASET = "1479187930273929";
 export const META_ASSESSMENT_URL = "https://lilaiireland.com/consult";
 const COOKIE = "lilai_meta_assessment";
-export const META_ASSESSMENT_NOTICE_VERSION = "meta-assessment.notice.v1";
+export const META_ASSESSMENT_NOTICE_VERSION = "meta-assessment.notice.v2";
 
 // A notice receipt is bound to the unchanged shared preferences, not another purpose.
 export function readMetaAssessmentNotice(cookieHeader: string): boolean {
@@ -27,6 +28,7 @@ export function saveMetaAssessmentConsent(documentRef: { cookie: string }, prefe
 }
 
 export function invalidateMetaAssessmentNotice(documentRef: { cookie: string }) {
+  clearMetaIdentifiers(documentRef);
   if (!documentRef.cookie.split(";").some(part => part.trim().startsWith(COOKIE + "="))) return;
   documentRef.cookie = `${COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure`;
   if (documentRef.cookie.split(";").some(part => part.trim().startsWith(COOKIE + "="))) throw new Error("meta_notice_not_invalidated");
@@ -36,8 +38,14 @@ export function invalidateMetaAssessmentNotice(documentRef: { cookie: string }) 
 // when Meta is disabled; only a new explicit confirmation can mint a receipt.
 // shortcut: unobserved old-bundle revoke/regrant is indistinguishable; rotate the Meta notice before re-enabling after incompatible rollback.
 export function startMetaAssessmentConsent() {
-  const sync = () => {
-    try { if (!readMetaAssessmentConsent(document.cookie)) invalidateMetaAssessmentNotice(document); }
+  if (META_ASSESSMENT_RELEASE) captureMetaLanding();
+  const sync = (event?: Event) => {
+    try {
+      if (!readMetaAssessmentConsent(document.cookie)) {
+        if (event?.type === CONSENT_CHANGE_EVENT || event?.type === "storage") forgetMetaLanding();
+        invalidateMetaAssessmentNotice(document);
+      } else if (META_ASSESSMENT_RELEASE && !storageFailed) syncMetaIdentifiers();
+    }
     catch { suspendMetaAssessmentMeasurement(); }
   };
   sync();
