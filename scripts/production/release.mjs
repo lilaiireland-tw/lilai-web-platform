@@ -33,37 +33,74 @@ async function sourceAndProtection({ currentMain = true } = {}) {
   const rules = await github("environments/production/deployment-branch-policies");
   assert.deepEqual(rules.branch_policies.map(r => ({ name: r.name, type: r.type })), [{ name: "main", type: "branch" }]);
 }
-async function downloadRecord(runId, artifactName) {
+async function listArtifacts(path) {
+  const artifacts = [];
+  for (let page = 1; ; page++) {
+    const result = await github(`${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`);
+    assert(Array.isArray(result.artifacts), "Invalid artifact listing");
+    artifacts.push(...result.artifacts);
+    if (result.artifacts.length < 100) return artifacts;
+  }
+}
+async function downloadRecord(runId, artifactName, expectedArtifact) {
   assert.match(String(runId), /^\d+$/);
   const runInfo = await github(`actions/runs/${runId}`);
   assert.equal(runInfo.head_branch, "main");
   assert([".github/workflows/production-deploy.yml", ".github/workflows/production-rollback.yml"].includes(runInfo.path));
   assert.equal(runInfo.event, "workflow_dispatch");
-  const artifacts = await github(`actions/runs/${runId}/artifacts?per_page=100`);
-  assert(artifacts.artifacts.some(a => a.name === artifactName && !a.expired), "Release record missing/expired");
+  const artifacts = await listArtifacts(`actions/runs/${runId}/artifacts`);
+  const matching = artifacts.filter(a => a.name === artifactName);
+  assert(matching.some(a => !a.expired), "Release record missing/expired");
+  if (expectedArtifact) {
+    // gh downloads by name: do not let an ambiguous rerun select another artifact.
+    assert.equal(matching.length, 1, "Ambiguous verified artifacts for workflow run");
+    assert.equal(matching[0].id, expectedArtifact.id, "Verified artifact changed during selection");
+  }
   const destination = `${directory}/source-${runId}-${artifactName}`;
   command("gh", ["run", "download", String(runId), "--repo", process.env.GITHUB_REPOSITORY,
     "--name", artifactName, "--dir", destination]);
   return { runInfo, directory: destination };
 }
 async function lastVerified() {
-  // Artifacts, not the last attempted deployment, define the recovery pair.
-  for (let page = 1; page <= 10; page++) {
-    const result = await github(`actions/artifacts?name=production-verified&per_page=100&page=${page}`);
-    for (const artifact of result.artifacts) {
-      if (artifact.expired || artifact.workflow_run?.head_branch !== "main") continue;
-      const { runInfo, directory } = await downloadRecord(artifact.workflow_run.id, "production-verified");
-      if (runInfo.conclusion !== "success") continue;
-      const record = read(`${directory}/verified.json`);
-      assert.equal(record.status, "verified");
-      if (record.release) {
-        assert.equal(record.release.commit, runInfo.head_sha);
-        assert.equal(record.release.runId, String(runInfo.id));
-        assert.equal(record.release.attempt, String(runInfo.run_attempt));
-      }
-      return record;
+  const verified = [];
+  const artifacts = await listArtifacts("actions/artifacts?name=production-verified");
+  for (const artifact of artifacts) {
+    if (artifact.name !== "production-verified" || artifact.expired || artifact.workflow_run?.head_branch !== "main") continue;
+    const source = await github(`actions/runs/${artifact.workflow_run.id}`);
+    if (source.head_branch !== "main" || source.event !== "workflow_dispatch" ||
+        ![".github/workflows/production-deploy.yml", ".github/workflows/production-rollback.yml"].includes(source.path)) continue;
+    const { runInfo, directory } = await downloadRecord(artifact.workflow_run.id, "production-verified", artifact);
+    assert.equal(artifact.workflow_run.head_sha, runInfo.head_sha, "Artifact source SHA mismatch");
+    const record = read(`${directory}/verified.json`);
+    assert.equal(record.status, "verified");
+    let attempt = runInfo;
+    if (record.release) {
+      assert.equal(record.release.commit, runInfo.head_sha);
+      assert.equal(record.release.runId, String(runInfo.id));
+      assert.match(record.release.attempt, /^[1-9]\d*$/);
+      // The latest run status/timestamps can belong to a later failed rerun.
+      attempt = await github(`actions/runs/${runInfo.id}/attempts/${record.release.attempt}`);
+      for (const key of ["id", "head_sha", "head_branch", "path", "event"]) assert.equal(attempt[key], runInfo[key], `Attempt ${key} mismatch`);
+      assert.equal(record.release.attempt, String(attempt.run_attempt));
+    } else {
+      assert.equal(runInfo.run_attempt, 1, "Legacy record cannot identify a rerun attempt");
     }
-    if (result.artifacts.length < 100) break;
+    if (attempt.status !== "completed" || attempt.conclusion !== "success") continue;
+    const publishedAt = Date.parse(artifact.created_at);
+    const capturedAt = Date.parse(record.capturedAt);
+    const startedAt = Date.parse(attempt.run_started_at);
+    const completedAt = Date.parse(attempt.updated_at);
+    assert([publishedAt, capturedAt, startedAt, completedAt].every(Number.isFinite), "Missing verified release timestamps");
+    assert(startedAt <= capturedAt && capturedAt <= publishedAt && publishedAt <= completedAt,
+      "Verified artifact does not belong to the successful attempt's time window");
+    verified.push({ record, publishedAt });
+  }
+  // Publication follows verification; run creation/update and artifact IDs do not
+  // order deployments reliably, especially across Deploy, Rollback and reruns.
+  verified.sort((a, b) => b.publishedAt - a.publishedAt);
+  if (verified.length) {
+    assert(verified.length === 1 || verified[0].publishedAt > verified[1].publishedAt, "Latest verified release is ambiguous");
+    return verified[0].record;
   }
   throw new Error("No retained verified release: first-cutover or separately reviewed baseline recovery required");
 }
