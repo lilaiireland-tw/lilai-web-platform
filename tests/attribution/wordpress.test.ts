@@ -6,6 +6,7 @@ import ts from "typescript";
 import * as consent from "../../src/lib/analytics/consent";
 import * as googleConsent from "../../src/lib/analytics/google-consent";
 import * as schema from "../../src/lib/analytics/attribution-schema";
+import * as ack from "../../src/lib/consult/ack";
 
 const origin = "https://lilaiireland.com";
 const taggedArticle = origin + "/wordpress-article/?utm_source=facebook&utm_medium=paid_social&utm_campaign=123&utm_content=456&utm_term=789&gclid=synthetic";
@@ -43,6 +44,8 @@ function sharedBrowser(bits = "") {
     const compile = (path: string) => ts.transpileModule(readFileSync(path, "utf8"), {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
     }).outputText;
+    const meta = {} as typeof import("../../src/lib/analytics/meta-assessment");
+    const identifiers = {} as typeof import("../../src/lib/analytics/meta-identifiers");
     const attribution = {} as typeof import("../../src/lib/analytics/attribution");
     const measurement = {} as typeof import("../../src/lib/analytics/google-measurement");
     const context = { document, window, URL, crypto, console, Date: class extends Date { static now() { return time; } },
@@ -53,9 +56,14 @@ function sharedBrowser(bits = "") {
         if (name === "./attribution-schema") return { ...schema, APPROVED_ATTRIBUTION_POLICY: { ...schema.APPROVED_ATTRIBUTION_POLICY, enabled: true } };
         if (name === "./attribution-history") return schema;
         if (name === "./attribution") return attribution;
+        if (name === "./meta-assessment") return meta;
+        if (name === "./meta-identifiers") return identifiers;
+        if (name === "../consult/ack") return ack;
         if (name === "../deployment") return { PUBLIC_SITE_URL: origin };
         throw new Error("unexpected dependency " + name);
       } };
+    runInNewContext(compile("src/lib/analytics/meta-identifiers.ts"), { ...context, exports: identifiers });
+    runInNewContext(compile("src/lib/analytics/meta-assessment.ts"), { ...context, exports: meta });
     runInNewContext(compile("src/lib/analytics/attribution.ts"), { ...context, exports: attribution });
     runInNewContext(compile("src/lib/analytics/google-measurement.ts"), { ...context, exports: measurement });
     attribution.startAttributionCapture();

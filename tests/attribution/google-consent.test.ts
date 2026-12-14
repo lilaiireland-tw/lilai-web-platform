@@ -108,10 +108,15 @@ function metaRuntime(release: string, document: { cookie: string } = { cookie: "
   const listeners = new Map<string, () => void>();
   let poll = () => {};
   const window = {
+    location: { origin: "https://lilaiireland.com", href: "https://lilaiireland.com/consult" },
     addEventListener(name: string, handler: () => void) { listeners.set(name, handler); },
     removeEventListener(name: string) { listeners.delete(name); },
     setInterval(handler: () => void) { poll = handler; return 1; }, clearInterval() {},
   };
+  const identifiers = {} as typeof import("../../src/lib/analytics/meta-identifiers");
+  runInNewContext(ts.transpileModule(readFileSync("src/lib/analytics/meta-identifiers.ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText, { exports: identifiers, document, window, URL, crypto });
   const exports = {} as typeof import("../../src/lib/analytics/meta-assessment");
   const js = ts.transpileModule(readFileSync("src/lib/analytics/meta-assessment.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
@@ -121,6 +126,7 @@ function metaRuntime(release: string, document: { cookie: string } = { cookie: "
       if (name === "./consent") return consentContract;
       if (name === "./google-consent") return googleConsentContract;
       if (name === "../consult/ack") return ackContract;
+      if (name === "./meta-identifiers") return identifiers;
       throw new Error("unexpected dependency");
     } });
   return { exports, listeners, poll: () => poll() };
@@ -147,7 +153,7 @@ test("Meta notice has an independent release-gated version; observed old UI with
   assert.equal(jar.writes.length, 0);
   const meta = metaRuntime("assessment.v1", jar.document);
   meta.exports.saveMetaAssessmentConsent(jar.document, ACCEPTED_PREFERENCES);
-  assert.equal(jar.values.get("lilai_meta_assessment"), "meta-assessment.notice.v1.v2.111");
+  assert.equal(jar.values.get("lilai_meta_assessment"), "meta-assessment.notice.v2.v2.111");
   const stop = meta.exports.startMetaAssessmentConsent();
   for (const observe of [() => meta.listeners.get("storage")?.(), () => meta.poll(), () => meta.listeners.get("pageshow")?.()]) {
     meta.exports.saveMetaAssessmentConsent(jar.document, ACCEPTED_PREFERENCES);

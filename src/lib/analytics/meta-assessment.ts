@@ -28,10 +28,21 @@ export function saveMetaAssessmentConsent(documentRef: { cookie: string }, prefe
 }
 
 export function invalidateMetaAssessmentNotice(documentRef: { cookie: string }) {
-  clearMetaIdentifiers(documentRef);
-  if (!documentRef.cookie.split(";").some(part => part.trim().startsWith(COOKIE + "="))) return;
-  documentRef.cookie = `${COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure`;
-  if (documentRef.cookie.split(";").some(part => part.trim().startsWith(COOKIE + "="))) throw new Error("meta_notice_not_invalidated");
+  let failed = false;
+  try {
+    if (readGoogleConsentCookie(documentRef.cookie)?.advertising === false) forgetMetaLanding();
+    if (documentRef.cookie.split(";").some(part => part.trim().startsWith(COOKIE + "="))) {
+      documentRef.cookie = `${COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure`;
+      if (documentRef.cookie.split(";").some(part => part.trim().startsWith(COOKIE + "="))) throw new Error("meta_notice_not_invalidated");
+    }
+  } catch { failed = true; }
+  try { clearMetaIdentifiers(documentRef); }
+  catch { failed = true; }
+  if (failed) {
+    forgetMetaLanding();
+    suspendMetaAssessmentMeasurement();
+    throw new Error("meta_cleanup_failed");
+  }
 }
 
 // Old shared interfaces can change only CRM/Google cookies. Observe them even
@@ -39,14 +50,18 @@ export function invalidateMetaAssessmentNotice(documentRef: { cookie: string }) 
 // shortcut: unobserved old-bundle revoke/regrant is indistinguishable; rotate the Meta notice before re-enabling after incompatible rollback.
 export function startMetaAssessmentConsent() {
   if (META_ASSESSMENT_RELEASE) captureMetaLanding();
+  let previouslyAllowed = false;
   const sync = (event?: Event) => {
     try {
-      if (!readMetaAssessmentConsent(document.cookie)) {
-        if (event?.type === CONSENT_CHANGE_EVENT || event?.type === "storage") forgetMetaLanding();
+      const allowed = readMetaAssessmentConsent(document.cookie);
+      const revoked = previouslyAllowed && !allowed;
+      previouslyAllowed = allowed;
+      if (!allowed) {
+        if (revoked || event?.type === CONSENT_CHANGE_EVENT || event?.type === "storage") forgetMetaLanding();
         invalidateMetaAssessmentNotice(document);
       } else if (META_ASSESSMENT_RELEASE && !storageFailed) syncMetaIdentifiers();
     }
-    catch { suspendMetaAssessmentMeasurement(); }
+    catch { forgetMetaLanding(); suspendMetaAssessmentMeasurement(); }
   };
   sync();
   const events = [CONSENT_CHANGE_EVENT, "storage", "pageshow", "focus"];

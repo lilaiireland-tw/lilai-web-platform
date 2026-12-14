@@ -24,13 +24,18 @@ export function prepareMetaAssessment(request: Request, eventId: string, options
   if (!metaAssessmentAuthorized(request, eventId, options)) return null;
   const clientUserAgent = request.headers.get("user-agent")!.trim();
   // The production Router forwards the original request to the private Platform
-  // binding. Never trust X-Forwarded-For or accept a Worker-originated substitute.
+  // binding. Runtime CF-Worker injection is unverified; keep rejecting it rather
+  // than trusting a possibly rewritten IP. Never fall back to X-Forwarded-For.
   const ip = request.headers.get("CF-Connecting-IP")?.trim();
   const version = ip ? isIP(ip) : 0;
-  if (!version || ip!.includes("%")) return null;
-  const workerIp = version === 6 && new URL(`http://[${ip}]/`).hostname === "[2a06:98c0:3600::103]";
-  if (workerIp || request.headers.has("CF-Worker") ||
-      (version === 4 && Number(ip!.split(".")[0]) >= 240)) return null;
+  const workerIp = version === 6 && !ip!.includes("%") && new URL(`http://[${ip}]/`).hostname === "[2a06:98c0:3600::103]";
+  const reason = !ip ? "missing_ip" : !version || ip.includes("%") ||
+    (version === 4 && Number(ip.split(".")[0]) >= 240) ? "invalid_ip" :
+    workerIp || request.headers.has("CF-Worker") ? "untrusted_worker_request" : null;
+  if (reason) {
+    console.warn("Meta assessment event skipped", { reason });
+    return null;
+  }
   const cookies = request.headers.get("cookie") ?? "";
   const fbp = readMetaIdentifier(cookies, "_fbp", now);
   const fbc = readMetaIdentifier(cookies, "_fbc", now);
