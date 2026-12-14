@@ -48,6 +48,8 @@ export async function sendMetaAssessment(event: NonNullable<ReturnType<typeof pr
     const result: unknown = await response.json();
     if (!result || typeof result !== "object" || !("events_received" in result) || result.events_received !== 1) {
       console.warn("Meta did not confirm receipt of the assessment event");
+    } else {
+      console.info("Meta assessment event receipt confirmed");
     }
   } catch {
     console.warn("Meta assessment event delivery failed");
