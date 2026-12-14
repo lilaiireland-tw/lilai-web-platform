@@ -62,11 +62,21 @@ async function downloadRecord(runId, artifactName, expectedArtifact) {
   return { runInfo, directory: destination };
 }
 async function lastVerified() {
-  const verified = [];
   const artifacts = await listArtifacts("actions/artifacts?name=production-verified");
-  for (const artifact of artifacts) {
-    if (artifact.name !== "production-verified" || artifact.expired || artifact.workflow_run?.head_branch !== "main") continue;
+  const candidates = artifacts.filter(artifact => artifact.name === "production-verified" && !artifact.expired)
+    .map(artifact => {
+      const publishedAt = Date.parse(artifact.created_at);
+      assert(Number.isFinite(publishedAt), "Missing verified artifact publication time");
+      return { artifact, publishedAt };
+    }).sort((a, b) => b.publishedAt - a.publishedAt);
+  let latest;
+  for (const { artifact, publishedAt } of candidates) {
+    // Validate every tied candidate, but never inspect older records after success.
+    if (latest && publishedAt < latest.publishedAt) return latest.record;
+    assert(artifact.workflow_run && typeof artifact.workflow_run.head_branch === "string", "Missing artifact workflow source");
+    if (artifact.workflow_run.head_branch !== "main") continue;
     const source = await github(`actions/runs/${artifact.workflow_run.id}`);
+    assert([source.head_branch, source.event, source.path].every(value => typeof value === "string"), "Missing workflow source metadata");
     if (source.head_branch !== "main" || source.event !== "workflow_dispatch" ||
         ![".github/workflows/production-deploy.yml", ".github/workflows/production-rollback.yml"].includes(source.path)) continue;
     const { runInfo, directory } = await downloadRecord(artifact.workflow_run.id, "production-verified", artifact);
@@ -86,22 +96,16 @@ async function lastVerified() {
       assert.equal(runInfo.run_attempt, 1, "Legacy record cannot identify a rerun attempt");
     }
     if (attempt.status !== "completed" || attempt.conclusion !== "success") continue;
-    const publishedAt = Date.parse(artifact.created_at);
     const capturedAt = Date.parse(record.capturedAt);
     const startedAt = Date.parse(attempt.run_started_at);
     const completedAt = Date.parse(attempt.updated_at);
     assert([publishedAt, capturedAt, startedAt, completedAt].every(Number.isFinite), "Missing verified release timestamps");
     assert(startedAt <= capturedAt && capturedAt <= publishedAt && publishedAt <= completedAt,
       "Verified artifact does not belong to the successful attempt's time window");
-    verified.push({ record, publishedAt });
+    assert(!latest, "Latest verified release is ambiguous");
+    latest = { record, publishedAt };
   }
-  // Publication follows verification; run creation/update and artifact IDs do not
-  // order deployments reliably, especially across Deploy, Rollback and reruns.
-  verified.sort((a, b) => b.publishedAt - a.publishedAt);
-  if (verified.length) {
-    assert(verified.length === 1 || verified[0].publishedAt > verified[1].publishedAt, "Latest verified release is ambiguous");
-    return verified[0].record;
-  }
+  if (latest) return latest.record;
   throw new Error("No retained verified release: first-cutover or separately reviewed baseline recovery required");
 }
 const samePair = assertWorkerVersions;
