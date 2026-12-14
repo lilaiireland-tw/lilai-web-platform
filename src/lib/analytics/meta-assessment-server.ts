@@ -41,8 +41,34 @@ export async function sendMetaAssessment(event: NonNullable<ReturnType<typeof pr
     });
     // Keep credentials, visitor data and the vendor response out of logs.
     if (!response.ok) {
-      await response.body?.cancel();
-      console.warn("Meta assessment event rejected", response.status);
+      let errorCode: number | undefined;
+      let errorSubcode: number | undefined;
+
+      try {
+        const result = await response.json() as {
+          error?: {
+            code?: unknown;
+            error_subcode?: unknown;
+          };
+        };
+
+        if (typeof result?.error?.code === "number") {
+          errorCode = result.error.code;
+        }
+
+        if (typeof result?.error?.error_subcode === "number") {
+          errorSubcode = result.error.error_subcode;
+        }
+      } catch {
+        // Do not log raw vendor response.
+      }
+
+      console.warn("Meta assessment event rejected", {
+        status: response.status,
+        code: errorCode,
+        subcode: errorSubcode,
+      });
+
       return;
     }
     const result: unknown = await response.json();
