@@ -26,8 +26,8 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
   const [preferences, setPreferences] = useState<ConsentPreferences>({ ...REJECTED_PREFERENCES });
 
   useEffect(() => {
-    const stopGoogle = startGoogleMeasurement(productionDeployment);
     const stopMeta = startMetaAssessmentConsent();
+    const stopGoogle = startGoogleMeasurement(productionDeployment);
     const saved = readGoogleConsentCookie(document.cookie);
     const previous = readCurrentConsentCookie(document.cookie);
     if (saved || (previous && !previous.analytics && !previous.advertising)) {
@@ -116,8 +116,9 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
           另經個人化授權，可進行受眾、跨裝置分析、個人化廣告及再行銷。
           廣告量測包括 Google Ads、Meta Pixel 與 Meta Conversions API，用於轉換配對及廣告成效優化。
           Meta 僅在免費評估首次成功收件時接收完成事件、去重 Event ID、事件時間、固定來源頁面及 User-Agent；
+          {META_ASSESSMENT_RELEASE && <>經你確認本版告知並同意廣告量測後，我們也會主動向 Meta 提供訪客 IP 位址及有效的瀏覽器識別碼（fbp）、廣告點擊識別碼（fbc），用於廣告配對。本站會讀取或建立第一方識別碼，最長保存 90 天，一般瀏覽不延長期限；新的真實廣告點擊可更新 fbc。識別碼可在本站 WordPress、評估及語校報名頁間沿用；拒絕或撤回後停止蒐集、儲存及傳輸並清除本站管理的 Meta 識別碼。</>}
           Pixel 連線亦會提供 IP 位址及瀏覽器／裝置技術資訊，可能依瀏覽器設定使用第三方識別資訊。
-          我們不主動將表單答案、姓名、Email、電話、CRM Job ID 或網址參數傳送給 Meta。
+          我們不主動將表單答案、姓名、Email、電話、CRM Job ID 或其他網址參數傳送給 Meta。
           你可以接受全部、自訂或拒絕非必要用途，並隨時從頁尾「Cookie 設定」撤回。
           拒絕或撤回不影響報名、諮詢及完整免費評估報告，也不影響你的獨立 Email 行銷選擇。
           詳情請參閱 <a href="/agreement/" target="_blank" rel="noopener noreferrer">隱私權政策</a>。

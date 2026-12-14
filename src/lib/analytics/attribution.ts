@@ -1,3 +1,5 @@
+import { META_ASSESSMENT_RELEASE } from "./meta-assessment";
+import { captureMetaLanding } from "./meta-identifiers";
 import { CONSENT_CHANGE_EVENT, readConsentRecord } from "./consent";
 import { PUBLIC_SITE_URL } from "../deployment";
 import { UTM_FIELDS, CLICK_FIELDS, APPROVED_ATTRIBUTION_POLICY, ATTRIBUTION_POLICY_VERSION, cleanAttributionHistory, cleanAttributionTouch, emptyAttribution, lastAttribution, submissionAttribution, attributionTag, attributionLandingPath, type Attribution, type AttributionPolicy, type AttributionHistory, type AttributionConsent } from "./attribution-schema";
@@ -83,6 +85,7 @@ export function getAttributionTracker() {
   return browserTracker;
 }
 export function captureAttributionEntry(tracker = getAttributionTracker()) {
+  if (META_ASSESSMENT_RELEASE) captureMetaLanding();
   const url = new URL(window.location.href);
   const entryUrl = url.href.split("#", 1)[0];
   // Native hash/back navigation can create state without our marker; the same document is not a new arrival.
