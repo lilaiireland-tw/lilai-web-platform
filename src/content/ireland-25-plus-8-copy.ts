@@ -1,5 +1,8 @@
+const highlightsYouTubeId = "5gPeN3jqibs";
+
 export const ireland25Plus8Video = {
-  youtubeId: "fY5Qom7wTKE",
+  youtubeId: highlightsYouTubeId,
+  watchUrl: `https://youtu.be/${highlightsYouTubeId}`,
   title: "25+8 說明會精華",
 };
 

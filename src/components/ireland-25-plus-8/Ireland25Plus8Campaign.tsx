@@ -343,7 +343,7 @@ export function Ireland25Plus8Campaign() {
               <div className="l-player" id="hv-player" style={{"position": "relative", "aspectRatio": "16 / 9", "background": "#0b3927", "border": "1px solid #cfe0d3", "borderRadius": "4px", "overflow": "hidden", "boxShadow": "14px 14px 0 rgba(0,82,48,.08)"}}></div>
               <div style={{"display": "flex", "flexWrap": "wrap", "justifyContent": "space-between", "alignItems": "baseline", "gap": "6px 20px"}}>
                 <h3 id="hv-title" style={{"margin": "0", "fontFamily": "'Ireland25 Noto Serif TC',serif", "fontSize": "20px", "fontWeight": "900", "lineHeight": "1.4", "color": "#0b3927"}}>{ireland25Plus8Video.title}</h3>
-                <p id="hv-meta" style={{"margin": "0", "fontSize": "13.5px", "lineHeight": "1.6", "color": "#5f675f"}}>公開免費觀看 · 點擊後才播放</p>
+                <p id="hv-meta" style={{"margin": "0", "fontSize": "13.5px", "lineHeight": "1.6", "color": "#5f675f"}}>公開免費觀看 · 點擊後才播放 · <a href={ireland25Plus8Video.watchUrl}>在 YouTube 觀看</a></p>
               </div>
               <details hidden id="hv-summary" style={{"background": "#fffff6", "border": "1px solid #cfe0d3", "borderRadius": "13px"}}>
                 <summary style={{"listStyle": "none", "cursor": "pointer", "minHeight": "52px", "display": "flex", "alignItems": "center", "justifyContent": "space-between", "gap": "12px", "padding": "12px 18px", "fontSize": "15px", "fontWeight": "800", "color": "#0b3927"}}>影片文字摘要<span className="l-chev" style={{"display": "flex", "color": "#005230", "transition": "transform 200ms ease"}}>

@@ -108,8 +108,8 @@ async function main() {
     const parts = sections.split("<!-- home-brand-film -->");
     assert.equal(parts.length, 2, "one brand film placement in the homepage source");
     const [beforeFilm, afterFilm] = parts;
-    assert.match(beforeFilm, /<section\b[^>]*\bid="about"[^>]*>(?:(?!<section\b)[\s\S])*<\/section>\s*$/);
-    assert.match(afterFilm, /^\s*<section class="proof"/);
+    assert.match(beforeFilm, /^\s*<section class="hero"[^>]*>(?:(?!<section\b)[\s\S])*<\/section>\s*$/);
+    assert.match(afterFilm, /^\s*<section\b[^>]*\bid="about"/);
 
     const mainStart = `<div style="display:contents">${beforeFilm}</div>`;
     const mainEnd = `<div style="display:contents">${afterFilm}</div>`;
