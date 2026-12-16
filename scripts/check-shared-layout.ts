@@ -101,10 +101,24 @@ async function main() {
     const [smokeCode] = await once(smoke, "exit");
     assert.equal(smokeCode, 0, `${deploymentEnv} smoke check against the isolated app`);
     const source = readFileSync("src/content/home.html", "utf8");
-    const sourceMain = source.match(/<main[\s\S]*?<\/main>/)?.[0];
-    assert(sourceMain);
-    assert(homeHtml.includes(sourceMain.replaceAll("./assets/", "/assets/").replaceAll('href="#work"', 'href="#life"')));
-    console.log("PASS homepage: unchanged main content, top strip before header, WordPress-aligned navigation");
+    const sourceMain = source.match(/<main id="top">([\s\S]*?)<\/main>/)?.[1];
+    const renderedMain = homeHtml.match(/<main id="top">([\s\S]*?)<\/main>/)?.[1];
+    assert(sourceMain && renderedMain, "homepage main content");
+    const sections = sourceMain.replaceAll("./assets/", "/assets/").replaceAll('href="#work"', 'href="#life"');
+    const parts = sections.split("<!-- home-brand-film -->");
+    assert.equal(parts.length, 2, "one brand film placement in the homepage source");
+    const [beforeFilm, afterFilm] = parts;
+    assert.match(beforeFilm, /^\s*<section class="hero"[^>]*>(?:(?!<section\b)[\s\S])*<\/section>\s*$/);
+    assert.match(afterFilm, /^\s*<section\b[^>]*\bid="about"/);
+
+    const mainStart = `<div style="display:contents">${beforeFilm}</div>`;
+    const mainEnd = `<div style="display:contents">${afterFilm}</div>`;
+    assert(renderedMain.startsWith(mainStart), "unchanged homepage content before the brand film");
+    assert(renderedMain.endsWith(mainEnd), "unchanged homepage content after the brand film");
+    const filmSection = renderedMain.slice(mainStart.length, -mainEnd.length);
+    assert.match(filmSection, /^<section\b[^>]*>[\s\S]*<\/section>$/);
+    assert.match(filmSection, /<video\b[^>]*\bid="home-brand-film"/);
+    console.log("PASS homepage: unchanged content surrounding the brand film, top strip before header, WordPress-aligned navigation");
 
     for (const path of ["/shared-layout-page/", "/nested/shared-layout-page/", "/shared-layout-post/"]) {
       const result = await get(path);

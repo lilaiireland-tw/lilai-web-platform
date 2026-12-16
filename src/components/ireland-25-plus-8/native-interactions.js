@@ -117,7 +117,7 @@ export function initialize(root){
 
   // Load YouTube on request; retain source playback events and fallback.
   var V = ireland25Plus8Video, ytId = V.youtubeId;
-  var vurl = 'https://www.youtube.com/shorts/' + ytId;
+  var vurl = V.watchUrl;
   var poster = 'https://i.ytimg.com/vi/' + ytId + '/hqdefault.jpg';
   var player = $('#hv-player'), fired = {}, disposed = false, prevReady, apiReady;
   function track(stage){
