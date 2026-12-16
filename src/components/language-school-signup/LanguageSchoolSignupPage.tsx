@@ -668,14 +668,11 @@ export function GiftPackageSection() {
   );
 }
 
-const seminarHighlightsVideoId = "5gPeN3jqibs";
-const seminarHighlightsVideoTitle = "25+8 說明會精華片段";
-
 export function SeminarHighlightsSection() {
   const [videoPlaying, setVideoPlaying] = useState(false);
   const videoPlayerRef = useRef<HTMLDivElement>(null);
   const playVideo = () => {
-    trackEvent("seminar_highlight_video_open", { video: seminarHighlightsVideoId }, "seminar-highlight-video");
+    trackEvent("seminar_highlight_video_open", { video: "4OHtEJxV62U" }, "seminar-highlight-video");
     setVideoPlaying(true);
     window.requestAnimationFrame(() => videoPlayerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
   };
@@ -686,30 +683,30 @@ export function SeminarHighlightsSection() {
         <SectionHeading
           eyebrow="說明會精華片段"
           title="花人生不到1%的時間，就能體驗到這些事！"
-          subtitle="觀看 25+8 說明會精華片段，認識愛爾蘭打工遊學方案。"
+          subtitle="從什麼是「25+8」，到可以帶給你什麼除了學英文以外的事？我們把說明會中最常被問到的問題整理成精華片段。"
         />
         <div className="seminar-highlights-grid">
           <article className="video-highlight-card">
             <div className="video-inline-player" ref={videoPlayerRef}>
               {videoPlaying ? (
                 <iframe
-                  src={`https://www.youtube-nocookie.com/embed/${seminarHighlightsVideoId}?autoplay=1&rel=0&playsinline=1`}
-                  title={seminarHighlightsVideoTitle}
+                  src="https://www.youtube-nocookie.com/embed/4OHtEJxV62U?autoplay=1&rel=0&playsinline=1"
+                  title="1 分鐘看懂什麼是 25+8！"
                   allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   referrerPolicy="strict-origin-when-cross-origin"
                   allowFullScreen
                 />
               ) : (
-                <button type="button" className="video-thumbnail-button" onClick={playVideo} aria-label={`播放${seminarHighlightsVideoTitle}`}>
-                  <img src={`https://i.ytimg.com/vi/${seminarHighlightsVideoId}/hqdefault.jpg`} alt={`${seminarHighlightsVideoTitle}縮圖`} loading="lazy" />
+                <button type="button" className="video-thumbnail-button" onClick={playVideo} aria-label="播放：1 分鐘看懂什麼是 25+8！">
+                  <img src="https://i.ytimg.com/vi/4OHtEJxV62U/hqdefault.jpg" alt="1 分鐘看懂什麼是 25+8 影片縮圖" loading="lazy" />
                   <span className="video-play-icon"><Play size={25} fill="currentColor" aria-hidden="true" /></span>
+                  <span className="video-duration">1 MIN</span>
                 </button>
               )}
             </div>
             <div className="video-highlight-copy">
-              <h3>{seminarHighlightsVideoTitle}</h3>
-              <p>哩來 25+8 說明會的影片摘錄。</p>
-              <a className="text-link" href={`https://youtu.be/${seminarHighlightsVideoId}`}>在 YouTube 觀看</a>
+              <h3>1 分鐘看懂什麼是 25+8！</h3>
+              <p>適合正在考慮長期課程、打工遊學，或還不確定自己適不適合愛爾蘭的人。</p>
             </div>
           </article>
           <div className="seminar-key-points">
