@@ -15,6 +15,7 @@ function loadFilm(video: HTMLVideoElement) {
 export function HomeBrandFilm() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const manuallyPaused = useRef(false);
+  const manuallyStarted = useRef(false);
   const autoplayBlocked = useRef(false);
   const [showPoster, setShowPoster] = useState(true);
   const [playing, setPlaying] = useState(false);
@@ -36,11 +37,16 @@ export function HomeBrandFilm() {
 
     const updatePlayback = () => {
       if (document.hidden || !inView) video.pause();
-      if (document.hidden || motion.matches || connection?.saveData) return;
+      if (document.hidden) return;
+      if (motion.matches || connection?.saveData) {
+        if (!manuallyStarted.current) video.pause();
+        return;
+      }
       if (nearby || visibleEnoughToStart) loadFilm(video);
       if (!visibleEnoughToStart || !video.paused || video.ended || video.error ||
           manuallyPaused.current || autoplayBlocked.current) return;
 
+      manuallyStarted.current = false;
       void video.play().catch((error: unknown) => {
         if (!disposed && !(error instanceof DOMException && error.name === "AbortError")) {
           autoplayBlocked.current = true;
@@ -100,6 +106,7 @@ export function HomeBrandFilm() {
     }
 
     manuallyPaused.current = false;
+    manuallyStarted.current = true;
     loadFilm(video);
     void video.play().then(() => {
       autoplayBlocked.current = false;
