@@ -28,7 +28,6 @@ assert.deepEqual(googlePageContext("https://lilaiireland.com/consult?utm_source=
   page_location: "https://lilaiireland.com/consult?utm_source=google&gclid=synthetic", page_referrer: "", page_title: "/consult",
 });
 
-
 assert.deepEqual(googlePageContext("https://lilaiireland.com/consult?utm_source=google&gclid=synthetic", "", "", false), {
   page_location: "https://lilaiireland.com/consult?utm_source=google", page_referrer: "", page_title: "/consult",
 });
@@ -84,9 +83,10 @@ function blogCtaFixture(href = "https://lilaiireland.com/consult", marker = true
     __lilaiGoogleSend: (...args: unknown[]) => { calls.push(args); return true; },
   });
   const setConsent = (analytics: boolean) => {
-    doc.cookie = "lilai_google_consent=" + encodeConsent({
+    const encoded = encodeConsent({
       analytics, advertising: false, personalization: false,
-    }).replace("v2.", "v3.");
+    });
+    doc.cookie = `lilai_consent_v1=${encoded}; lilai_google_consent=${encoded.replace("v2.", "v3.")}`;
     fake.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
   };
   const advance = (ms: number) => {
