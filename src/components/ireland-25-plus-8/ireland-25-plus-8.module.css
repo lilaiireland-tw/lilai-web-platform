@@ -3,7 +3,7 @@
 
 .design h1 { max-width: none; }
 
-.design { background: #faf8ef; font-family: Ireland25 Inter, "Ireland25 Noto Sans TC", "PingFang TC", sans-serif; color: #1a1a1a; }
+.design { background: #faf8ef; font-family: "Ireland25 Inter", "Ireland25 Noto Sans TC", "Noto Sans TC", "PingFang TC", sans-serif; color: #1a1a1a; }
 
 
 /* tokens/colors.css */
@@ -70,8 +70,8 @@
    Serif = Traditional Chinese humanist serif, for CJK display headings and major card titles.
    Sans  = body copy, nav, buttons, labels, forms, small Latin text. Never one geometric sans everywhere. */
 .design{
-  --font-sans:Ireland25 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Ireland25 Noto Sans TC","Microsoft JhengHei",sans-serif;
-  --font-serif:"Ireland25 Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",serif;
+  --font-sans:"Ireland25 Inter","Ireland25 Noto Sans TC","Noto Sans TC",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;
+  --font-serif:"Ireland25 Noto Serif TC","Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",serif;
 
   --font-display:var(--font-serif);
   --font-body:var(--font-sans);
@@ -315,8 +315,8 @@
 .design :global(.l-4c){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .design :global(.l-pg){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px 24px;align-items:start}
 .design :global(.l-pg)>:nth-child(1),.design :global(.l-pg)>:nth-child(4){grid-column:span 2}
-.design :global(.l-pg)>:nth-child(4){align-self:stretch;justify-content:center;background:#faf8ef;border:1px solid #cfe0d3;border-radius:4px;padding:clamp(24px,3vw,40px)}
-.design :global(.l-pg)>:nth-child(4) h3{font-size:clamp(23px,2.4vw,30px)!important}
+.design :global(.l-pg)>:nth-child(4):not(:has(figure)){align-self:stretch;justify-content:center;background:#faf8ef;border:1px solid #cfe0d3;border-radius:4px;padding:clamp(24px,3vw,40px)}
+.design :global(.l-pg)>:nth-child(4):not(:has(figure)) h3{font-size:clamp(23px,2.4vw,30px)!important}
 @media (min-width:761px){.design :global(.l-loc){min-height:calc(2 * 1.55em)}
 }
 .design :global(.l-sch-name) :global(.l-ext){display:inline-block;margin-left:8px;vertical-align:-1px}
@@ -416,13 +416,68 @@
 @media (max-width:760px){.design :global(.l-car)>[data-active="false"]{opacity:.55}
 .design :global(.l-wrapbtn) a{white-space:normal!important;height:auto!important;min-height:54px;padding-top:12px!important;padding-bottom:12px!important;text-align:center;line-height:1.4!important;width:100%!important}
 }
-@media (prefers-reduced-motion:reduce){.design :global(.l-jr),.design :global(.l-jr) *,.design :global(.l-play),.design :global(.l-play) *,.design :global(.l-sch),.design :global(.l-sch) *,.design :global(.l-car)>*,.design :global(.l-ar),.design :global(.l-jm){transition:none!important}
+.design :global(.l-i){display:inline-block;flex:0 0 auto;width:18px;height:18px;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.design :global(.l-i-sm){width:16px;height:16px}
+.design :global(.l-i-lg){width:20px;height:20px}
+.design :global(.l-i-hero){width:34px;height:34px}
+.design :global(.l-i)[data-icon="check"]{--m:url(/assets/ireland-25-plus-8/icons/check.svg)}
+.design :global(.l-i)[data-icon="chevron-down"]{--m:url(/assets/ireland-25-plus-8/icons/chevron-down.svg)}
+.design :global(.l-i)[data-icon="clipboard-list"]{--m:url(/assets/ireland-25-plus-8/icons/clipboard-list.svg)}
+.design :global(.l-i)[data-icon="columns-3"]{--m:url(/assets/ireland-25-plus-8/icons/columns-3.svg)}
+.design :global(.l-i)[data-icon="external-link"]{--m:url(/assets/ireland-25-plus-8/icons/external-link.svg)}
+.design :global(.l-i)[data-icon="info"]{--m:url(/assets/ireland-25-plus-8/icons/info.svg)}
+.design :global(.l-i)[data-icon="list-filter"]{--m:url(/assets/ireland-25-plus-8/icons/list-filter.svg)}
+.design :global(.l-i)[data-icon="map-pin"]{--m:url(/assets/ireland-25-plus-8/icons/map-pin.svg)}
+.design :global(.l-i)[data-icon="messages-square"]{--m:url(/assets/ireland-25-plus-8/icons/messages-square.svg)}
+.design :global(.l-i)[data-icon="monitor-play"]{--m:url(/assets/ireland-25-plus-8/icons/monitor-play.svg)}
+.design :global(.l-i)[data-icon="plane-takeoff"]{--m:url(/assets/ireland-25-plus-8/icons/plane-takeoff.svg)}
+.design :global(.l-i)[data-icon="play"]{--m:url(/assets/ireland-25-plus-8/icons/play.svg)}
+.design :global(.l-i)[data-icon="school"]{--m:url(/assets/ireland-25-plus-8/icons/school.svg)}
+.design :global(.l-i)[data-icon="wallet"]{--m:url(/assets/ireland-25-plus-8/icons/wallet.svg)}
+.design :global(.l-i)[data-icon="badge-check"]{--m:url(/assets/ireland-25-plus-8/icons/badge-check.svg)}
+.design :global(.l-i)[data-icon="book-open"]{--m:url(/assets/ireland-25-plus-8/icons/book-open.svg)}
+.design :global(.l-i)[data-icon="briefcase"]{--m:url(/assets/ireland-25-plus-8/icons/briefcase.svg)}
+.design :global(.l-i)[data-icon="bus"]{--m:url(/assets/ireland-25-plus-8/icons/bus.svg)}
+.design :global(.l-i)[data-icon="graduation-cap"]{--m:url(/assets/ireland-25-plus-8/icons/graduation-cap.svg)}
+.design :global(.l-i)[data-icon="house"]{--m:url(/assets/ireland-25-plus-8/icons/house.svg)}
+.design :global(.l-i)[data-icon="id-card"]{--m:url(/assets/ireland-25-plus-8/icons/id-card.svg)}
+.design :global(.l-i)[data-icon="smartphone"]{--m:url(/assets/ireland-25-plus-8/icons/smartphone.svg)}
+.design :global(.l-more){flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 16px;box-sizing:border-box;border:1px solid #005230;border-radius:999px;background:#005230;color:#fff;font-size:14px;font-weight:800;line-height:1.2;white-space:nowrap;transition:background-color 200ms ease,border-color 200ms ease,color 200ms ease}
+.design :global(.l-fold)>summary:hover :global(.l-more){background:#0b3927;border-color:#0b3927}
+.design :global(.l-fold)[open]>summary :global(.l-more){background:#fffff6;color:#005230;border-color:#a9c6b1}
+.design :global(.l-more-o){background:#fffff6;color:#005230;border-color:#a9c6b1}
+.design :global(.l-fold)>summary:hover :global(.l-more-o){background:#eaf4ec;border-color:#005230;color:#0b3927}
+.design :global(.l-fold-bar)>summary{gap:16px}
+.design :global(.l-fold-link)>summary{min-height:44px}
+.design :global(.l-fold-link)>summary:hover{text-decoration:none}
+@media (max-width:760px){.design :global(.l-fold-bar)>summary{flex-wrap:wrap}
+.design :global(.l-fold-bar)>summary>:global(.l-more){margin-left:54px}
+}
+.design :global(.l-chip){display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 18px;box-sizing:border-box;border:1px solid #cfe0d3;border-radius:999px;background:#fffff6;color:#005230;font-size:14.5px;font-weight:800;line-height:1.3;text-decoration:none;transition:border-color 200ms ease,background-color 200ms ease}
+.design :global(.l-chip):hover{border-color:#005230;background:#eaf4ec;color:#0b3927}
+.design :global(.l-chip):focus-visible,.design :global(.l-fold)>summary:focus-visible{outline:none;box-shadow:0 0 0 3px #faf8ef,0 0 0 5px #ffbe12}
+.design :global(.l-chip-sm){min-height:40px;padding:0 14px;font-size:14px}
+.design :global(.l-fold)>summary{list-style:none;cursor:pointer}
+.design :global(.l-fold)>summary::-webkit-details-marker{display:none}
+.design :global(.l-fold)[open] :global(.l-closed),.design :global(.l-fold):not([open]) :global(.l-opened){display:none}
+.design :global(.l-fold-bar)>summary{min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;background:#fffff6;border:1px solid #cfe0d3;border-radius:4px;transition:border-color 200ms ease}
+.design :global(.l-fold-bar)>summary:hover{border-color:#a9c6b1}
+.design :global(.l-fold-bar)[open]>summary{border-color:#005230}
+.design :global(.l-fold-btn)>summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid #cfe0d3;border-radius:999px;background:#fffff6;color:#005230;font-size:14.5px;font-weight:800;transition:border-color 200ms ease,background-color 200ms ease}
+.design :global(.l-fold-btn)>summary:hover{border-color:#005230;background:#eaf4ec}
+.design :global(.l-fold-btn)[open]>summary{background:#eaf4ec;border-color:#005230}
+.design :global(.l-fold-link)>summary{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:#005230;font-size:14.5px;font-weight:800}
+.design :global(.l-fold-link)>summary:hover{color:#0b3927;text-decoration:underline;text-underline-offset:4px}
+.design :global(.l-ico){flex:0 0 auto;width:40px;height:40px;box-sizing:border-box;border:1px solid #cfe0d3;border-radius:999px;background:#fffff6;display:flex;align-items:center;justify-content:center;color:#005230}
+.design :global(.l-ico-on){background:#005230;border-color:#005230;color:#fff}
+.design :global(.scp0):hover{border-color:rgb(169,198,177)!important;transform:translateY(-2px)!important}
+@media (prefers-reduced-motion:reduce){.design :global(.l-more),.design :global(.l-chip),.design :global(.l-fold)>summary,.design :global(.l-jr),.design :global(.l-jr) *,.design :global(.l-play),.design :global(.l-play) *,.design :global(.l-sch),.design :global(.l-sch) *,.design :global(.l-car)>*,.design :global(.l-ar),.design :global(.l-jm){transition:none!important}
 .design :global(.l-sch):hover figure>div>*,.design :global(.l-play):hover img{transform:none!important}
 }
 
 :global(html):has(.design) { scroll-padding-top: 0; }
 
-.design { font-family: 'Ireland25 Inter', 'Ireland25 Noto Sans TC', 'PingFang TC', sans-serif; }
+.design { font-family: 'Ireland25 Inter', 'Ireland25 Noto Sans TC', 'Noto Sans TC', 'PingFang TC', sans-serif; }
 
 .design [id] { scroll-margin-top: 193px; }
 

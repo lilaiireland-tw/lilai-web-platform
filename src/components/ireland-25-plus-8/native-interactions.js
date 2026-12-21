@@ -1,8 +1,9 @@
-// Native interactions retained from the supplied production HTML.
+// Native interactions retained from the supplied Round 10 production HTML,
+// aligned with the site's consent-gated GA4 measurement rules.
 import { ireland25Plus8Video } from '@/content/ireland-25-plus-8-copy';
-import { readConsentCookie } from '@/lib/analytics/consent';
+import { GA4_MEASUREMENT_ID, sendGoogleEvent } from '@/lib/analytics/google-measurement';
 
-/* 哩來 25+8｜頁面互動與追蹤（原生 JS，無框架、無外部套件）。沿用網站既有 GTM/GA4，本檔不安裝追蹤碼。 */
+/* 哩來 25+8｜頁面互動與追蹤（原生 JS，無框架、無外部套件）。沿用網站既有 GA4 授權與量測機制。 */
 export function initialize(root){
   'use strict';
   var listeners = [], observers = [], timers = [];
@@ -14,8 +15,14 @@ export function initialize(root){
   function later(handler, delay){ var timer = setTimeout(handler, delay); timers.push(timer); return timer; }
   var CTA = '/consult';
   var push = function(o){
-    if (!readConsentCookie(document.cookie)?.analytics) return;
-    try { (window.dataLayer = window.dataLayer || []).push(Object.assign({ page_type: 'pillar_25plus8' }, o)); } catch { /* Tracking must not interrupt navigation. */ }
+    if (!o || typeof o.event !== 'string' || !/^G-[A-Z0-9]+$/.test(GA4_MEASUREMENT_ID)) return;
+    var params = { send_to: GA4_MEASUREMENT_ID, page_type: 'pillar_25plus8' };
+    Object.keys(o).forEach(function(key){
+      if (key === 'event') return;
+      var value = o[key];
+      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') params[key] = value;
+    });
+    try { sendGoogleEvent('analytics', o.event, params); } catch { /* Tracking must not interrupt navigation. */ }
   };
   var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var hasIO = 'IntersectionObserver' in window;
@@ -26,7 +33,7 @@ export function initialize(root){
   $$('[role="tablist"]').forEach(function(list){
     var tabs = $$('[role="tab"]', list);
     function select(i, focus){
-      tabs.forEach(function(t, k){ var on = k === i; t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1; var p = document.getElementById(t.getAttribute('aria-controls')); if (p && p.getAttribute('role') === 'tabpanel') p.hidden = !on; else if (p && on) p.setAttribute('data-active', String(i)); });
+      tabs.forEach(function(t, k){ var onTab = k === i; t.setAttribute('aria-selected', onTab ? 'true' : 'false'); t.tabIndex = onTab ? 0 : -1; var p = document.getElementById(t.getAttribute('aria-controls')); if (p && p.getAttribute('role') === 'tabpanel') p.hidden = !onTab; else if (p && onTab) p.setAttribute('data-active', String(i)); });
       if (focus) tabs[i].focus();
     }
     tabs.forEach(function(t, i){ on(t, 'click', function(){ select(i); }); });
@@ -51,7 +58,7 @@ export function initialize(root){
     upd();
   });
 
-  // ── 錨點捲動（扣掉 Sticky Header 高度）＋語校卡短暫高亮 ──
+  // ── 錨點捲動（扣掉共用 Sticky Header 高度）＋語校卡短暫高亮 ──
   var flashT;
   function scrollToId(id, flash){
     var el = document.getElementById(id); if (!el) return;
@@ -85,7 +92,7 @@ export function initialize(root){
     ['top', 'start'].forEach(function(id){ var el = document.getElementById(id); if (el) rio.observe(el); });
   }
 
-  // ── Smart Sticky CTA（手機）：Hero／Webinar／免費諮詢／Final 任一 CTA 在畫面內就隱藏 ──
+  // ── Smart Sticky CTA（手機）：Hero／Webinar／免費諮詢／Final 任一 CTA、頁尾或 Cookie 通知在畫面內就隱藏 ──
   var sticky = $('[data-sticky]');
   if (sticky && hasIO) {
     var zones = {};
@@ -111,7 +118,7 @@ export function initialize(root){
     root.classList.add('l-js');
     var vio = observe(function(es){ es.forEach(function(en){ if (!en.isIntersecting) return; var el = en.target; el.setAttribute('data-in', '1'); vio.unobserve(el); if (el.style.transitionDelay) later(function(){ el.style.transitionDelay = ''; }, 800); }); }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
     var mark = function(sel, kind, stagger){ $$(sel).forEach(function(el){ if (el.hasAttribute('data-rv') || el.closest('#top') || (kind === 'img' && el.closest('.l-sch'))) return; el.setAttribute('data-rv', kind); if (stagger) { var i = [].indexOf.call(el.parentElement.children, el); if (i > 0) el.style.transitionDelay = Math.min(i, 3) * 90 + 'ms'; } vio.observe(el); }); };
-    mark('main section > div > header', 'up'); mark('main .l-sec figure', 'img'); mark('#budget .l-3 > article', 'up', true); mark('#schools .l-sch', 'up', true);
+    mark('main section > div > header', 'up'); mark('main .l-sec figure', 'img'); mark('#budget .l-3 > article', 'up', true); mark('#schools .l-sch', 'up', true); mark('#webinar .l-player', 'up');
     on(window, 'beforeprint', function(){ $$('[data-rv]').forEach(function(el){ el.setAttribute('data-in', '1'); }); });
   }
 
@@ -130,7 +137,7 @@ export function initialize(root){
     b.type = 'button'; b.className = 'l-play'; b.setAttribute('aria-label', '播放影片：' + V.title);
     b.style.cssText = 'font:inherit;position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;cursor:pointer;background:#0b3927;display:block;overflow:hidden;color:#fff';
     b.innerHTML = '<img alt="" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">' +
-      '<span class="l-play-btn" aria-hidden="true" style="position:absolute;left:50%;top:50%;translate:-50% -50%;width:clamp(64px,9vw,84px);height:clamp(64px,9vw,84px);box-sizing:border-box;padding-left:4px;border-radius:999px;background:#ffbe12;color:#0b3927;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 8px rgba(11,57,39,.35)"><span style="display:inline-block;width:34px;height:34px;background:currentcolor;-webkit-mask:url(/assets/ireland-25-plus-8/icons/play.svg) center/contain no-repeat;mask:url(/assets/ireland-25-plus-8/icons/play.svg) center/contain no-repeat"></span></span>' +
+      '<span class="l-play-btn" aria-hidden="true" style="position:absolute;left:50%;top:50%;translate:-50% -50%;width:clamp(64px,9vw,84px);height:clamp(64px,9vw,84px);box-sizing:border-box;padding-left:4px;border-radius:999px;background:#ffbe12;color:#0b3927;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 8px rgba(11,57,39,.35)"><span class="l-i l-i-hero" data-icon="play" aria-hidden="true"></span></span>' +
       '<span aria-hidden="true" style="position:absolute;left:0;bottom:0;display:flex;align-items:center;gap:8px;padding:9px 16px;background:#0b3927;font-size:14px;font-weight:800;line-height:1.4">精華影片</span>';
     b.querySelector('img').src = poster;
     player.appendChild(b);
@@ -170,20 +177,42 @@ export function initialize(root){
   var target = CTA ? new URL(CTA, location.href).href.split('#')[0] : '';
   on(document, 'click', function(e){
     var a = e.target.closest && e.target.closest('a[href]'); if (!a || !root.contains(a)) return;
+    var idEl = a.closest('[data-cta-id]'), cid = idEl && root.contains(idEl) ? idEl.getAttribute('data-cta-id') : undefined;
     if (a.hasAttribute('data-jump')) {
       var id = a.getAttribute('data-jump'), flash = a.getAttribute('data-flash') === '1';
       if (!document.getElementById(id)) return;
       e.preventDefault(); scrollToId(id, flash);
-      push({ event: flash ? 'click_25plus8_tier_school' : 'click_25plus8_journey_nav', cta_position: flash ? 'budget_tier' : 'journey_rail', target_section: id });
+      push({ event: flash ? 'click_25plus8_tier_school' : 'click_25plus8_journey_nav', cta_position: flash ? 'budget_tier' : 'journey_rail', cta_id: cid || (flash ? undefined : 'journey-' + id), target_section: id });
       return;
     }
-    if (a.hasAttribute('data-paid-consult')) { push({ event: 'click_25plus8_paid_consult', cta_position: 'consult_paid', link_url: a.href }); return; }
-    if (a.hasAttribute('data-school-detail')) { push({ event: 'click_25plus8_school_detail', cta_position: 'school_card_name', school_name: a.getAttribute('data-school-detail'), link_url: a.href }); return; }
-    if (!target || a.href.split('#')[0] !== target) return;
+    if (a.hasAttribute('data-paid-consult') || a.closest('[data-cta-zone="consult-paid"]')) {
+      push({ event: 'click_25plus8_paid_consult', cta_position: 'consult_paid', cta_id: cid, link_url: a.href });
+      return;
+    }
+    if (a.hasAttribute('data-school-detail')) {
+      push({ event: 'click_25plus8_school_detail', cta_position: 'school_card_name', cta_id: cid, school_name: a.getAttribute('data-school-detail'), link_url: a.href });
+      return;
+    }
+    var raw = a.getAttribute('href') || '';
+    if (raw.charAt(0) === '#') {
+      if (cid) push({ event: 'click_25plus8_internal_link', cta_id: cid, cta_position: (a.closest('section[id]') || {}).id || 'page', target_section: raw.slice(1) });
+      return;
+    }
+    if (!target || a.href.split('#')[0] !== target) {
+      if (cid) push({ event: 'click_25plus8_link', cta_id: cid, link_url: a.href });
+      return;
+    }
     var sec = a.closest('section[id]'), pos;
     if (a.closest('[data-sticky]')) pos = 'sticky'; else if (a.closest('[data-menu]')) pos = 'mobile_menu'; else if (a.closest('footer')) pos = 'footer_nav';
     else if (sec && sec.id === 'schools') pos = a.hasAttribute('data-school') ? 'school_card' : 'schools_other_cities'; else if (sec) pos = sec.id; else pos = 'header';
-    push({ event: pos === 'school_card' ? 'click_25plus8_school_card' : pos === 'webinar' ? 'full_replay_cta_click' : 'click_25plus8_cta_' + (names[pos] || pos), cta_position: pos, link_url: a.href, cta_text: (a.textContent || '').trim().slice(0, 60), school_name: a.getAttribute('data-school') || undefined });
+    var ctaId = cid || pos + '-assessment';
+    push({ event: pos === 'school_card' ? 'click_25plus8_school_card' : pos === 'webinar' ? 'full_replay_cta_click' : 'click_25plus8_cta_' + (names[pos] || pos), cta_position: pos, cta_id: ctaId, link_url: a.href, cta_text: (a.textContent || '').trim().slice(0, 60), school_name: a.getAttribute('data-school') || undefined });
+  }, true);
+
+  // ── 摺疊區塊（費用、比較表、語校特色、學弟妹故事）：展開／收起都記錄 ──
+  on(root, 'toggle', function(e){
+    var d = e.target; if (!d || !d.getAttribute || !d.getAttribute('data-fold')) return;
+    push({ event: d.open ? 'expand_25plus8_section' : 'collapse_25plus8_section', fold_id: d.getAttribute('data-fold'), target_section: (d.closest('section[id]') || {}).id });
   }, true);
 
   // Keep details open while closing so its content remains visible throughout the animation.

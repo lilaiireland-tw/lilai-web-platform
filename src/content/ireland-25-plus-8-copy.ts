@@ -97,14 +97,15 @@ export const ireland25Plus8Schools = [
   }
 ];
 
-type FaqItem = { question: string; answer: string; link?: { href: string; label: string } };
+type FaqItem = { question: string; answer: string; link?: { href: string; label: string; ctaId: string } };
 export const ireland25Plus8Faq: FaqItem[] = [
   {
     "question": "愛爾蘭 25+8 是什麼？",
     "answer": "愛爾蘭長期英文課程方案的通稱：報名至少 25 週的合格英文課程，符合規定後可獲准最長約 8 個月的學生居留，並在規定內兼職。它不是獨立的簽證類型。",
     "link": {
       "href": "#system",
-      "label": "看制度說明 →"
+      "label": "看制度說明",
+      "ctaId": "faq-1-link"
     }
   },
   {
@@ -124,7 +125,8 @@ export const ireland25Plus8Faq: FaqItem[] = [
     "answer": "符合 Stamp 2 條件可以兼職：一般每週最多 20 小時；6–9 月，以及 12 月 15 日至 1 月 15 日，每週最多 40 小時。",
     "link": {
       "href": "#system",
-      "label": "看工時規定 →"
+      "label": "看工時規定",
+      "ctaId": "faq-5-link"
     }
   },
   {
@@ -132,7 +134,8 @@ export const ireland25Plus8Faq: FaqItem[] = [
     "answer": "哩來把合作語校分成三個預算級距：€ 小資（€3,500 以下，含）、€€ 平衡（超過 €3,500～€5,000，含）、€€€ 輕奢（超過 €5,000）。級距是預算分類，不是品質評等。機票、住宿與生活費另計。",
     "link": {
       "href": "#budget",
-      "label": "看預算拆解 →"
+      "label": "看預算拆解",
+      "ctaId": "faq-6-link"
     }
   },
   {
@@ -148,15 +151,17 @@ export const ireland25Plus8Faq: FaqItem[] = [
     "answer": "WHV（打工度假）以度假為主，有年齡與名額限制；25+8 以學英文為主，打工依 Stamp 2 規定。",
     "link": {
       "href": "#fit",
-      "label": "看三種方式比較 →"
+      "label": "看三種方式比較",
+      "ctaId": "faq-9-link"
     }
   },
   {
     "question": "一對一諮詢需要付費嗎？透過哩來報名有什麼服務？",
-    "answer": "不一定。先填免費出發評估、看完說明會重播，就可以預約免費的一對一諮詢；想跳過重播直接討論，也可以選擇付費的一對一諮詢方案。哩來提供客製化選校、報名協助、行前說明會，以及依方案條件提供的開局大禮包。",
+    "answer": "不一定。先填免費出發評估、看完說明會重播，就可以預約免費的一對一諮詢；想跳過重播直接討論，也可以選擇付費快速諮詢。哩來提供客製化選校、報名協助、行前說明會，以及依方案條件提供的開局大禮包。",
     "link": {
       "href": "#consult",
-      "label": "看兩種諮詢方式 →"
+      "label": "看兩種諮詢方式",
+      "ctaId": "faq-10-link"
     }
   }
 ];
@@ -186,7 +191,7 @@ export const ireland25Plus8Schema = [
     "name": "愛爾蘭25+8完整攻略｜費用、打工規定與語校推薦",
     "url": "https://lilaiireland.com/ireland-25-plus-8",
     "inLanguage": "zh-Hant",
-    "dateModified": "2026-11-18",
+    "dateModified": "2026-12-19",
     "publisher": {
       "@type": "Organization",
       "name": "哩來愛爾蘭 Lilai Ireland",
