@@ -26,7 +26,7 @@ export function Ireland25Plus8Campaign() {
           <div className="l-split" style={{"display":"grid","gridTemplateColumns":"minmax(0px, 1fr) minmax(0px, 1fr)","gap":"56px","alignItems":"center","marginTop":"-16px"}}>
             <div style={{"display":"flex","flexDirection":"column","gap":"20px"}}>
               <p style={{"margin":"0px","fontSize":"12px","fontWeight":"900","letterSpacing":"0.09em","textTransform":"uppercase","color":"rgb(0, 82, 48)"}}>IRELAND WORK &amp; STUDY GUIDE</p>
-              <h1 style={{"margin":"0px","fontFamily":"\"Ireland25 Noto Serif TC\", \"Noto Serif TC\", serif","fontSize":"clamp(36px, 5vw, 60px)","fontWeight":"900","lineHeight":"1.16","letterSpacing":"-0.02em","color":"rgb(11, 57, 39)"}}>愛爾蘭 25+8 是什麼？</h1>
+              <h1 style={{"margin":"0px","fontFamily":"\"Ireland25 Noto Serif TC\", \"Noto Serif TC\", serif","fontSize":"clamp(36px, 5vw, 60px)","fontWeight":"900","lineHeight":"1.16","letterSpacing":"-0.02em","color":"rgb(11, 57, 39)"}}><span style={{"display":"inline-block"}}>愛爾蘭 25+8</span> <span style={{"display":"inline-block"}}>是什麼？</span></h1>
               <p style={{"margin":"0px","fontFamily":"\"Ireland25 Noto Serif TC\", \"Noto Serif TC\", serif","fontSize":"clamp(20px, 2.2vw, 26px)","fontWeight":"700","lineHeight":"1.45","color":"rgb(0, 82, 48)","textWrap":"balance"}}>25 週學英文，開啟不一樣的愛爾蘭生活。</p>
               <p style={{"margin":"0px","maxWidth":"560px","fontSize":"17px","lineHeight":"1.75","color":"rgb(63, 70, 63)","textWrap":"pretty"}}>讀滿 25 週合格英文課程，就有機會取得最長約 8 個月的學生居留，並在規定內打工。</p>
               <div data-cta-zone="hero" style={{"display":"flex","flexWrap":"wrap","gap":"12px 16px","alignItems":"center","marginTop":"4px"}}><div data-cta-id="hero-assessment" style={{"display":"contents"}}>
@@ -65,7 +65,7 @@ export function Ireland25Plus8Campaign() {
           <header style={{"display":"flex","flexDirection":"column","gap":"16px"}}>
             <p style={{"margin":"0px","fontSize":"12px","fontWeight":"900","letterSpacing":"0.09em","textTransform":"uppercase","color":"rgb(0, 82, 48)"}}>HOW 25+8 WORKS</p>
             <h2 style={{"margin":"0px","fontFamily":"\"Ireland25 Noto Serif TC\", \"Noto Serif TC\", serif","fontSize":"clamp(27px, 3.4vw, 42px)","fontWeight":"900","lineHeight":"1.3","letterSpacing":"-0.012em","color":"rgb(11, 57, 39)","textWrap":"balance"}}>25+8 到底是什麼？一次看懂愛爾蘭打工遊學制度。</h2>
-            <p style={{"margin":"0px","maxWidth":"680px","fontSize":"17px","lineHeight":"1.75","color":"rgb(63, 70, 63)","textWrap":"pretty"}}>25+8 不是簽證名稱，而是長期英文課程方案的通稱。點下面三個階段看細節。</p>
+            <p style={{"margin":"0px","maxWidth":"680px","fontSize":"17px","lineHeight":"1.75","color":"rgb(63, 70, 63)","textWrap":"pretty"}}>大家常說的 25+8，其實是「25 週英文課程＋最長約 8 個月學生居留」的簡稱。點選下方三個階段看細節。</p>
           </header>
           <div style={{"display":"flex","flexDirection":"column","gap":"0px"}}>
             <div role="tablist" aria-label="25+8 的三個階段" className="l-tl" style={{"display":"grid","gridTemplateColumns":"minmax(0px, 2.4fr) minmax(0px, 1fr) minmax(0px, 1.3fr)","gap":"6px"}}>
@@ -147,7 +147,7 @@ export function Ireland25Plus8Campaign() {
             <div style={{"display":"flex","gap":"var(--space-3)","padding":"14px 16px","background":"var(--surface-warm-soft)","border":"1px solid rgb(240, 214, 138)","borderRadius":"var(--radius-control)"}}>
               <span style={{"color":"rgb(107, 74, 0)","flex":"0 0 auto","marginTop":"2px"}}><span role="presentation" aria-hidden="true" data-lucide="info" style={{"display":"inline-block","width":"18px","height":"18px","flex":"0 0 auto","background":"currentcolor","maskImage":"url(\"/assets/ireland-25-plus-8/icons/info.svg\")","maskRepeat":"no-repeat","maskPosition":"center center","maskSize":"contain"}}></span></span>
               <div style={{"display":"flex","flexDirection":"column","gap":"4px"}}>
-                <p style={{"fontFamily":"var(--font-body)","fontSize":"var(--fs-body)","fontWeight":"var(--fw-bold)","color":"rgb(107, 74, 0)","margin":"0px"}}>級距是預算分類，不是品質等級，也不是即時報價</p>
+                <p style={{"fontFamily":"var(--font-body)","fontSize":"var(--fs-body)","fontWeight":"var(--fw-bold)","color":"rgb(107, 74, 0)","margin":"0px"}}>以上單純按價格區間分類，每個級距都是哩來篩選過的優質語校</p>
                 <div style={{"fontFamily":"var(--font-body)","fontSize":"var(--fs-small)","lineHeight":"1.7","color":"var(--text-body)"}}>比較成本含學費與報名、教材、保險、考試等必要費用，不含限時優惠與抵達後生活費。實際費用以學校當期方案與正式報價為準。</div>
               </div>
             </div>
@@ -213,7 +213,7 @@ export function Ireland25Plus8Campaign() {
               <p style={{"margin":"0px","fontSize":"12px","fontWeight":"900","letterSpacing":"0.09em","color":"rgb(0, 82, 48)"}}>財力證明</p>
               <p style={{"margin":"0px","fontFamily":"\"Ireland25 Noto Serif TC\", \"Noto Serif TC\", serif","fontSize":"44px","fontWeight":"900","lineHeight":"1","color":"rgb(11, 57, 39)"}}>€6,665</p>
               <p style={{"margin":"0px","fontSize":"15px","lineHeight":"1.7"}}>非簽證需求國籍、就讀 8 個月課程的學生，需具備可直接支配的資金。</p>
-              <p style={{"margin":"0px","background":"rgb(234, 244, 236)","borderRadius":"11px","padding":"12px 14px","fontSize":"15px","lineHeight":"1.65","fontWeight":"700","color":"rgb(11, 57, 39)"}}>這不是繳給政府的費用，而是你需要具備並能證明的生活資金，不用和學費、生活費重複相加。</p>
+              <p style={{"margin":"0px","background":"rgb(234, 244, 236)","borderRadius":"11px","padding":"12px 14px","fontSize":"15px","lineHeight":"1.65","fontWeight":"700","color":"rgb(11, 57, 39)"}}>這筆錢留在你自己的帳戶裡當生活費使用，無須繳給政府，也不用和日常開銷重複計算。</p>
               <p style={{"margin":"0px","fontSize":"13px","lineHeight":"1.6","color":"rgb(95, 103, 95)"}}>資料整理日期：2026-11-16｜<a href="https://www.irishimmigration.ie/coming-to-study-in-ireland/what-are-my-study-options/a-fee-paying-private-primary-or-secondary-school/information-on-student-finances/" target="_blank" rel="noopener noreferrer">官方財力規定</a></p>
             </aside>
           </div>
