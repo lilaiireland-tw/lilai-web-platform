@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
         await page.goto('http://127.0.0.1:3120/ireland-25-plus-8');
         await page.locator('#hv-player button').waitFor();
         const items = page.locator('#faq details');
-        assert.deepEqual(await items.evaluateAll(items => items.map(item => item.open)), [true, true, false, false, false, false, false, false, false, false]);
+        assert.deepEqual(await items.evaluateAll(items => items.map(item => item.open)), [false, false, false, false, false, false, false, false, false, false]);
         const item = items.nth(2), summary = item.locator('summary');
         const closedHeight = await item.evaluate(el => el.getBoundingClientRect().height);
         await summary.focus();

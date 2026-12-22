@@ -278,7 +278,7 @@ test("standalone entry mounts once after body and never on native Next/Signup", 
   }).outputText;
   const mountEntry = runInNewContext(`(function(exports, module, require, document, window) { ${code}\n })`, {} ) as Function;
   for (const native of [false, true]) {
-    let roots = 0, captures = 0;
+    let roots = 0, captures = 0, ctaTracks = 0;
     const ids = new Set(native ? ["lilai-google-consent-default"] : []);
     const document = { body: { append: (node: { id: string }) => ids.add(node.id) }, getElementById: (id: string) => ids.has(id), createElement: () => ({ id: "" }) };
     const context = { exports: {}, document, window: { location: { origin } }, require(name: string) {
@@ -286,12 +286,13 @@ test("standalone entry mounts once after body and never on native Next/Signup", 
       if (name === "react/jsx-runtime") return { jsx() {} };
       if (name.endsWith("CookieConsent")) return { CookieConsent() {} };
       if (name.endsWith("/attribution")) return { startAttributionCapture: () => captures++ };
+      if (name.endsWith("/blog-assessment-cta")) return { startBlogAssessmentCtaTracking: () => ctaTracks++ };
       if (name.endsWith("attribution-schema")) return { APPROVED_ATTRIBUTION_POLICY: { enabled: true } };
       if (name.endsWith("tokens.css") || name.endsWith("fonts.css")) return {};
       throw new Error("unexpected dependency " + name);
     } };
     mountEntry({}, { exports: {} }, context.require, document, context.window);
     mountEntry({}, { exports: {} }, context.require, document, context.window);
-    assert.equal(roots, native ? 0 : 1); assert.equal(captures, native ? 0 : 1);
+    assert.equal(roots, native ? 0 : 1); assert.equal(captures, native ? 0 : 1); assert.equal(ctaTracks, native ? 0 : 1);
   }
 });
