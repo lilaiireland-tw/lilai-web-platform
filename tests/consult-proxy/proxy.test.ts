@@ -412,12 +412,13 @@ test("Meta CAPI PageView endpoint validates route ownership, origin, v3 consent,
   assert.equal((await handleMetaPageViewRequest(makeReq("x".repeat(2100)), cfg, neverSchedule, now)).status, 413);
   assert.equal((await handleMetaPageViewRequest(makeReq(), { ...cfg, enabled: false }, neverSchedule, now)).status, 204);
   assert.equal((await handleMetaPageViewRequest(makeReq(), { enabled: true }, neverSchedule, now)).status, 204);
-  for (const deniedHeaders of [
+  const deniedHeaderCases: Record<string, string>[] = [
     { "X-Meta-Assessment-Notice": "meta-assessment.notice.v2" },
     { Cookie: "lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=meta-assessment.notice.v2.v2.010" },
     { Cookie: "lilai_consent_v1=v2.100; lilai_google_consent=v3.100" },
     { Cookie: "" },
-  ]) {
+  ];
+  for (const deniedHeaders of deniedHeaderCases) {
     assert.equal((await handleMetaPageViewRequest(makeReq(validBody, deniedHeaders), cfg, neverSchedule, now)).status, 403);
   }
   for (const badBody of [
