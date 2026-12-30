@@ -1,4 +1,5 @@
 import { isConsultApiPath } from "../src/lib/consult/ack";
+import { isMetaPageViewPath } from "../src/lib/analytics/meta-pageview-path";
 
 export const PRODUCTION_HOSTNAME = "lilaiireland.com";
 export const PRODUCTION_ROUTER_SCRIPT = "lilai-web-platform-router";
@@ -45,7 +46,7 @@ export function productionRouteOwner(input: string | URL): ProductionRouteOwner 
 
   if (url.hostname !== PRODUCTION_HOSTNAME) return "wordpress";
   if (isSignupPath(url.pathname)) return "signup";
-  if (isConsultApiPath(url.pathname)) return "platform";
+  if (isConsultApiPath(url.pathname) || isMetaPageViewPath(url.pathname)) return "platform";
   // Reserve both campaign URLs even for WordPress query endpoints: drafts must never fall back.
   if (url.pathname === "/december-departure-2026" || url.pathname === "/december-departure-2026/" ||
       url.pathname === "/events/december-departure-2026" || url.pathname === "/events/december-departure-2026/") return "platform";

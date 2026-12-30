@@ -3,6 +3,7 @@ import { CONSENT_STORAGE_ERROR_EVENT, GOOGLE_CONSENT_COOKIE_NAME, GOOGLE_CONSENT
 import { APPROVED_ATTRIBUTION_POLICY } from "./attribution-schema";
 import { captureAttributionEntry, getAttributionTracker, syncAttributionEntryUrl } from "./attribution";
 import { attributionTag, CLICK_FIELDS, UTM_FIELDS } from "./attribution-history";
+import { safePublicPath } from "./public-page-path";
 
 export const GA4_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID ?? "";
 export const ADS_TAG_ID = "AW-17610996814";
@@ -30,16 +31,6 @@ export function googleUserData(contact?: GoogleContactData) {
   if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return {};
   const phone = contact?.phone?.replace(/[ ()-]/g, "");
   return { email, ...(phone && /^\+[1-9]\d{10,14}$/.test(phone) ? { phone_number: phone } : {}) };
-}
-
-function safePublicPath(pathname: string): string | null {
-  try {
-    const path = decodeURIComponent(pathname);
-    if (path.length > 1000 || !/^\/(?:[\p{L}\p{N}_.~-]+\/?)*$/u.test(path) ||
-        /(?:^|\/)(?:api|wp-json|wp-admin|wp-login(?:\.php)?|login|logout|sign-?in|sign-?up|register|account|my-account|cart|checkout|pay|payment|billing|order|unsubscribe|feedback|private|member|students|users|profile|password|reset|auth|token)(?:\/|$|[-.])/i.test(path) ||
-        /@|(?:^|\/)\+?\d{10,15}(?:\/|$)|\b[0-9a-f]{24,}\b/i.test(path)) return null;
-    return pathname;
-  } catch { return null; }
 }
 
 function safeDocumentReferrer(referrer: string, advertising = false): boolean {
@@ -126,16 +117,10 @@ function preparedGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogle
   return url;
 }
 
-function prepareGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>) {
-  captureAttributionEntry();
-  const url = preparedGoogleUrl(preferences);
-  if (url.href !== window.location.href) {
-    window.history.replaceState(window.history.state, "", url.href);
-    syncAttributionEntryUrl();
-  }
-}
-
-export function startGoogleMeasurement(productionDeployment: boolean) {
+export function startGoogleMeasurement(
+  productionDeployment: boolean,
+  urlRewriteState?: (originalHref: string, rewrittenHref: string) => unknown,
+) {
   if (!productionDeployment || !GOOGLE_CONSENT_RELEASE_ENABLED || !APPROVED_ATTRIBUTION_POLICY.enabled ||
       window.location.hostname !== "lilaiireland.com" || window.__lilaiGoogleSend) return () => {};
   const standalone = !!document.getElementById("lilai-shared-consent");
@@ -222,7 +207,14 @@ export function startGoogleMeasurement(productionDeployment: boolean) {
       previousConsent = consentKey;
     }
     if (!context || !preferences || (!allowed.analytics && !allowed.advertising) || failed) return;
-    prepareGoogleUrl(preferences);
+    captureAttributionEntry();
+    const url = preparedGoogleUrl(preferences);
+    const originalHref = window.location.href;
+    if (url.href !== originalHref) {
+      const state = urlRewriteState ? urlRewriteState(originalHref, url.href) : window.history.state;
+      window.history.replaceState(state, "", url.href);
+      syncAttributionEntryUrl();
+    }
     context = googlePageContext(window.location.href, document.referrer, document.title, preferences.advertising)!;
     setReferrerPolicy(preferences.advertising);
     referrerPolicy.content = "strict-origin-when-cross-origin";

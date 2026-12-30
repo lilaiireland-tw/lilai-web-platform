@@ -1,4 +1,4 @@
-import { META_ASSESSMENT_NOTICE_VERSION, metaAssessmentRequestAllowed } from "../analytics/meta-assessment";
+import { metaAssessmentRequestAllowed, readApprovedMetaNoticeVersion } from "../analytics/meta-assessment";
 import { fitAttributionPayload } from "../analytics/attribution-history";
 import { CONSULT_FEEDBACK_PATH, CONSULT_SUBMISSIONS_PATH, validConsultationAck, validFeedbackAck, type ConsultationAck } from "./ack";
 
@@ -7,9 +7,10 @@ export const RECEIPT_UNCONFIRMED = "尚未確認是否成功接收，系統不�
 export function requestConsultation(payload: { submissionId: string }): Promise<ConsultationAck>;
 export function requestConsultation(payload: { submissionId: string }, feedback: true): Promise<null>;
 export async function requestConsultation(payload: { submissionId: string }, feedback = false) {
+  const metaNotice = !feedback && metaAssessmentRequestAllowed() ? readApprovedMetaNoticeVersion(document.cookie) : null;
   const response = await fetch(feedback ? CONSULT_FEEDBACK_PATH : CONSULT_SUBMISSIONS_PATH, {
     method: "POST", headers: { "Content-Type": "application/json", "X-Consult-Request": "1",
-      ...(!feedback && metaAssessmentRequestAllowed() ? { "X-Meta-Assessment-Notice": META_ASSESSMENT_NOTICE_VERSION } : {}) },
+      ...(metaNotice ? { "X-Meta-Assessment-Notice": metaNotice } : {}) },
     body: JSON.stringify(feedback ? payload : fitAttributionPayload(payload, 31744)), signal: AbortSignal.timeout(20_000),
   });
   if (!response.ok) throw new Error("receipt_unconfirmed");

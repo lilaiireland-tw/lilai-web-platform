@@ -6,7 +6,7 @@ import { join } from "node:path";
 export const platformSecretNames = ["CONSULT_GAS_ENDPOINT", "CONSULT_GAS_CREDENTIAL", "CONSULT_UNSUBSCRIBE_SECRET"];
 
 function releaseSecretNames(env) {
-  return env.NEXT_PUBLIC_META_ASSESSMENT_RELEASE === "assessment.v1"
+  return ["assessment.v1", "pageview.v1"].includes(env.NEXT_PUBLIC_META_ASSESSMENT_RELEASE)
     ? [...platformSecretNames, "META_ASSESSMENT_ACCESS_TOKEN"] : platformSecretNames;
 }
 
