@@ -7,6 +7,7 @@ import * as consent from "../../src/lib/analytics/consent";
 import * as googleConsent from "../../src/lib/analytics/google-consent";
 import * as schema from "../../src/lib/analytics/attribution-schema";
 import * as ack from "../../src/lib/consult/ack";
+import * as metaPageViewPath from "../../src/lib/analytics/meta-pageview-path";
 
 const origin = "https://lilaiireland.com";
 const taggedArticle = origin + "/wordpress-article/?utm_source=facebook&utm_medium=paid_social&utm_campaign=123&utm_content=456&utm_term=789&gclid=synthetic";
@@ -49,7 +50,12 @@ function sharedBrowser(bits = "", metaRelease = "disabled") {
     const identifiers = {} as typeof import("../../src/lib/analytics/meta-identifiers");
     const attribution = {} as typeof import("../../src/lib/analytics/attribution");
     const measurement = {} as typeof import("../../src/lib/analytics/google-measurement");
-    const context = { document, window, URL, crypto, console, Date: class extends Date { static now() { return time; } },
+    const metaPageViewRequests: Array<{ url: string; init: any }> = [];
+    const mockFetch = async (input: string, init: any) => {
+      metaPageViewRequests.push({ url: input, init });
+      return { ok: true, status: 202 };
+    };
+    const context = { document, window, URL, crypto, console, fetch: mockFetch, Date: class extends Date { static now() { return time; } },
       process: { env: { NEXT_PUBLIC_GA4_MEASUREMENT_ID: "G-06M3GS0WS0", NEXT_PUBLIC_META_ASSESSMENT_RELEASE: metaRelease } },
       require(name: string) {
         if (name === "./consent") return consent;
@@ -60,6 +66,7 @@ function sharedBrowser(bits = "", metaRelease = "disabled") {
         if (name === "./google-measurement") return measurement;
         if (name === "./meta-assessment") return meta;
         if (name === "./meta-pageview") return metaPageView;
+        if (name === "./meta-pageview-path") return metaPageViewPath;
         if (name === "./meta-identifiers") return identifiers;
         if (name === "../consult/ack") return ack;
         if (name === "../deployment") return { PUBLIC_SITE_URL: origin };
@@ -70,18 +77,23 @@ function sharedBrowser(bits = "", metaRelease = "disabled") {
     runInNewContext(compile("src/lib/analytics/attribution.ts"), { ...context, exports: attribution });
     runInNewContext(compile("src/lib/analytics/google-measurement.ts"), { ...context, exports: measurement });
     runInNewContext(compile("src/lib/analytics/meta-pageview.ts"), { ...context, exports: metaPageView });
-    const metaPageViewEvents: unknown[] = [];
     attribution.startAttributionCapture();
     if (metaRelease !== "disabled") meta.startMetaAssessmentConsent();
     measurement.startGoogleMeasurement(true);
-    if (metaRelease !== "disabled") metaPageView.startMetaPageViewMeasurement(true, event => metaPageViewEvents.push(event));
+    if (metaRelease !== "disabled") metaPageView.startMetaPageViewMeasurement(true);
     const dispatch = (name: string, event?: any) => listeners.get(name)?.forEach(listener => listener(event));
     const sync = () => dispatch(consent.CONSENT_CHANGE_EVENT);
     const commands = (): unknown[][] => window.dataLayer.filter((item: any) => typeof item[0] === "string").map((item: IArguments) => Array.from(item));
     return { document, window, elements, sync, dispatch, commands, attribution, meta, metaPageView,
       navigate(nextHref: string) { url = new URL(nextHref); dispatch(measurement.GOOGLE_CONTEXT_CHANGE_EVENT); },
       pageViews: () => commands().filter((command: any[]) => command[0] === "event" && command[1] === "page_view"),
-      metaPageViews: () => JSON.parse(JSON.stringify(metaPageViewEvents)),
+      metaPageViews: () => JSON.parse(JSON.stringify(metaPageViewRequests.map(req => ({
+        url: req.url,
+        method: req.init.method,
+        credentials: req.init.credentials,
+        headers: req.init.headers,
+        body: JSON.parse(req.init.body),
+      })))),
       tags: () => elements.filter(element => element.id === "lilai-google-gtag"),
       metaTags: () => elements.filter(element => element.id === "lilai-meta-pixel" || String(element.src ?? "").includes("connect.facebook.net")),
       grant(bits: string, withMetaNotice = false) {
@@ -314,8 +326,8 @@ test("standalone entry mounts once after body and never on native Next/Signup", 
   }
 });
 
-test("shared Meta PageView gate honors v3 consent, single-owner SPA dedup, safe context without main-document SDK/CSP, and fail-closed errors", () => {
-  // Disabled and assessment.v1 never emit Meta PageView or load main-document SDK.
+test("shared Meta CAPI PageView client honors v3 consent, single-owner SPA dedup, minimal same-origin POST without main-document SDK/CSP, and fail-closed errors", () => {
+  // Disabled and assessment.v1 never dispatch Meta PageView or load main-document SDK.
   for (const release of ["disabled", "assessment.v1"]) {
     const shared = sharedBrowser("111", release);
     shared.cookies.set("lilai_meta_assessment", "meta-assessment.notice.v2.v2.111");
@@ -324,7 +336,7 @@ test("shared Meta PageView gate honors v3 consent, single-owner SPA dedup, safe 
     assert.equal(page.metaPageViews().length, 0);
   }
 
-  // Unconsented, analytics-only, and stale v2 browsing never emit Meta PageView.
+  // Unconsented, analytics-only, and stale v2 browsing never dispatch Meta PageView.
   const denied = sharedBrowser("", "pageview.v1");
   const deniedWp = denied.page(metaAdArticle);
   assert.equal(deniedWp.metaTags().length, 0);
@@ -335,7 +347,7 @@ test("shared Meta PageView gate honors v3 consent, single-owner SPA dedup, safe 
   deniedWp.grant("110", false);
   assert.equal(deniedWp.metaPageViews().length, 0);
 
-  // First v3 consent on a tagged WordPress arrival emits one sanitized context (no backfill),
+  // First v3 consent on a tagged WordPress arrival dispatches one same-origin POST (no backfill),
   // strips fbclid, sets _fbp/_fbc, keeps main-document SDK & global Meta CSP uninjected, and deduplicates same-page syncs.
   const shared = sharedBrowser("", "pageview.v1");
   const priorUnconsented = shared.page(origin + "/ireland-25-plus-8", true);
@@ -343,16 +355,24 @@ test("shared Meta PageView gate honors v3 consent, single-owner SPA dedup, safe 
   const wp = shared.page(metaAdArticle);
   assert.equal(wp.metaPageViews().length, 0);
   wp.grant("110", true);
-  assert.equal(wp.metaPageView.META_PAGEVIEW_TRANSPORT_APPROVED, false);
-  assert.equal(wp.metaTags().length, 0, "Main-document fbevents.js must remain uninjected pending owner decision");
+  assert.equal(wp.metaTags().length, 0, "Site-wide fbevents.js must never be loaded under Option C");
   assert(!wp.elements.some(element => element.id === "lilai-meta-withdrawal-csp"));
-  assert.deepEqual(wp.metaPageViews(), [{
-    event: "PageView",
-    dataset: "1479187930273929",
-    pageLocation: origin + "/wordpress-article/?utm_source=ig&utm_medium=paid_social&utm_campaign=120210123456789&utm_content=120230987654321&utm_term=120220123456789",
-    pageReferrer: "",
-    pageTitle: "Synthetic public article",
-  }]);
+  const wpDispatches = wp.metaPageViews();
+  assert.equal(wpDispatches.length, 1);
+  assert.equal(wpDispatches[0].url, "/api/meta/pageview");
+  assert.equal(wpDispatches[0].method, "POST");
+  assert.equal(wpDispatches[0].credentials, "same-origin");
+  assert.deepEqual(wpDispatches[0].headers, {
+    "Content-Type": "application/json",
+    "X-Meta-PageView-Request": "1",
+    "X-Meta-Assessment-Notice": "meta-assessment.notice.v3",
+  });
+  assert.equal(ack.isSubmissionId(wpDispatches[0].body.eventId), true);
+  assert.deepEqual(Object.keys(wpDispatches[0].body).sort(), ["eventId", "pageLocation"]);
+  assert.equal(
+    wpDispatches[0].body.pageLocation,
+    origin + "/wordpress-article/?utm_source=ig&utm_medium=paid_social&utm_campaign=120210123456789&utm_content=120230987654321&utm_term=120220123456789",
+  );
   assert(!wp.window.location.href.includes("fbclid"));
   assert(shared.cookies.has("_fbp"));
   assert(shared.cookies.has("_fbc"));
@@ -360,27 +380,23 @@ test("shared Meta PageView gate honors v3 consent, single-owner SPA dedup, safe 
   wp.metaPageView.startMetaPageViewMeasurement(true); // Duplicate mount guard.
   assert.equal(wp.metaPageViews().length, 1);
 
-  // Native Next.js SPA navigation across public routes binds each route's sanitized context and deduplicates #hash.
+  // Native Next.js SPA navigation across public routes dispatches a fresh UUID per route and deduplicates #hash.
   const next = shared.page(origin + "/consult?utm_source=ig&unknown=1#secret", true, wp.window.location.href);
-  assert.deepEqual(next.metaPageViews(), [{
-    event: "PageView",
-    dataset: "1479187930273929",
-    pageLocation: origin + "/consult?utm_source=ig",
-    pageReferrer: wp.window.location.href,
-    pageTitle: "Synthetic public article",
-  }]);
   next.navigate(origin + "/ireland-25-plus-8");
   next.navigate(origin + "/ireland-25-plus-8#budget"); // Same canonical page -> no duplicate.
   next.navigate(origin + "/language-school-signup/?intent=consultation");
   next.navigate(origin + "/language-school-signup/?intent=direct_application");
-  assert.deepEqual(next.metaPageViews().map((item: { pageLocation: string }) => item.pageLocation), [
+  const nextDispatches = next.metaPageViews();
+  assert.deepEqual(nextDispatches.map((item: { body: { pageLocation: string } }) => item.body.pageLocation), [
     origin + "/consult?utm_source=ig",
     origin + "/ireland-25-plus-8",
     origin + "/language-school-signup/?intent=consultation",
     origin + "/language-school-signup/?intent=direct_application",
   ]);
+  assert.equal(new Set(nextDispatches.map((item: { body: { eventId: string } }) => item.body.eventId)).size, 4);
+
   // Sensitive/token URLs fail closed intact (never rewritten to exclude them).
-  assert.equal(next.metaPageView.resolveMetaPageViewContext(origin + "/consult?token=secret", "", "Consult", false, consent.parseConsent("v2.110")!), null);
+  assert.equal(next.metaPageView.resolveMetaPageViewUrl(origin + "/consult?token=secret", "", "Consult", false, consent.parseConsent("v2.110")!), null);
   const tokenWp = shared.page(origin + "/wordpress-article/?token=secret");
   assert.equal(tokenWp.window.location.href, origin + "/wordpress-article/?token=secret");
   assert.equal(tokenWp.metaPageViews().length, 0);
@@ -404,7 +420,7 @@ test("shared Meta PageView gate honors v3 consent, single-owner SPA dedup, safe 
   next.navigate(origin + "/events");
   assert.equal(next.metaPageViews().length, 4);
 
-  // Identifier storage failure fails closed immediately (no PageView emitted and Meta suspended).
+  // Identifier storage failure fails closed immediately (no PageView dispatched and Meta suspended).
   const broken = sharedBrowser("110", "pageview.v1");
   broken.cookies.set("lilai_meta_assessment", "meta-assessment.notice.v3.v2.110");
   const failingPage = broken.page(origin + "/ireland-25-plus-8", true);

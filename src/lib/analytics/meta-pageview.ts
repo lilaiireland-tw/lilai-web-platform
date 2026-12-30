@@ -5,47 +5,26 @@ import { GOOGLE_CONTEXT_CHANGE_EVENT, googlePageContext, preparedGoogleUrl, safe
 import {
   META_ASSESSMENT_DATASET,
   META_PAGEVIEW_EVENT,
+  META_PAGEVIEW_NOTICE_VERSION,
   META_PAGEVIEW_RELEASE,
   metaAssessmentRequestAllowed,
   readMetaPageViewConsent,
   suspendMetaAssessmentMeasurement,
 } from "./meta-assessment";
 import { captureMetaLanding, forgetMetaLanding, syncMetaIdentifiers } from "./meta-identifiers";
+import { META_PAGEVIEW_PATH, hasSensitiveQueryParam } from "./meta-pageview-path";
 
-export interface MetaPageViewContext {
-  readonly event: typeof META_PAGEVIEW_EVENT;
-  readonly dataset: typeof META_ASSESSMENT_DATASET;
+export interface MetaPageViewPayload {
+  readonly eventId: string;
   readonly pageLocation: string;
-  readonly pageReferrer: string;
-  readonly pageTitle: string;
 }
 
-export type MetaPageViewTransport = (context: MetaPageViewContext) => void;
-
-// Main-document fbevents.js is NOT enabled here: loading third-party SDK JS in the
-// top-level document would expose form DOM / window.dataLayer, collide with Google's
-// withdrawal CSP, and allow vendor cookie writes. Keep transport blocked until Alex
-// explicitly approves an architecture option in Issue #139 / PR #140.
-export const META_PAGEVIEW_TRANSPORT_APPROVED = false;
+export type MetaPageViewTransport = (payload: MetaPageViewPayload) => void;
 
 declare global {
   interface Window {
     fbq?: unknown;
     __lilaiMetaPageViewStarted?: boolean;
-  }
-}
-
-const SENSITIVE_QUERY_KEY = /(?:^|[_-])(?:token|password|passwd|secret|auth|key|code|session|jwt|sig|signature|email|phone)(?:$|[_-])/i;
-
-function hasSensitiveQueryParam(href: string): boolean {
-  try {
-    const url = new URL(href);
-    for (const key of url.searchParams.keys()) {
-      if (SENSITIVE_QUERY_KEY.test(key)) return true;
-    }
-    return false;
-  } catch {
-    return true;
   }
 }
 
@@ -58,13 +37,13 @@ function currentRouteKey(): string {
   }
 }
 
-export function resolveMetaPageViewContext(
+export function resolveMetaPageViewUrl(
   href: string,
   referrer: string,
   title: string,
   standalone: boolean,
   preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>,
-): MetaPageViewContext | null {
+): string | null {
   // Never rewrite potentially functional token/sensitive URLs to exclude them; fail closed intact.
   if (hasSensitiveQueryParam(href) || !safeDocumentReferrer(referrer, true)) return null;
   const base = googlePageContext(href, referrer, title, true);
@@ -82,16 +61,35 @@ export function resolveMetaPageViewContext(
     return null;
   }
 
-  return Object.freeze({
-    event: META_PAGEVIEW_EVENT,
-    dataset: META_ASSESSMENT_DATASET,
-    pageLocation: base.page_location,
-    pageReferrer: base.page_referrer,
-    pageTitle: base.page_title,
-  });
+  return base.page_location;
 }
 
-export function startMetaPageViewMeasurement(productionDeployment: boolean, transport?: MetaPageViewTransport) {
+// Option C: send only minimal sanitized pageLocation + independent UUID to our same-origin
+// Platform endpoint for Server-Side CAPI PageView. Never load site-wide fbevents.js,
+// never stack global CSP, never retry automatically, and never disrupt page/form flows.
+function sendMetaPageViewBeacon(payload: MetaPageViewPayload) {
+  try {
+    if (typeof fetch !== "function") return;
+    void fetch(META_PAGEVIEW_PATH, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      keepalive: true,
+      headers: {
+        "Content-Type": "application/json",
+        "X-Meta-PageView-Request": "1",
+        "X-Meta-Assessment-Notice": META_PAGEVIEW_NOTICE_VERSION,
+      },
+      body: JSON.stringify(payload),
+    }).catch(() => {
+      // Optional measurement failure must never interrupt browsing or forms.
+    });
+  } catch {
+    // Ignore synchronous transport failures cleanly.
+  }
+}
+
+export function startMetaPageViewMeasurement(productionDeployment: boolean, transport: MetaPageViewTransport = sendMetaPageViewBeacon) {
   if (!productionDeployment || !META_PAGEVIEW_RELEASE || !APPROVED_ATTRIBUTION_POLICY.enabled ||
       window.location.hostname !== "lilaiireland.com" || window.__lilaiMetaPageViewStarted) return () => {};
   const standalone = !!document.getElementById("lilai-shared-consent");
@@ -135,9 +133,9 @@ export function startMetaPageViewMeasurement(productionDeployment: boolean, tran
       return;
     }
 
-    const context = resolveMetaPageViewContext(window.location.href, document.referrer, document.title, standalone, preferences);
+    const pageLocation = resolveMetaPageViewUrl(window.location.href, document.referrer, document.title, standalone, preferences);
     const routeKey = currentRouteKey();
-    if (!context) {
+    if (!pageLocation) {
       if (routeKey && routeKey !== previousRoute) {
         previousPage = "";
         previousRoute = routeKey;
@@ -146,18 +144,16 @@ export function startMetaPageViewMeasurement(productionDeployment: boolean, tran
     }
 
     if (event?.type === "pageshow" && (event as PageTransitionEvent).persisted) previousPage = "";
+    if (previousPage === pageLocation) return;
 
-    const pageKey = context.pageLocation;
-    if (previousPage === pageKey) return;
+    let eventId: string;
+    try { eventId = crypto.randomUUID(); }
+    catch { return; }
 
-    previousPage = pageKey;
+    previousPage = pageLocation;
     previousRoute = routeKey;
-
-    if (!transport && !META_PAGEVIEW_TRANSPORT_APPROVED) return;
-    if (transport) {
-      dispatched = true;
-      transport(context);
-    }
+    dispatched = true;
+    transport(Object.freeze({ eventId, pageLocation }));
   };
 
   sync();
@@ -174,3 +170,5 @@ export function startMetaPageViewMeasurement(productionDeployment: boolean, tran
   // remounts must not create a second owner.
   return () => {};
 }
+
+export { META_ASSESSMENT_DATASET, META_PAGEVIEW_EVENT };

@@ -17,6 +17,8 @@ import { routeProductionRequest } from "../../cloudflare/production-router";
 import { runConsultationSubmission } from "../../src/lib/consult/submission";
 import { requestConsultation } from "../../src/lib/consult/request";
 import { prepareMetaAssessment, sendMetaAssessment } from "../../src/lib/analytics/meta-assessment-server";
+import { handleMetaPageViewRequest, sendMetaPageView, type MetaPageViewCapiEvent } from "../../src/lib/analytics/meta-pageview-server";
+import { META_PAGEVIEW_PATH } from "../../src/lib/analytics/meta-pageview-path";
 
 process.env.CONSULT_GAS_CREDENTIAL = "controlled-test-credential-only-32-bytes";
 
@@ -337,4 +339,102 @@ test("Pixel release, same ID dedup, slash paths, withdrawal and failed storage g
     exports.trackMetaAssessmentPixel(jobId);
     assert.equal(frames.length, 1);
   }
+});
+
+test("Meta CAPI PageView endpoint validates route ownership, origin, v3 consent, safe public URL, IP/fbp/fbc and sends minimal official payload", async () => {
+  assert.equal(productionRouteOwner(META_PAGEVIEW_PATH), "platform");
+  for (const other of [`${META_PAGEVIEW_PATH}/`, `${META_PAGEVIEW_PATH}/child`, "/api/meta", "/api/meta/other"]) {
+    assert.equal(productionRouteOwner(other), "wordpress", other);
+  }
+
+  const now = 1_767_091_200_000;
+  const fbp = `fb.1.${now - 10_000}.123456789`;
+  const fbc = `fb.1.${now - 10_000}.synthetic_click`;
+  const v3Cookie = `lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=meta-assessment.notice.v3.v2.010; _fbp=${fbp}; _fbc=${fbc}`;
+  const validBody = { eventId: id, pageLocation: "https://lilaiireland.com/ireland-25-plus-8?utm_source=ig&utm_medium=paid_social" };
+  const makeReq = (body: unknown = validBody, headers: Record<string, string> = {}, method = "POST", url = `https://lilaiireland.com${META_PAGEVIEW_PATH}`) =>
+    new Request(url, {
+      method,
+      headers: {
+        Origin: "https://lilaiireland.com",
+        "Sec-Fetch-Site": "same-origin",
+        "Content-Type": "application/json",
+        "X-Meta-PageView-Request": "1",
+        "X-Meta-Assessment-Notice": "meta-assessment.notice.v3",
+        "User-Agent": "Synthetic browser",
+        "CF-Connecting-IP": "203.0.113.10",
+        Cookie: v3Cookie,
+        ...headers,
+      },
+      ...(method === "POST" ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {}),
+    });
+
+  const cfg = { enabled: true, accessToken: "synthetic-token" };
+  const scheduled: MetaPageViewCapiEvent[] = [];
+  const res = await handleMetaPageViewRequest(makeReq(), cfg, event => scheduled.push(event), now);
+  assert.equal(res.status, 202);
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  assert.equal(scheduled.length, 1);
+  assert.deepEqual(scheduled[0], {
+    data: [{
+      event_name: "PageView",
+      event_id: id,
+      event_time: Math.floor(now / 1000),
+      action_source: "website",
+      event_source_url: validBody.pageLocation,
+      user_data: {
+        client_user_agent: "Synthetic browser",
+        client_ip_address: "203.0.113.10",
+        fbp,
+        fbc,
+      },
+    }],
+  });
+
+  let delivered = 0;
+  await sendMetaPageView(scheduled[0], "synthetic-token", async (url, init) => {
+    assert.equal(url, "https://graph.facebook.com/v25.0/1479187930273929/events");
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer synthetic-token");
+    assert.deepEqual(JSON.parse(String(init?.body)), scheduled[0]);
+    delivered++;
+    return Response.json({ events_received: 1 });
+  });
+  assert.equal(delivered, 1);
+
+  // Reject wrong method, cross-origin, missing headers, oversized body, invalid/private/unsanitized URLs, extra keys, stale v2/denied consent, disabled/missing token, and untrusted worker IP.
+  let blockedCalls = 0;
+  const neverSchedule = () => { blockedCalls++; };
+  assert.equal((await handleMetaPageViewRequest(makeReq(validBody, {}, "GET"), cfg, neverSchedule, now)).status, 405);
+  assert.equal((await handleMetaPageViewRequest(makeReq(validBody, { Origin: "https://evil.test" }), cfg, neverSchedule, now)).status, 403);
+  assert.equal((await handleMetaPageViewRequest(makeReq(validBody, { "Sec-Fetch-Site": "cross-site" }), cfg, neverSchedule, now)).status, 403);
+  assert.equal((await handleMetaPageViewRequest(makeReq(validBody, { "X-Meta-PageView-Request": "" }), cfg, neverSchedule, now)).status, 415);
+  assert.equal((await handleMetaPageViewRequest(makeReq(validBody, { "Content-Type": "text/plain" }), cfg, neverSchedule, now)).status, 415);
+  assert.equal((await handleMetaPageViewRequest(makeReq("x".repeat(2100)), cfg, neverSchedule, now)).status, 413);
+  assert.equal((await handleMetaPageViewRequest(makeReq(), { ...cfg, enabled: false }, neverSchedule, now)).status, 204);
+  assert.equal((await handleMetaPageViewRequest(makeReq(), { enabled: true }, neverSchedule, now)).status, 204);
+  for (const deniedHeaders of [
+    { "X-Meta-Assessment-Notice": "meta-assessment.notice.v2" },
+    { Cookie: "lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=meta-assessment.notice.v2.v2.010" },
+    { Cookie: "lilai_consent_v1=v2.100; lilai_google_consent=v3.100" },
+    { Cookie: "" },
+  ]) {
+    assert.equal((await handleMetaPageViewRequest(makeReq(validBody, deniedHeaders), cfg, neverSchedule, now)).status, 403);
+  }
+  for (const badBody of [
+    "{",
+    { ...validBody, email: "qa@example.test" },
+    { eventId: "not-a-uuid", pageLocation: validBody.pageLocation },
+    { eventId: id, pageLocation: "https://evil.test/ireland-25-plus-8" },
+    { eventId: id, pageLocation: "https://lilaiireland.com/wp-admin/" },
+    { eventId: id, pageLocation: "https://lilaiireland.com/checkout/" },
+    { eventId: id, pageLocation: "https://lilaiireland.com/consult?token=secret" },
+    { eventId: id, pageLocation: "https://lilaiireland.com/ireland-25-plus-8?fbclid=raw" },
+    { eventId: id, pageLocation: "https://lilaiireland.com/ireland-25-plus-8?unknown=1" },
+    { eventId: id, pageLocation: "https://lilaiireland.com/ireland-25-plus-8#secret" },
+  ]) {
+    assert.equal((await handleMetaPageViewRequest(makeReq(badBody), cfg, neverSchedule, now)).status, 400);
+  }
+  assert.equal((await handleMetaPageViewRequest(makeReq(validBody, { "CF-Worker": "1" }), cfg, neverSchedule, now)).status, 204);
+  assert.equal((await handleMetaPageViewRequest(makeReq(validBody, { "CF-Connecting-IP": "" }), cfg, neverSchedule, now)).status, 204);
+  assert.equal(blockedCalls, 0);
 });

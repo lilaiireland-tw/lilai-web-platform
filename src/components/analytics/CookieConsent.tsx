@@ -138,7 +138,7 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
           另經個人化授權，可進行受眾、跨裝置分析、個人化廣告及再行銷。
           廣告量測包括 Google Ads、Meta Pixel 與 Meta Conversions API，用於轉換配對及廣告成效優化。
           {META_PAGEVIEW_RELEASE ? (
-            <>Meta 會在可量測的公開頁面（含官網、活動頁、WordPress 公開頁面與文章、免費評估及語校報名公開頁）接收標準 PageView 頁面瀏覽事件與清理後的安全公開網址／來源，並在免費評估首次成功收件時接收完成事件、去重 Event ID、事件時間、固定來源頁面及 User-Agent；經你確認本版告知並同意廣告量測後，我們也會使用或向 Meta 提供訪客 IP 位址及有效的瀏覽器識別碼（fbp）、廣告點擊識別碼（fbc），用於廣告歸因、轉換配對及成效優化。本站會讀取或建立第一方識別碼，最長保存 90 天，一般瀏覽不延長期限；新的真實廣告點擊可更新 fbc。識別碼可在本站 WordPress、評估及語校報名頁間沿用；拒絕或撤回後停止蒐集、儲存及傳輸並清除本站管理的 Meta 識別碼。</>
+            <>Meta 會在可量測的公開頁面（含官網、活動頁、WordPress 公開頁面與文章、免費評估及語校報名公開頁）經由本站伺服器端 Conversions API 接收標準 PageView 頁面瀏覽事件、獨立事件 ID、事件時間與清理後的安全公開網址，並在免費評估首次成功收件時接收完成事件、去重 Event ID、事件時間、固定來源頁面及 User-Agent；經你確認本版告知並同意廣告量測後，我們也會主動向 Meta 提供訪客 IP 位址及有效的瀏覽器識別碼（fbp）、廣告點擊識別碼（fbc），用於廣告歸因、轉換配對及成效優化。本站會讀取或建立第一方識別碼，最長保存 90 天，一般瀏覽不延長期限；新的真實廣告點擊可更新 fbc。識別碼可在本站 WordPress、評估及語校報名頁間沿用；拒絕或撤回後停止蒐集、儲存及傳輸並清除本站管理的 Meta 識別碼。</>
           ) : (
             <>
               Meta 僅在免費評估首次成功收件時接收完成事件、去重 Event ID、事件時間、固定來源頁面及 User-Agent；
@@ -161,7 +161,7 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
             </label>
             <label>
               <input type="checkbox" checked={preferences.advertising} onChange={event => setPreferences(current => ({ ...current, advertising: event.target.checked, personalization: event.target.checked ? current.personalization : false }))} />
-              <span>廣告量測：使用 Google Ads、Meta Pixel 及 Meta Conversions API 衡量轉換、進行轉換配對及廣告成效優化。Google 使用公開頁面、來源、瀏覽器與 Click ID（最長 90 天）衡量廣告；成功提交後，將你提供的 Email／合格電話透過 Google 官方 Enhanced Conversions／User-Provided Data 機制雜湊配對。若同時允許分析，也用於 Google Analytics 的轉換配對；不傳送問卷答案或完整 CRM。{META_PAGEVIEW_RELEASE ? "Meta 僅接收上述公開頁面瀏覽（PageView）、免費評估完成事件、第一方識別碼（fbp／fbc，最長 90 天）及技術資訊，不接收我們主動提供的聯絡資料或問卷答案。" : "Meta 僅接收上述完成事件及技術資訊，不接收我們主動提供的聯絡資料。"}</span>
+              <span>廣告量測：使用 Google Ads、Meta Pixel 及 Meta Conversions API 衡量轉換、進行轉換配對及廣告成效優化。Google 使用公開頁面、來源、瀏覽器與 Click ID（最長 90 天）衡量廣告；成功提交後，將你提供的 Email／合格電話透過 Google 官方 Enhanced Conversions／User-Provided Data 機制雜湊配對。若同時允許分析，也用於 Google Analytics 的轉換配對；不傳送問卷答案或完整 CRM。{META_PAGEVIEW_RELEASE ? "Meta 僅接收上述經伺服器端傳送之公開頁面瀏覽（PageView）、免費評估完成事件、第一方識別碼（fbp／fbc，最長 90 天）及技術資訊，不接收我們主動提供的聯絡資料或問卷答案。" : "Meta 僅接收上述完成事件及技術資訊，不接收我們主動提供的聯絡資料。"}</span>
             </label>
             <label>
               <input type="checkbox" checked={preferences.personalization} disabled={!preferences.advertising} onChange={event => setPreferences(current => ({ ...current, personalization: event.target.checked }))} />

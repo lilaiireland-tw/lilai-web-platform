@@ -38,7 +38,7 @@ async function main() {
   assert.ok(outputs.some(path => path.endsWith("attribution-entry.css")));
   assert.ok(Object.keys(result.metafile!.inputs).some(path => path.endsWith("analytics/attribution.ts")));
   assert.ok(Object.keys(result.metafile!.inputs).some(path => path.endsWith("analytics/CookieConsent.tsx")));
-  assert.ok(Object.keys(result.metafile!.inputs).every(path => !/meta-assessment-server|consult\/proxy|scripts\/gas\//.test(path)), "Server/GAS code must not enter the public bundle");
+  assert.ok(Object.keys(result.metafile!.inputs).every(path => !/meta-assessment-server|meta-pageview-server|consult\/proxy|scripts\/gas\//.test(path)), "Server/GAS code must not enter the public bundle");
   const files = outputs.map(path => ({ path, bytes: readFileSync(path).length, sha256: createHash("sha256").update(readFileSync(path)).digest("hex") }));
   writeFileSync(".next/attribution-entry/manifest.json", JSON.stringify({
     commit: process.env.GITHUB_SHA ?? execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
