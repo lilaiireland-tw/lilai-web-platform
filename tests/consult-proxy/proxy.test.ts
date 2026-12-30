@@ -351,7 +351,7 @@ test("Meta CAPI PageView endpoint validates route ownership, origin, v3 consent,
   const fbp = `fb.1.${now - 10_000}.123456789`;
   const fbc = `fb.1.${now - 10_000}.synthetic_click`;
   const v3Cookie = `lilai_consent_v1=v2.010; lilai_google_consent=v3.010; lilai_meta_assessment=meta-assessment.notice.v3.v2.010; _fbp=${fbp}; _fbc=${fbc}`;
-  const validBody = { eventId: id, pageLocation: "https://lilaiireland.com/ireland-25-plus-8?utm_source=ig&utm_medium=paid_social" };
+  const validBody = { eventId: id, pageLocation: "https://lilaiireland.com/ireland-25-plus-8?utm_source=ig&utm_medium=paid_social&utm_campaign=120210123456789" };
   const makeReq = (body: unknown = validBody, headers: Record<string, string> = {}, method = "POST", url = `https://lilaiireland.com${META_PAGEVIEW_PATH}`) =>
     new Request(url, {
       method,
@@ -400,6 +400,18 @@ test("Meta CAPI PageView endpoint validates route ownership, origin, v3 consent,
     return Response.json({ events_received: 1 });
   });
   assert.equal(delivered, 1);
+  for (const pageLocation of [
+    "https://lilaiireland.com/?page_id=123",
+    "https://lilaiireland.com/language-school-signup/?intent=direct_application",
+  ]) {
+    const accept = await handleMetaPageViewRequest(makeReq({ eventId: id, pageLocation }), cfg, event => {
+      assert.equal(event.data[0].event_source_url, pageLocation);
+    }, now);
+    assert.equal(accept.status, 202);
+  }
+  const scheduleFailed = await handleMetaPageViewRequest(makeReq(), cfg, () => { throw new Error("schedule_failed"); }, now);
+  assert.equal(scheduleFailed.status, 503);
+  assert.deepEqual(await scheduleFailed.json(), { error: "scheduling_failed" });
 
   // Reject wrong method, cross-origin, missing headers, oversized body, invalid/private/unsanitized URLs, extra keys, stale v2/denied consent, disabled/missing token, and untrusted worker IP.
   let blockedCalls = 0;
@@ -428,12 +440,23 @@ test("Meta CAPI PageView endpoint validates route ownership, origin, v3 consent,
     { eventId: id, pageLocation: "https://evil.test/ireland-25-plus-8" },
     { eventId: id, pageLocation: "https://lilaiireland.com/wp-admin/" },
     { eventId: id, pageLocation: "https://lilaiireland.com/checkout/" },
+    { eventId: id, pageLocation: "https://user:password@lilaiireland.com/consult" },
     { eventId: id, pageLocation: "https://lilaiireland.com/consult?token=secret" },
     { eventId: id, pageLocation: "https://lilaiireland.com/ireland-25-plus-8?fbclid=raw" },
     { eventId: id, pageLocation: "https://lilaiireland.com/ireland-25-plus-8?unknown=1" },
     { eventId: id, pageLocation: "https://lilaiireland.com/ireland-25-plus-8#secret" },
   ]) {
     assert.equal((await handleMetaPageViewRequest(makeReq(badBody), cfg, neverSchedule, now)).status, 400);
+  }
+  for (const query of [
+    "s=Private+Search", "gclid=synthetic", "gbraid=synthetic", "wbraid=synthetic", "_gl=1*abc", "gtm_debug=x", "_dbg=x",
+    "utm_source=google&utm_medium=paid_social", "utm_source=ig&utm_medium=free_text",
+    "utm_source=ig&utm_medium=paid_social&utm_campaign=Free+Text",
+    "utm_source=ig&utm_medium=paid_social&utm_content=120230987654321&utm_content=120230987654322",
+    "utm_source=ig&utm_medium=paid_social&utm_id=120210123456789", "intent=custom",
+  ]) {
+    const pageLocation = "https://lilaiireland.com/language-school-signup/?" + query;
+    assert.equal((await handleMetaPageViewRequest(makeReq({ eventId: id, pageLocation }), cfg, neverSchedule, now)).status, 400, query);
   }
   assert.equal((await handleMetaPageViewRequest(makeReq(validBody, { "CF-Worker": "1" }), cfg, neverSchedule, now)).status, 204);
   assert.equal((await handleMetaPageViewRequest(makeReq(validBody, { "CF-Connecting-IP": "" }), cfg, neverSchedule, now)).status, 204);

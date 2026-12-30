@@ -38,8 +38,8 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
 
   useEffect(() => {
     const stopMeta = startMetaAssessmentConsent();
-    const stopGoogle = startGoogleMeasurement(productionDeployment);
-    const stopMetaPageView = startMetaPageViewMeasurement(productionDeployment);
+    const rememberMetaRoute = startMetaPageViewMeasurement(productionDeployment);
+    const stopGoogle = startGoogleMeasurement(productionDeployment, rememberMetaRoute);
     const saved = readGoogleConsentCookie(document.cookie);
     const previous = readCurrentConsentCookie(document.cookie);
     if (saved || (previous && !previous.analytics && !previous.advertising)) {
@@ -64,7 +64,7 @@ export function CookieConsent({ productionDeployment }: { productionDeployment: 
       setCustomize(true);
     };
     window.addEventListener(CONSENT_OPEN_EVENT, reopen);
-    return () => { window.removeEventListener(CONSENT_OPEN_EVENT, reopen); stopMetaPageView(); stopGoogle(); stopMeta(); };
+    return () => { window.removeEventListener(CONSENT_OPEN_EVENT, reopen); stopGoogle(); stopMeta(); };
   }, [productionDeployment]);
 
   useEffect(() => {

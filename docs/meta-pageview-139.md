@@ -18,18 +18,21 @@
 2. **Client → 同源 Platform Endpoint（`POST /api/meta/pageview`）**：
    - 僅於正式站 `lilaiireland.com`、`pageview.v1` release、有效 `advertising` 同意且持有 `meta-assessment.notice.v3` 下，對已驗證公開頁產生獨立 `crypto.randomUUID()` `eventId`（絕不使用 assessment submission UUID）與清理後 `pageLocation`，以同源 `fetch("/api/meta/pageview", { method: "POST", credentials: "same-origin", cache: "no-store", keepalive: true })` 送出僅含 `{ eventId, pageLocation }` 的最小 JSON（附 `X-Meta-PageView-Request: 1` 與 `X-Meta-Assessment-Notice: meta-assessment.notice.v3`）。
    - 依 canonical `pageLocation` 去重：React re-render、hydration、Strict Mode、同頁重開 Cookie 設定、頁內 `#anchor` 皆不重送；未同意／拒絕前不補送歷史，首次同意只量測當前頁；SPA 切換、Back/Forward、bfcache `pageshow.persisted` 與真正 reload 各產生新的 View ID。
+   - Next.js 首次載入與 SPA 導覽由 Meta 保留 Google 清理前的網址判斷。當次導覽帶權杖或敏感參數時，排除標記隨該瀏覽歷史項目保存，返回或前進到已清理的網址仍不量測。標記只含清理後的路徑。WordPress 公開頁的未知參數只從 Meta payload 移除，原有功能網址保持原樣。
+   - 有效 `notice.v2` 繼續授權既有 `assessment_completed` 識別碼生命週期。`PageView` 由 `notice.v3` 獨立授權。
    - `syncMetaIdentifiers()` 拋錯時立即 `forgetMetaLanding()` + `suspendMetaAssessmentMeasurement()` + `teardown()`（即時 fail-closed，不重送）。不自動 retry，任何網路或端點失敗皆靜默吞下、絕不影響瀏覽或表單送出。
-3. **同源路由註冊與 Server-Side 零信任驗證**：
+3. **同源路由與伺服器端請求檢核**
    - `cloudflare/production-routing-policy.ts` 僅將精確路徑 `/api/meta/pageview` 註冊至 `"platform"`（`/api/meta/pageview/`、`/api/meta/*` 仍維持原 fallback）。
    - `src/lib/analytics/meta-pageview-server.ts` 與 `src/app/api/meta/pageview/route.ts` 於伺服器端重新驗證：
      - `POST` method、正式 origin `https://lilaiireland.com`、`Origin` 與 `Sec-Fetch-Site`（僅允許 `same-origin` 或未提供，拒絕 `cross-site`）、`Content-Type: application/json`、`X-Meta-PageView-Request: 1`、`X-Meta-Assessment-Notice: meta-assessment.notice.v3`、2 KB body 上限。
      - 伺服器端重新核對 `META_PAGEVIEW_RELEASE && isProductionDeployment()`、server-only `META_ASSESSMENT_ACCESS_TOKEN`、有效 `v3` Cookie 授權（`readMetaPageViewConsent`）。
-     - 嚴格限制 body 僅含 `eventId`（合法 UUID）與 `pageLocation`（同源 `https://lilaiireland.com`、無憑證、無 `#fragment`、無原始 `fbclid`、無敏感／token query、通過 `googlePageContext` 且與清理後 `page_location` 完全一致）。
+     - Body 只接受 `eventId`（合法 UUID）與 `pageLocation`。網址必須完全符合前後端共用的 Meta 規則，只保留 `https://lilaiireland.com` 的公開路徑、有效 WordPress `p`／`page_id`、預定義語校報名 `intent`，以及受控 Meta 來源搭配 `paid_social` 與既有 15–20 位數 Campaign／Ad／Ad Set ID。網址憑證及帶權杖的頁面一律排除。搜尋文字、自由文字 UTM、Google Click ID／linker／debug 參數、原始 `fbclid` 及片段均不傳送。
      - 沿用既有 `CF-Connecting-IP` 驗證（拒絕保留 IPv4、Worker IPv6、帶 `CF-Worker` header、不回退 `X-Forwarded-For`）、`User-Agent`（<= 512 字元）與有效 90 天 `_fbp`/`_fbc`。
    - 透過 Next.js `after()` 非同步呼叫官方 Meta Graph API `POST https://graph.facebook.com/v25.0/1479187930273929/events`（3.5 秒逾時、`redirect: "manual"`），payload 僅含 `event_name: "PageView"`、`event_id`、`event_time`、`action_source: "website"`、`event_source_url` 與 `user_data: { client_user_agent, client_ip_address, fbp?, fbc? }`；安全日誌僅記錄 HTTP 狀態與錯誤碼，不記錄 payload、Cookie、IP、UA 或 token。
+   - 排程接受後回 `202`。排程拋錯時回 `503`，前端不重送。
 4. **誠實架構限制（無多餘基礎設施）**：
    - 依 #139 規範不新增 Worker、DB、Queue、Cron 或分散式限流服務：`after()` 屬 best-effort 非同步執行，**無永久伺服器端防重資料庫，亦無必達保證或自動重試**。
-   - 防濫用採最小同源邊界（精確 origin、`Sec-Fetch-Site`、自訂 header、`v3` 同意 Cookie、2 KB body 上限與公開 URL 白名單），若未來觀測到實際濫用再另案評估 WAF／Rate Limiting。
+   - 同源 `Origin`、`Sec-Fetch-Site`、自訂 header 和瀏覽器寫入的 `v3` Cookie 用於瀏覽器 CSRF 與同意檢查。直接發出 HTTP 請求的程式可自行構造這些值，端點沒有服務端身分驗證，仍有廣告事件污染與 Worker 成本風險。上線前由 Alex 檢查現有 Cloudflare WAF／Rate Limiting，並核准必要防護。
 
 ---
 
@@ -56,7 +59,7 @@
 
 ## 3. 發布、回滾與核准後人工驗收清單
 
-- **發布前置條件**：GitHub Actions CI 全綠 → ChatGPT 獨立 Code Review → Alex 核准合併 `develop` → 審閱並正式發布 WordPress `/agreement/` 新版隱私權政策 → 確認 Next.js、Signup、WordPress 共用 `/assets/tracking/attribution-entry.js` 同 build 與 `NEXT_PUBLIC_META_ASSESSMENT_RELEASE=pageview.v1` + `META_ASSESSMENT_ACCESS_TOKEN` 就緒，並經受保護 `Production Deploy` 同步部署 Router（因新增 `/api/meta/pageview` 精確 route ownership）與 Platform。
+- **發布前置條件**：GitHub Actions CI 全綠 → ChatGPT 獨立 Code Review → Alex 核准合併 `develop` → 審閱並正式發布 WordPress `/agreement/` 新版隱私權政策，確認既有 Cloudflare WAF／Rate Limiting 並核准必要防護 → 確認 Next.js、Signup、WordPress 共用 `/assets/tracking/attribution-entry.js` 同 build 與 `NEXT_PUBLIC_META_ASSESSMENT_RELEASE=pageview.v1` + `META_ASSESSMENT_ACCESS_TOKEN` 就緒，並經受保護 `Production Deploy` 同步部署 Router（因新增 `/api/meta/pageview` 精確 route ownership）與 Platform。
 - **回滾注意事項**：
   - **相容回滾（`pageview.v1` → `assessment.v1` 或 `disabled`）**：立即停用全站 `PageView`（前端不發請求、伺服器端 `/api/meta/pageview` 回傳 `204` 不呼叫 Meta），不影響 Google v3、CRM v2、`_ga`、180 天歸因歷史與既有 `assessment_completed`。
   - **不相容回滾**：沿用 `docs/meta-assessment-119.md` SOP，停用 Meta 並於重新啟用前遞增 Meta Notice 版號（`v3` → `v4`）。

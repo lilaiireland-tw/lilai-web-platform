@@ -80,13 +80,12 @@ export function startMetaAssessmentConsent() {
   const sync = (event?: Event) => {
     try {
       const hasPriorMetaConsent = readMetaAssessmentConsent(document.cookie);
-      const activeAllowed = META_PAGEVIEW_RELEASE ? readMetaPageViewConsent(document.cookie) : hasPriorMetaConsent;
       const revoked = previouslyAllowed && !hasPriorMetaConsent;
       previouslyAllowed = hasPriorMetaConsent;
       if (!hasPriorMetaConsent) {
         if (revoked || event?.type === CONSENT_CHANGE_EVENT || event?.type === "storage") forgetMetaLanding();
         invalidateMetaAssessmentNotice(document);
-      } else if (META_ASSESSMENT_RELEASE && activeAllowed && !storageFailed) syncMetaIdentifiers();
+      } else if (META_ASSESSMENT_RELEASE && !storageFailed) syncMetaIdentifiers();
     }
     catch { forgetMetaLanding(); suspendMetaAssessmentMeasurement(); }
   };

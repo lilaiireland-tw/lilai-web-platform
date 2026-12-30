@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
+import * as publicPagePath from "../../src/lib/analytics/public-page-path";
 import { ACCEPTED_PREFERENCES, encodeConsent, parseConsent, readCurrentConsentCookie } from "../../src/lib/analytics/consent";
 import { readGoogleConsentCookie, saveGoogleConsentCookie } from "../../src/lib/analytics/google-consent";
 import { readMetaAssessmentConsent, readMetaAssessmentNotice, isMetaAssessmentPage } from "../../src/lib/analytics/meta-assessment";
@@ -197,7 +198,7 @@ function consentUi(jar: ReturnType<typeof cookieJar>, release: string) {
     if (name.endsWith("/consent")) return consentContract;
     if (name.endsWith("/google-consent")) return googleConsentContract;
     if (name.endsWith("/meta-assessment")) return meta.exports;
-    if (name.endsWith("/meta-pageview")) return { startMetaPageViewMeasurement: () => () => {} };
+    if (name.endsWith("/meta-pageview")) return { startMetaPageViewMeasurement: () => undefined };
     if (name.endsWith("/google-measurement")) return { startGoogleMeasurement: () => () => {} };
     if (name.endsWith(".css")) return { default: {} };
     throw new Error("unexpected dependency " + name);
@@ -312,6 +313,7 @@ test("same-page notice reconfirmation preserves Google client ID and does not re
       if (name === "./google-consent") return { ...googleConsentContract, GOOGLE_CONSENT_RELEASE_ENABLED: true };
       if (name === "./attribution-schema") return { APPROVED_ATTRIBUTION_POLICY: { enabled: true } };
       if (name === "./attribution-history") return attributionHistory;
+      if (name === "./public-page-path") return publicPagePath;
       if (name === "./attribution") return { getAttributionTracker: () => ({ sync() {} }), captureAttributionEntry() {}, syncAttributionEntryUrl() {} };
       throw new Error("unexpected dependency");
     } });

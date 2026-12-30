@@ -6,11 +6,9 @@ import {
   readMetaPageViewConsent,
 } from "./meta-assessment";
 import { readMetaIdentifier } from "./meta-identifiers";
-import { googlePageContext } from "./google-measurement";
-import { hasSensitiveQueryParam } from "./meta-pageview-path";
+import { META_PAGEVIEW_ORIGIN, sanitizeMetaPageViewUrl } from "./meta-pageview-path";
 import { isSubmissionId } from "../consult/ack";
 
-const PUBLIC_ORIGIN = "https://lilaiireland.com";
 const BODY_LIMIT = 2048;
 
 export type MetaPageViewServerOptions = { enabled: boolean; accessToken?: string };
@@ -63,15 +61,7 @@ async function readBoundedText(request: Request, limit: number): Promise<string 
 
 export function validateMetaPageViewSourceUrl(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0 || value.length > 1000) return null;
-  let url: URL;
-  try { url = new URL(value); }
-  catch { return null; }
-  if (url.origin !== PUBLIC_ORIGIN || url.username || url.password || url.hash) return null;
-  if (hasSensitiveQueryParam(url.href)) return null;
-  if ([...url.searchParams.keys()].some(key => /^fbclid$/i.test(key))) return null;
-  const context = googlePageContext(url.href, "", "", true);
-  if (!context || context.page_location !== url.href) return null;
-  return context.page_location;
+  return sanitizeMetaPageViewUrl(value) === value ? value : null;
 }
 
 export function prepareMetaPageView(
@@ -82,7 +72,7 @@ export function prepareMetaPageView(
 ): MetaPageViewCapiEvent | null {
   if (!options.enabled || !options.accessToken || !isSubmissionId(payload.eventId)) return null;
   if (request.headers.get("X-Meta-Assessment-Notice") !== META_PAGEVIEW_NOTICE_VERSION) return null;
-  if (new URL(request.url).origin !== PUBLIC_ORIGIN) return null;
+  if (new URL(request.url).origin !== META_PAGEVIEW_ORIGIN) return null;
 
   const clientUserAgent = request.headers.get("user-agent")?.trim();
   if (!clientUserAgent || clientUserAgent.length > 512) return null;
@@ -177,8 +167,8 @@ export async function handleMetaPageViewRequest(
   catch { return response(400, { error: "invalid_request" }); }
 
   const secFetchSite = request.headers.get("sec-fetch-site");
-  if (requestOrigin !== PUBLIC_ORIGIN ||
-      request.headers.get("origin") !== PUBLIC_ORIGIN ||
+  if (requestOrigin !== META_PAGEVIEW_ORIGIN ||
+      request.headers.get("origin") !== META_PAGEVIEW_ORIGIN ||
       ![null, "same-origin"].includes(secFetchSite)) {
     return response(403, { error: "origin_rejected" });
   }
@@ -224,7 +214,10 @@ export async function handleMetaPageViewRequest(
   if (!event) return response(204);
 
   try { schedule(event, options.accessToken); }
-  catch { console.warn("Meta pageview scheduling failed"); }
+  catch {
+    console.warn("Meta pageview scheduling failed");
+    return response(503, { error: "scheduling_failed" });
+  }
 
   return response(202);
 }

@@ -1,7 +1,7 @@
 import { CONSENT_CHANGE_EVENT } from "./consent";
-import { CONSENT_STORAGE_ERROR_EVENT, readGoogleConsentCookie } from "./google-consent";
+import { CONSENT_STORAGE_ERROR_EVENT } from "./google-consent";
 import { APPROVED_ATTRIBUTION_POLICY } from "./attribution-schema";
-import { GOOGLE_CONTEXT_CHANGE_EVENT, googlePageContext, preparedGoogleUrl, safeDocumentReferrer } from "./google-measurement";
+import { GOOGLE_CONTEXT_CHANGE_EVENT } from "./google-measurement";
 import {
   META_ASSESSMENT_DATASET,
   META_PAGEVIEW_EVENT,
@@ -12,7 +12,7 @@ import {
   suspendMetaAssessmentMeasurement,
 } from "./meta-assessment";
 import { captureMetaLanding, forgetMetaLanding, syncMetaIdentifiers } from "./meta-identifiers";
-import { META_PAGEVIEW_PATH, hasSensitiveQueryParam } from "./meta-pageview-path";
+import { META_PAGEVIEW_ORIGIN, META_PAGEVIEW_PATH, sanitizeMetaPageViewUrl } from "./meta-pageview-path";
 
 export interface MetaPageViewPayload {
   readonly eventId: string;
@@ -28,40 +28,8 @@ declare global {
   }
 }
 
-function currentRouteKey(): string {
-  try {
-    const url = new URL(window.location.href);
-    return url.origin + url.pathname + url.search;
-  } catch {
-    return "";
-  }
-}
-
-export function resolveMetaPageViewUrl(
-  href: string,
-  referrer: string,
-  title: string,
-  standalone: boolean,
-  preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>,
-): string | null {
-  // Never rewrite potentially functional token/sensitive URLs to exclude them; fail closed intact.
-  if (hasSensitiveQueryParam(href) || !safeDocumentReferrer(referrer, true)) return null;
-  const base = googlePageContext(href, referrer, title, true);
-  if (!base) return null;
-
-  // WordPress owns functional URLs and commerce. Skip measurement rather than
-  // rewrite unknown parameters/anchors or measure WooCommerce templates.
-  if (standalone && (document.body?.classList?.contains("woocommerce") || document.body?.classList?.contains("woocommerce-page") ||
-      (() => {
-        const original = new URL(href);
-        const prepared = preparedGoogleUrl(preferences);
-        original.searchParams.delete("fbclid");
-        return prepared.href !== original.href;
-      })())) {
-    return null;
-  }
-
-  return base.page_location;
+function routeKey(href: string) {
+  return href.split("#", 1)[0];
 }
 
 // Option C: send only minimal sanitized pageLocation + independent UUID to our same-origin
@@ -91,11 +59,11 @@ function sendMetaPageViewBeacon(payload: MetaPageViewPayload) {
 
 export function startMetaPageViewMeasurement(productionDeployment: boolean, transport: MetaPageViewTransport = sendMetaPageViewBeacon) {
   if (!productionDeployment || !META_PAGEVIEW_RELEASE || !APPROVED_ATTRIBUTION_POLICY.enabled ||
-      window.location.hostname !== "lilaiireland.com" || window.__lilaiMetaPageViewStarted) return () => {};
+      window.location.origin !== META_PAGEVIEW_ORIGIN || window.__lilaiMetaPageViewStarted) return;
   const standalone = !!document.getElementById("lilai-shared-consent");
   if (standalone && (typeof window.fbq === "function" || document.querySelector('script[src*="connect.facebook.net/"]'))) {
     console.warn("Shared Meta measurement not started: another Pixel sender requires manual review.");
-    return () => {};
+    return;
   }
   window.__lilaiMetaPageViewStarted = true;
 
@@ -103,21 +71,30 @@ export function startMetaPageViewMeasurement(productionDeployment: boolean, tran
   let stopped = false;
   let storageFailed = false;
   let previousPage = "";
-  let previousRoute = "";
+  let lastBlockedHref = "";
 
   const teardown = () => {
     stopped = true;
     previousPage = "";
-    previousRoute = "";
   };
 
   const sync = (event?: Event) => {
-    const preferences = readGoogleConsentCookie(document.cookie);
+    const { href, pathname } = window.location;
+    const priorExclusion = window.history.state?.lilaiMetaPageViewExcludedPath === pathname;
+    // Hash navigation can create an entry without custom history state.
+    const sameBlockedRoute = !!lastBlockedHref && routeKey(lastBlockedHref) === routeKey(href) &&
+      (event?.type !== "popstate" || lastBlockedHref !== href);
+    if (sameBlockedRoute && !priorExclusion && href !== lastBlockedHref) {
+      try { window.history.replaceState({ ...window.history.state, lilaiMetaPageViewExcludedPath: pathname }, ""); }
+      catch { /* Retain the exclusion in this document. */ }
+    }
+    const blocked = priorExclusion || sameBlockedRoute;
+    lastBlockedHref = blocked ? href : "";
     const authorized = !storageFailed && !stopped &&
       metaAssessmentRequestAllowed() && readMetaPageViewConsent(document.cookie);
 
     if (dispatched && !stopped && !authorized) teardown();
-    if (!authorized || stopped || !preferences) {
+    if (!authorized || stopped) {
       previousPage = "";
       return;
     }
@@ -133,13 +110,11 @@ export function startMetaPageViewMeasurement(productionDeployment: boolean, tran
       return;
     }
 
-    const pageLocation = resolveMetaPageViewUrl(window.location.href, document.referrer, document.title, standalone, preferences);
-    const routeKey = currentRouteKey();
-    if (!pageLocation) {
-      if (routeKey && routeKey !== previousRoute) {
-        previousPage = "";
-        previousRoute = routeKey;
-      }
+    const pageLocation = blocked ? null : sanitizeMetaPageViewUrl(href);
+    const isCommerce = standalone && (document.body?.classList?.contains("woocommerce") ||
+      document.body?.classList?.contains("woocommerce-page"));
+    if (!pageLocation || isCommerce) {
+      previousPage = "";
       return;
     }
 
@@ -151,7 +126,6 @@ export function startMetaPageViewMeasurement(productionDeployment: boolean, tran
     catch { return; }
 
     previousPage = pageLocation;
-    previousRoute = routeKey;
     dispatched = true;
     transport(Object.freeze({ eventId, pageLocation }));
   };
@@ -166,9 +140,16 @@ export function startMetaPageViewMeasurement(productionDeployment: boolean, tran
   const events = [CONSENT_CHANGE_EVENT, "storage", "pageshow", "popstate", "hashchange", GOOGLE_CONTEXT_CHANGE_EVENT];
   for (const event of events) window.addEventListener(event, sync);
   window.setInterval(() => sync(), 1000);
-  // The shared layout/entry owns this for the document lifetime. React effect
-  // remounts must not create a second owner.
-  return () => {};
+  // Only exclusions need to survive Google's rewrite. Keep the decision on this
+  // history entry for later consent, polling and Back/Forward, without the raw URL.
+  return (originalHref: string, rewrittenHref: string) => {
+    const state = window.history.state;
+    const path = new URL(rewrittenHref).pathname;
+    if (state?.lilaiMetaPageViewExcludedPath === path || sanitizeMetaPageViewUrl(originalHref) ||
+        !sanitizeMetaPageViewUrl(rewrittenHref)) return state;
+    lastBlockedHref = rewrittenHref;
+    return { ...state, lilaiMetaPageViewExcludedPath: path };
+  };
 }
 
 export { META_ASSESSMENT_DATASET, META_PAGEVIEW_EVENT };
