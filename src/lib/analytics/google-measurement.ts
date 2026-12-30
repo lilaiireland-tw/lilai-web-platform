@@ -42,7 +42,7 @@ function safePublicPath(pathname: string): string | null {
   } catch { return null; }
 }
 
-function safeDocumentReferrer(referrer: string, advertising = false): boolean {
+export function safeDocumentReferrer(referrer: string, advertising = false): boolean {
   if (!referrer) return true;
   try {
     const url = new URL(referrer);
@@ -113,7 +113,7 @@ function stopGoogleNetwork() {
 
 // Capture consented CRM attribution before removing untrusted URL data from the
 // document Google can inspect. Keep functional Signup intent and official debug.
-function preparedGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>) {
+export function preparedGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>) {
   const original = new URL(window.location.href);
   const url = marketingUrl(original.href, preferences);
   url.hash = original.hash;
@@ -126,7 +126,7 @@ function preparedGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogle
   return url;
 }
 
-function prepareGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>) {
+export function prepareGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>) {
   captureAttributionEntry();
   const url = preparedGoogleUrl(preferences);
   if (url.href !== window.location.href) {

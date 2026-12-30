@@ -11,7 +11,7 @@ import * as ack from "../../src/lib/consult/ack";
 const origin = "https://lilaiireland.com";
 const taggedArticle = origin + "/wordpress-article/?utm_source=facebook&utm_medium=paid_social&utm_campaign=123&utm_content=456&utm_term=789&gclid=synthetic";
 const metaAdArticle = origin + "/wordpress-article/?utm_source=ig&utm_medium=paid_social&utm_campaign=120210123456789&utm_content=120230987654321&utm_term=120220123456789&fbclid=synthetic_fbclid";
-function sharedBrowser(bits = "") {
+function sharedBrowser(bits = "", metaRelease = "disabled") {
   const cookies = new Map<string, string>(bits ? [["lilai_consent_v1", "v2." + bits], ["lilai_google_consent", "v3." + bits], ["_ga", "GA1.1.synthetic.123"], ["_gcl_aw", "synthetic"]] : []);
   const storage = new Map<string, string>();
   const writes: string[] = [];
@@ -19,8 +19,8 @@ function sharedBrowser(bits = "") {
   function page(href: string, native = false, referrer = "", commerce = false, externalSender = false) {
     let url = new URL(href);
     const elements: any[] = [];
-    const listeners = new Map<string, Array<() => void>>();
-    const on = (name: string, listener: () => void) => listeners.set(name, [...(listeners.get(name) ?? []), listener]);
+    const listeners = new Map<string, Array<(event?: any) => void>>();
+    const on = (name: string, listener: (event?: any) => void) => listeners.set(name, [...(listeners.get(name) ?? []), listener]);
     const document = {
       get cookie() { return [...cookies].map(([key, value]) => key + "=" + value).join("; "); },
       set cookie(value: string) {
@@ -45,18 +45,21 @@ function sharedBrowser(bits = "") {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
     }).outputText;
     const meta = {} as typeof import("../../src/lib/analytics/meta-assessment");
+    const metaPageView = {} as typeof import("../../src/lib/analytics/meta-pageview");
     const identifiers = {} as typeof import("../../src/lib/analytics/meta-identifiers");
     const attribution = {} as typeof import("../../src/lib/analytics/attribution");
     const measurement = {} as typeof import("../../src/lib/analytics/google-measurement");
     const context = { document, window, URL, crypto, console, Date: class extends Date { static now() { return time; } },
-      process: { env: { NEXT_PUBLIC_GA4_MEASUREMENT_ID: "G-06M3GS0WS0" } },
+      process: { env: { NEXT_PUBLIC_GA4_MEASUREMENT_ID: "G-06M3GS0WS0", NEXT_PUBLIC_META_ASSESSMENT_RELEASE: metaRelease } },
       require(name: string) {
         if (name === "./consent") return consent;
         if (name === "./google-consent") return { ...googleConsent, GOOGLE_CONSENT_RELEASE_ENABLED: true };
         if (name === "./attribution-schema") return { ...schema, APPROVED_ATTRIBUTION_POLICY: { ...schema.APPROVED_ATTRIBUTION_POLICY, enabled: true } };
         if (name === "./attribution-history") return schema;
         if (name === "./attribution") return attribution;
+        if (name === "./google-measurement") return measurement;
         if (name === "./meta-assessment") return meta;
+        if (name === "./meta-pageview") return metaPageView;
         if (name === "./meta-identifiers") return identifiers;
         if (name === "../consult/ack") return ack;
         if (name === "../deployment") return { PUBLIC_SITE_URL: origin };
@@ -66,14 +69,28 @@ function sharedBrowser(bits = "") {
     runInNewContext(compile("src/lib/analytics/meta-assessment.ts"), { ...context, exports: meta });
     runInNewContext(compile("src/lib/analytics/attribution.ts"), { ...context, exports: attribution });
     runInNewContext(compile("src/lib/analytics/google-measurement.ts"), { ...context, exports: measurement });
+    runInNewContext(compile("src/lib/analytics/meta-pageview.ts"), { ...context, exports: metaPageView });
     attribution.startAttributionCapture();
+    if (metaRelease !== "disabled") meta.startMetaAssessmentConsent();
     measurement.startGoogleMeasurement(true);
-    const sync = () => listeners.get(consent.CONSENT_CHANGE_EVENT)?.forEach(listener => listener());
+    if (metaRelease !== "disabled") metaPageView.startMetaPageViewMeasurement(true);
+    const dispatch = (name: string, event?: any) => listeners.get(name)?.forEach(listener => listener(event));
+    const sync = () => dispatch(consent.CONSENT_CHANGE_EVENT);
     const commands = (): unknown[][] => window.dataLayer.filter((item: any) => typeof item[0] === "string").map((item: IArguments) => Array.from(item));
-    return { document, window, elements, sync, commands, attribution,
+    const metaCommands = (): unknown[][] => Array.isArray(window.fbq?.queue) ? window.fbq.queue.map((item: unknown[]) => Array.from(item)) : [];
+    return { document, window, elements, sync, dispatch, commands, metaCommands, attribution, meta, metaPageView,
+      navigate(nextHref: string) { url = new URL(nextHref); dispatch(measurement.GOOGLE_CONTEXT_CHANGE_EVENT); },
       pageViews: () => commands().filter((command: any[]) => command[0] === "event" && command[1] === "page_view"),
+      metaPageViews: () => metaCommands().filter((command: any[]) => command[0] === "trackSingle" && command[1] === "1479187930273929" && command[2] === "PageView"),
       tags: () => elements.filter(element => element.id === "lilai-google-gtag"),
-      grant(bits: string) { googleConsent.saveGoogleConsentCookie(document, consent.parseConsent("v2." + bits)!); sync(); },
+      metaTags: () => elements.filter(element => element.id === "lilai-meta-pixel"),
+      grant(bits: string, withMetaNotice = false) {
+        const prefs = consent.parseConsent("v2." + bits)!;
+        googleConsent.saveGoogleConsentCookie(document, prefs);
+        if (withMetaNotice && prefs.advertising) meta.saveMetaAssessmentConsent(document, prefs);
+        else if (!prefs.advertising) meta.invalidateMetaAssessmentNotice(document);
+        sync();
+      },
     };
   }
   return { page, cookies, storage, writes, advance: (ms: number) => { time += ms; } };
@@ -295,4 +312,86 @@ test("standalone entry mounts once after body and never on native Next/Signup", 
     mountEntry({}, { exports: {} }, context.require, document, context.window);
     assert.equal(roots, native ? 0 : 1); assert.equal(captures, native ? 0 : 1); assert.equal(ctaTracks, native ? 0 : 1);
   }
+});
+
+test("shared Meta PageView honors v3 consent, single-owner SPA dedup, safe public URLs, WP guards, and withdrawal", () => {
+  // Disabled and assessment.v1 never load main-document Meta Pixel PageView.
+  for (const release of ["disabled", "assessment.v1"]) {
+    const shared = sharedBrowser("111", release);
+    shared.cookies.set("lilai_meta_assessment", "meta-assessment.notice.v2.v2.111");
+    const page = shared.page(origin + "/ireland-25-plus-8", true);
+    assert.equal(page.metaTags().length, 0);
+    assert.equal(page.metaPageViews().length, 0);
+  }
+
+  // Unconsented, analytics-only, and stale v2 browsing never load Meta Pixel PageView.
+  const denied = sharedBrowser("", "pageview.v1");
+  const deniedWp = denied.page(metaAdArticle);
+  assert.equal(deniedWp.metaTags().length, 0);
+  assert.equal(deniedWp.metaPageViews().length, 0);
+  deniedWp.grant("100"); // Analytics-only must not send Meta PageView.
+  assert.equal(deniedWp.metaTags().length, 0);
+  assert.equal(deniedWp.metaPageViews().length, 0);
+  denied.cookies.set("lilai_meta_assessment", "meta-assessment.notice.v2.v2.110");
+  deniedWp.grant("110", false); // Stale v2 must not send Meta PageView.
+  assert.equal(deniedWp.metaTags().length, 0);
+  assert.equal(deniedWp.metaPageViews().length, 0);
+
+  // First v3 consent on a tagged WordPress arrival measures only current page (no backfill),
+  // strips fbclid, sets _fbp/_fbc, disables autoConfig/pushState, and deduplicates same-page syncs.
+  const shared = sharedBrowser("", "pageview.v1");
+  const priorUnconsented = shared.page(origin + "/ireland-25-plus-8", true);
+  assert.equal(priorUnconsented.metaPageViews().length, 0);
+  const wp = shared.page(metaAdArticle);
+  assert.equal(wp.metaTags().length, 0);
+  wp.grant("110", true);
+  assert.equal(wp.metaTags().length, 1);
+  assert.equal(wp.window.fbq.disablePushState, true);
+  assert.deepEqual(wp.metaCommands().slice(0, 4), [
+    ["consent", "grant"],
+    ["set", "autoConfig", false, "1479187930273929"],
+    ["init", "1479187930273929"],
+    ["trackSingle", "1479187930273929", "PageView"],
+  ]);
+  assert(!wp.window.location.href.includes("fbclid"));
+  assert(shared.cookies.has("_fbp"));
+  assert(shared.cookies.has("_fbc"));
+  wp.sync(); wp.sync(); // Repeated consent events / reopens never duplicate PageView.
+  wp.metaPageView.startMetaPageViewMeasurement(true); // Duplicate mount guard.
+  assert.equal(wp.metaPageViews().length, 1);
+
+  // Native Next.js SPA navigation across /consult (with unknown/sensitive query sanitized), /ireland-25-plus-8 (+ #hash), and /language-school-signup/.
+  const next = shared.page(origin + "/consult?utm_source=ig&unknown=1&email=private%40example.test#secret", true, wp.window.location.href);
+  assert.equal(next.metaTags().length, 1);
+  assert.equal(next.metaPageViews().length, 1);
+  assert.equal(next.window.location.href, origin + "/consult?utm_source=ig");
+  next.navigate(origin + "/ireland-25-plus-8");
+  assert.equal(next.metaPageViews().length, 2);
+  next.navigate(origin + "/ireland-25-plus-8#budget"); // Same canonical page -> no duplicate.
+  assert.equal(next.metaPageViews().length, 2);
+  next.navigate(origin + "/language-school-signup/?intent=consultation");
+  assert.equal(next.metaPageViews().length, 3);
+  next.navigate(origin + "/language-school-signup/?intent=direct_application");
+  assert.equal(next.metaPageViews().length, 4);
+  assert.equal(next.metaTags().length, 1);
+
+  // WordPress commerce, functional/sensitive URLs, unsafe referrers, and external Pixel conflicts remain unmeasured.
+  for (const path of ["/wp-admin/", "/checkout/?key=private", "/my-account/", "/article/?email=private%40example.test", "/?s=ireland&paged=2"]) {
+    const blocked = shared.page(origin + path);
+    assert.equal(blocked.window.location.href, origin + path);
+    assert.equal(blocked.metaTags().length, 0);
+    assert.equal(blocked.metaPageViews().length, 0);
+  }
+  assert.equal(shared.page(origin + "/product/course/", false, "", true, false).metaTags().length, 0);
+  assert.equal(shared.page(origin + "/wordpress-article/", false, "", false, true).metaTags().length, 0);
+  assert.equal(shared.page(origin + "/consult", true, "https://outside.example/?token=secret").metaTags().length, 0);
+
+  // Withdrawal revokes Meta SDK consent, injects withdrawal CSP, clears Meta cookies, and blocks further PageViews.
+  next.grant("100");
+  assert(next.elements.some(element => element.id === "lilai-meta-withdrawal-csp"));
+  assert.equal(shared.cookies.has("lilai_meta_assessment"), false);
+  assert.equal(shared.cookies.has("_fbp"), false);
+  assert.equal(shared.cookies.has("_fbc"), false);
+  next.navigate(origin + "/events");
+  assert.equal(next.metaPageViews().length, 0);
 });

@@ -197,6 +197,7 @@ function consentUi(jar: ReturnType<typeof cookieJar>, release: string) {
     if (name.endsWith("/consent")) return consentContract;
     if (name.endsWith("/google-consent")) return googleConsentContract;
     if (name.endsWith("/meta-assessment")) return meta.exports;
+    if (name.endsWith("/meta-pageview")) return { startMetaPageViewMeasurement: () => () => {} };
     if (name.endsWith("/google-measurement")) return { startGoogleMeasurement: () => () => {} };
     if (name.endsWith(".css")) return { default: {} };
     throw new Error("unexpected dependency " + name);
@@ -328,4 +329,46 @@ test("same-page notice reconfirmation preserves Google client ID and does not re
   assert.equal(jar.values.get("_ga"), "GA1.1.synthetic.123");
   assert.equal(jar.values.get("_gcl_aw"), "synthetic");
   assert.equal(jar.writes.length, 0);
+});
+
+test("pageview.v1 requires notice.v3 without extending v2, preserves 90-day Meta identifiers on upgrade, and updates Banner copy only when enabled", () => {
+  const recentCreatedAt = Date.now() - 10 * 24 * 60 * 60 * 1000;
+  const existingFbp = `fb.1.${recentCreatedAt}.123456789`;
+  const existingFbc = `fb.1.${recentCreatedAt}.old_click_id`;
+  const v2Jar = cookieJar(`lilai_consent_v1=v2.111; lilai_google_consent=v3.111; lilai_meta_assessment=meta-assessment.notice.v2.v2.111; _ga=GA1.1.synthetic.123; _fbp=${existingFbp}; _fbc=${existingFbc}`);
+  const pvMeta = metaRuntime("pageview.v1", v2Jar.document);
+  assert.equal(pvMeta.exports.META_PAGEVIEW_RELEASE, true);
+  assert.equal(pvMeta.exports.META_ASSESSMENT_RELEASE, true);
+  assert.equal(pvMeta.exports.readMetaPageViewConsent(v2Jar.document.cookie), false, "Old v2 notice must never authorize PageView");
+  assert.equal(pvMeta.exports.readMetaAssessmentConsent(v2Jar.document.cookie), true);
+
+  // Denied and analytics-only users are never re-prompted under pageview.v1.
+  for (const bits of ["000", "100"]) {
+    const jar = cookieJar(`lilai_consent_v1=v2.${bits}; lilai_google_consent=v3.${bits}`);
+    assert.equal(consentUi(jar, "pageview.v1").render(), null);
+    assert.equal(jar.writes.length, 0);
+  }
+
+  // Existing v2 advertising users see the un-prechecked Banner and keep _fbp/_fbc/_ga intact across upgrade.
+  const ui = consentUi(v2Jar, "pageview.v1");
+  assert.ok(ui.render());
+  assert.equal(v2Jar.values.get("_fbp"), existingFbp);
+  assert.equal(v2Jar.values.get("_fbc"), existingFbc);
+  const bannerText = JSON.stringify(ui.nodes());
+  assert.match(bannerText, /PageView/);
+  ui.click(1); // Customize.
+  const checkboxes = ui.nodes().filter(node => node.type === "input");
+  assert.equal(checkboxes.length, 3);
+  assert.equal(checkboxes[1].props.checked, false);
+  ui.click(2); // Explicit accept all -> upgrades notice to v3 without resetting identifiers or _ga.
+  assert.equal(ui.render(), null);
+  assert.equal(v2Jar.values.get("lilai_meta_assessment"), "meta-assessment.notice.v3.v2.111");
+  assert.equal(pvMeta.exports.readMetaPageViewConsent(v2Jar.document.cookie), true);
+  assert.equal(v2Jar.values.get("_ga"), "GA1.1.synthetic.123");
+  assert.equal(v2Jar.values.get("_fbp"), existingFbp);
+  assert.equal(v2Jar.values.get("_fbc"), existingFbc);
+
+  // assessment.v1 preserves v2-only notice copy (no PageView disclosure while PageView is disabled).
+  const v1Ui = consentUi(cookieJar(), "assessment.v1");
+  assert.doesNotMatch(JSON.stringify(v1Ui.nodes()), /PageView/);
 });

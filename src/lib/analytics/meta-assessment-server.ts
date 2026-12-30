@@ -4,6 +4,8 @@ import {
   META_ASSESSMENT_EVENT,
   META_ASSESSMENT_URL,
   META_ASSESSMENT_NOTICE_VERSION,
+  META_PAGEVIEW_NOTICE_VERSION,
+  readApprovedMetaNoticeVersion,
   readMetaAssessmentConsent,
 } from "./meta-assessment";
 import { readMetaIdentifier } from "./meta-identifiers";
@@ -13,11 +15,14 @@ type MetaAssessmentOptions = { enabled: boolean; accessToken?: string };
 
 export function metaAssessmentAuthorized(request: Request, eventId: string, options: MetaAssessmentOptions) {
   const clientUserAgent = request.headers.get("user-agent")?.trim();
+  const notice = request.headers.get("X-Meta-Assessment-Notice");
+  const cookieHeader = request.headers.get("cookie") ?? "";
   return !(!options.enabled || !options.accessToken || !isSubmissionId(eventId) ||
-      request.headers.get("X-Meta-Assessment-Notice") !== META_ASSESSMENT_NOTICE_VERSION ||
+      (notice !== META_ASSESSMENT_NOTICE_VERSION && notice !== META_PAGEVIEW_NOTICE_VERSION) ||
+      readApprovedMetaNoticeVersion(cookieHeader) !== notice ||
       new URL(request.url).origin !== new URL(META_ASSESSMENT_URL).origin ||
       !clientUserAgent || clientUserAgent.length > 512 ||
-      readMetaAssessmentConsent(request.headers.get("cookie") ?? "") !== true);
+      readMetaAssessmentConsent(cookieHeader) !== true);
 }
 
 export function prepareMetaAssessment(request: Request, eventId: string, options: MetaAssessmentOptions, now = Date.now()) {

@@ -3,28 +3,54 @@ import { readGoogleConsentCookie } from "./google-consent";
 import { isSubmissionId } from "../consult/ack";
 import { captureMetaLanding, clearMetaIdentifiers, forgetMetaLanding, syncMetaIdentifiers } from "./meta-identifiers";
 
-export const META_ASSESSMENT_RELEASE = process.env.NEXT_PUBLIC_META_ASSESSMENT_RELEASE === "assessment.v1";
+const META_RELEASE_MARKER = process.env.NEXT_PUBLIC_META_ASSESSMENT_RELEASE;
+export const META_PAGEVIEW_RELEASE = META_RELEASE_MARKER === "pageview.v1";
+export const META_ASSESSMENT_RELEASE = META_RELEASE_MARKER === "assessment.v1" || META_PAGEVIEW_RELEASE;
 export const META_ASSESSMENT_EVENT = "assessment_completed";
+export const META_PAGEVIEW_EVENT = "PageView";
 export const META_ASSESSMENT_DATASET = "1479187930273929";
 export const META_ASSESSMENT_URL = "https://lilaiireland.com/consult";
 const COOKIE = "lilai_meta_assessment";
 export const META_ASSESSMENT_NOTICE_VERSION = "meta-assessment.notice.v2";
+export const META_PAGEVIEW_NOTICE_VERSION = "meta-assessment.notice.v3";
+export const ACTIVE_META_NOTICE_VERSION = META_PAGEVIEW_RELEASE ? META_PAGEVIEW_NOTICE_VERSION : META_ASSESSMENT_NOTICE_VERSION;
 
 // A notice receipt is bound to the unchanged shared preferences, not another purpose.
-export function readMetaAssessmentNotice(cookieHeader: string): boolean {
+export function readApprovedMetaNoticeVersion(cookieHeader: string): typeof META_ASSESSMENT_NOTICE_VERSION | typeof META_PAGEVIEW_NOTICE_VERSION | null {
   const preferences = readGoogleConsentCookie(cookieHeader);
   const matches = cookieHeader.split(";").map(value => value.trim()).filter(value => value.startsWith(COOKIE + "="));
-  return !!preferences && matches.length === 1 && matches[0] === COOKIE + "=" + META_ASSESSMENT_NOTICE_VERSION + "." + encodeConsent(preferences);
+  if (!preferences || matches.length !== 1) return null;
+  const encoded = encodeConsent(preferences);
+  if (matches[0] === `${COOKIE}=${META_PAGEVIEW_NOTICE_VERSION}.${encoded}`) return META_PAGEVIEW_NOTICE_VERSION;
+  if (matches[0] === `${COOKIE}=${META_ASSESSMENT_NOTICE_VERSION}.${encoded}`) return META_ASSESSMENT_NOTICE_VERSION;
+  return null;
+}
+
+export function readMetaAssessmentNotice(cookieHeader: string): boolean {
+  return readApprovedMetaNoticeVersion(cookieHeader) !== null;
+}
+
+export function readMetaPageViewNotice(cookieHeader: string): boolean {
+  return readApprovedMetaNoticeVersion(cookieHeader) === META_PAGEVIEW_NOTICE_VERSION;
+}
+
+export function readActiveMetaNotice(cookieHeader: string): boolean {
+  const version = readApprovedMetaNoticeVersion(cookieHeader);
+  return META_PAGEVIEW_RELEASE ? version === META_PAGEVIEW_NOTICE_VERSION : version !== null;
 }
 
 export function readMetaAssessmentConsent(cookieHeader: string): boolean {
   return readGoogleConsentCookie(cookieHeader)?.advertising === true && readMetaAssessmentNotice(cookieHeader);
 }
 
+export function readMetaPageViewConsent(cookieHeader: string): boolean {
+  return readGoogleConsentCookie(cookieHeader)?.advertising === true && readMetaPageViewNotice(cookieHeader);
+}
+
 export function saveMetaAssessmentConsent(documentRef: { cookie: string }, preferences: ConsentPreferences) {
   if (!META_ASSESSMENT_RELEASE || !preferences.advertising) return;
-  documentRef.cookie = `${COOKIE}=${META_ASSESSMENT_NOTICE_VERSION}.${encodeConsent(preferences)}; Path=/; Max-Age=${CONSENT_MAX_AGE_SECONDS}; SameSite=Lax; Secure`;
-  if (readMetaAssessmentNotice(documentRef.cookie)) storageFailed = false;
+  documentRef.cookie = `${COOKIE}=${ACTIVE_META_NOTICE_VERSION}.${encodeConsent(preferences)}; Path=/; Max-Age=${CONSENT_MAX_AGE_SECONDS}; SameSite=Lax; Secure`;
+  if (readActiveMetaNotice(documentRef.cookie)) storageFailed = false;
 }
 
 export function invalidateMetaAssessmentNotice(documentRef: { cookie: string }) {
@@ -53,13 +79,14 @@ export function startMetaAssessmentConsent() {
   let previouslyAllowed = false;
   const sync = (event?: Event) => {
     try {
-      const allowed = readMetaAssessmentConsent(document.cookie);
-      const revoked = previouslyAllowed && !allowed;
-      previouslyAllowed = allowed;
-      if (!allowed) {
+      const hasPriorMetaConsent = readMetaAssessmentConsent(document.cookie);
+      const activeAllowed = META_PAGEVIEW_RELEASE ? readMetaPageViewConsent(document.cookie) : hasPriorMetaConsent;
+      const revoked = previouslyAllowed && !hasPriorMetaConsent;
+      previouslyAllowed = hasPriorMetaConsent;
+      if (!hasPriorMetaConsent) {
         if (revoked || event?.type === CONSENT_CHANGE_EVENT || event?.type === "storage") forgetMetaLanding();
         invalidateMetaAssessmentNotice(document);
-      } else if (META_ASSESSMENT_RELEASE && !storageFailed) syncMetaIdentifiers();
+      } else if (META_ASSESSMENT_RELEASE && activeAllowed && !storageFailed) syncMetaIdentifiers();
     }
     catch { forgetMetaLanding(); suspendMetaAssessmentMeasurement(); }
   };
