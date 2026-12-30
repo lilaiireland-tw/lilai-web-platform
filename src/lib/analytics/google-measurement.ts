@@ -126,7 +126,7 @@ export function preparedGoogleUrl(preferences: NonNullable<ReturnType<typeof rea
   return url;
 }
 
-export function prepareGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>) {
+function prepareGoogleUrl(preferences: NonNullable<ReturnType<typeof readGoogleConsentCookie>>) {
   captureAttributionEntry();
   const url = preparedGoogleUrl(preferences);
   if (url.href !== window.location.href) {
